@@ -363,6 +363,573 @@ MOCKS = [
             "diagram": None,
         },
     },
+    {
+        "id": 9,
+        "title": "Mock Test 9",
+        "test_type": "academic",
+        "task1": {
+            "title": "Daily screen time by age group",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The line graph below shows the average number of hours "
+                "per day that people in three age groups spent looking "
+                "at screens between 2010 and 2025.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features, and make comparisons where relevant.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "line",
+                "title": "Average daily screen time (hours), 2010-2025",
+                "x_labels": ["2010", "2015", "2020", "2025"],
+                "y_label": "Hours per day",
+                "series": [
+                    {"name": "Ages 16-24", "values": [4.5, 6.0, 7.5, 8.0]},
+                    {"name": "Ages 25-44", "values": [3.5, 4.5, 5.5, 6.0]},
+                    {"name": "Ages 45+", "values": [2.0, 2.5, 3.5, 4.5]},
+                ],
+            },
+        },
+        "task2": {
+            "title": "Limiting children's screen time",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Parents should strictly limit the amount of time their "
+                "children spend using phones, tablets and computers.\n\n"
+                "To what extent do you agree or disagree?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 10,
+        "title": "Mock Test 10",
+        "test_type": "academic",
+        "task1": {
+            "title": "Household appliances",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The bar chart below shows the percentage of households "
+                "in one country that owned five electrical appliances in "
+                "2000 and 2024.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features, and make comparisons where relevant.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "bar",
+                "title": "Households owning each appliance (%)",
+                "categories": ["Washing machine", "Dishwasher",
+                               "Air conditioner", "Computer", "Microwave"],
+                "y_label": "Percentage of households",
+                "series": [
+                    {"name": "2000", "values": [72, 18, 9, 35, 48]},
+                    {"name": "2024", "values": [91, 46, 38, 88, 79]},
+                ],
+            },
+        },
+        "task2": {
+            "title": "Taking a gap year",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Many students take a year off between finishing school "
+                "and starting university in order to travel or work.\n\n"
+                "What are the advantages and disadvantages of this?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 11,
+        "title": "Mock Test 11",
+        "test_type": "academic",
+        "task1": {
+            "title": "Household spending",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The pie charts below show how an average household in "
+                "one country spent its money in 2005 and 2025.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features, and make comparisons where relevant.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "pie",
+                "title": "Household spending by category",
+                "pies": [
+                    {
+                        "label": "2005",
+                        "slices": [
+                            {"name": "Housing", "value": 28},
+                            {"name": "Food", "value": 24},
+                            {"name": "Transport", "value": 16},
+                            {"name": "Leisure", "value": 12},
+                            {"name": "Clothing", "value": 10},
+                            {"name": "Other", "value": 10},
+                        ],
+                    },
+                    {
+                        "label": "2025",
+                        "slices": [
+                            {"name": "Housing", "value": 36},
+                            {"name": "Food", "value": 19},
+                            {"name": "Transport", "value": 13},
+                            {"name": "Leisure", "value": 15},
+                            {"name": "Clothing", "value": 7},
+                            {"name": "Other", "value": 10},
+                        ],
+                    },
+                ],
+            },
+        },
+        "task2": {
+            "title": "Should zoos be closed?",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Some people believe that zoos should be closed because "
+                "it is cruel to keep animals in captivity. Others argue "
+                "that zoos help to protect endangered species.\n\n"
+                "Discuss both views and give your own opinion.\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 12,
+        "title": "Mock Test 12",
+        "test_type": "academic",
+        "task1": {
+            "title": "Leisure activities by age",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The table below shows the percentage of people in four "
+                "age groups who took part in three leisure activities at "
+                "least once a month in 2024.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features, and make comparisons where relevant.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "table",
+                "title": "Monthly participation in leisure activities (%)",
+                "headers": ["Age group", "Cinema", "Live sport", "Museum"],
+                "rows": [
+                    ["16-24", "68", "45", "22"],
+                    ["25-44", "54", "38", "31"],
+                    ["45-64", "39", "29", "42"],
+                    ["65+", "24", "15", "48"],
+                ],
+            },
+        },
+        "task2": {
+            "title": "AI in education",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Some people predict that artificial intelligence will "
+                "soon replace human teachers in schools and "
+                "universities.\n\n"
+                "To what extent do you agree or disagree?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 13,
+        "title": "Mock Test 13",
+        "test_type": "academic",
+        "task1": {
+            "title": "How chocolate is made",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The diagram below shows how chocolate is produced from "
+                "cocoa beans.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "process",
+                "title": "Chocolate production",
+                "steps": [
+                    "Ripe cocoa pods harvested from trees",
+                    "Beans removed and fermented for several days",
+                    "Beans dried in the sun",
+                    "Beans roasted and shells removed",
+                    "Cocoa nibs ground into a thick paste",
+                    "Sugar and milk added and mixture refined",
+                    "Chocolate poured into moulds and cooled",
+                    "Bars wrapped and sent to shops",
+                ],
+            },
+        },
+        "task2": {
+            "title": "Taxing unhealthy food",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Governments should put a high tax on unhealthy food "
+                "and sugary drinks in order to improve public "
+                "health.\n\n"
+                "To what extent do you agree or disagree?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 14,
+        "title": "Mock Test 14",
+        "test_type": "academic",
+        "task1": {
+            "title": "Changes to a village",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The maps below show a village in 1980 and the same "
+                "village today.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features, and make comparisons where relevant.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "maps",
+                "title": "A village, 1980 and today",
+                "panels": [
+                    {
+                        "label": "1980",
+                        "items": [
+                            {"shape": "river", "points": [(0, 15), (40, 20), (75, 12), (100, 18)],
+                             "label": "River"},
+                            {"shape": "road", "points": [(0, 55), (100, 55)],
+                             "label": "Village Road"},
+                            {"shape": "rect", "x": 6, "y": 28, "w": 36, "h": 20,
+                             "label": "Fields", "fill": "#fef9c3"},
+                            {"shape": "rect", "x": 58, "y": 28, "w": 36, "h": 20,
+                             "label": "Houses", "fill": "#fee2e2"},
+                            {"shape": "rect", "x": 6, "y": 64, "w": 36, "h": 20,
+                             "label": "Village shop", "fill": "#dbeafe"},
+                            {"shape": "circle", "cx": 76, "cy": 74, "r": 12,
+                             "label": "Woodland", "fill": "#bbf7d0"},
+                        ],
+                    },
+                    {
+                        "label": "Today",
+                        "items": [
+                            {"shape": "river", "points": [(0, 15), (40, 20), (75, 12), (100, 18)],
+                             "label": "River"},
+                            {"shape": "road", "points": [(0, 55), (100, 55)],
+                             "label": "Village Road"},
+                            {"shape": "road", "points": [(50, 55), (50, 100)]},
+                            {"shape": "rect", "x": 6, "y": 28, "w": 36, "h": 20,
+                             "label": "New houses", "fill": "#fee2e2"},
+                            {"shape": "rect", "x": 58, "y": 28, "w": 36, "h": 20,
+                             "label": "Houses", "fill": "#fee2e2"},
+                            {"shape": "rect", "x": 6, "y": 64, "w": 36, "h": 20,
+                             "label": "Supermarket", "fill": "#dbeafe"},
+                            {"shape": "rect", "x": 58, "y": 64, "w": 36, "h": 20,
+                             "label": "Sports centre", "fill": "#ede9fe"},
+                        ],
+                    },
+                ],
+            },
+        },
+        "task2": {
+            "title": "Tourism and local culture",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "International tourism brings money to a country, but it "
+                "can also damage local culture and traditions.\n\n"
+                "Is the development of tourism a positive or negative "
+                "trend overall?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 15,
+        "title": "Mock Test 15",
+        "test_type": "academic",
+        "task1": {
+            "title": "Unemployment in three countries",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The line graph below shows unemployment rates in three "
+                "countries between 2008 and 2024.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features, and make comparisons where relevant.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "line",
+                "title": "Unemployment rate (%), 2008-2024",
+                "x_labels": ["2008", "2012", "2016", "2020", "2024"],
+                "y_label": "Percentage of workforce",
+                "series": [
+                    {"name": "Country A", "values": [5, 9, 7, 11, 6]},
+                    {"name": "Country B", "values": [8, 12, 10, 13, 9]},
+                    {"name": "Country C", "values": [4, 5, 4, 7, 5]},
+                ],
+            },
+        },
+        "task2": {
+            "title": "Supporting unemployed people",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Some people think the government should give money to "
+                "unemployed people. Others believe unemployed people "
+                "should find work without government help.\n\n"
+                "Discuss both views and give your own opinion.\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 16,
+        "title": "Mock Test 16",
+        "test_type": "academic",
+        "task1": {
+            "title": "Sports participation",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The bar chart below shows the percentage of men and "
+                "women in one country who regularly played five sports "
+                "in 2024.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features, and make comparisons where relevant.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "bar",
+                "title": "Regular sports participation in 2024 (%)",
+                "categories": ["Football", "Running", "Swimming",
+                               "Tennis", "Cycling"],
+                "y_label": "Percentage of adults",
+                "series": [
+                    {"name": "Men", "values": [34, 28, 21, 14, 26]},
+                    {"name": "Women", "values": [12, 31, 27, 16, 19]},
+                ],
+            },
+        },
+        "task2": {
+            "title": "Athletes' salaries",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Professional sports stars are paid far too much money "
+                "compared with people in important jobs such as doctors "
+                "and teachers.\n\n"
+                "To what extent do you agree or disagree?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 17,
+        "title": "Mock Test 17",
+        "test_type": "academic",
+        "task1": {
+            "title": "How students spend free time",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The pie charts below show how university students in "
+                "one country spent their free time in 2015 and 2025.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features, and make comparisons where relevant.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "pie",
+                "title": "Students' free time by activity",
+                "pies": [
+                    {
+                        "label": "2015",
+                        "slices": [
+                            {"name": "Socialising", "value": 32},
+                            {"name": "Sport", "value": 21},
+                            {"name": "TV and films", "value": 24},
+                            {"name": "Reading", "value": 13},
+                            {"name": "Gaming", "value": 10},
+                        ],
+                    },
+                    {
+                        "label": "2025",
+                        "slices": [
+                            {"name": "Socialising", "value": 24},
+                            {"name": "Sport", "value": 17},
+                            {"name": "TV and films", "value": 18},
+                            {"name": "Reading", "value": 8},
+                            {"name": "Gaming", "value": 33},
+                        ],
+                    },
+                ],
+            },
+        },
+        "task2": {
+            "title": "Should homework be abolished?",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Some people believe schoolchildren should not be given "
+                "homework because they need time to relax and play.\n\n"
+                "To what extent do you agree or disagree?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 18,
+        "title": "Mock Test 18",
+        "test_type": "academic",
+        "task1": {
+            "title": "City populations",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The table below shows the population of four cities in "
+                "1990 and 2020, and the predicted population in "
+                "2050.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features, and make comparisons where relevant.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "table",
+                "title": "Population (millions)",
+                "headers": ["City", "1990", "2020", "2050 (predicted)"],
+                "rows": [
+                    ["City A", "3.2", "6.8", "10.5"],
+                    ["City B", "5.1", "7.4", "8.9"],
+                    ["City C", "1.8", "4.6", "8.2"],
+                    ["City D", "6.4", "6.9", "7.1"],
+                ],
+            },
+        },
+        "task2": {
+            "title": "Overcrowded cities",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "In many large cities, housing is becoming too expensive "
+                "for ordinary people because too many people want to "
+                "live there.\n\n"
+                "What problems does this cause, and what solutions can "
+                "you suggest?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 19,
+        "title": "Mock Test 19",
+        "test_type": "academic",
+        "task1": {
+            "title": "How honey is produced",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "The diagram below shows how honey is produced by bees "
+                "and collected by beekeepers.\n\n"
+                "Summarise the information by selecting and reporting the "
+                "main features.\n\n"
+                f"{TASK1_WORDS}"
+            ),
+            "diagram": {
+                "kind": "process",
+                "title": "Honey production",
+                "steps": [
+                    "Bees collect nectar from flowers",
+                    "Nectar carried back to the hive",
+                    "Bees pass nectar mouth to mouth and add enzymes",
+                    "Nectar stored in honeycomb cells",
+                    "Bees fan wings to remove water",
+                    "Cells sealed with wax when honey is ready",
+                    "Beekeeper removes frames from hive",
+                    "Honey extracted, filtered and put into jars",
+                ],
+            },
+        },
+        "task2": {
+            "title": "Protecting nature",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Many species of plants and animals are disappearing "
+                "because of human activity.\n\n"
+                "Why is this happening, and what can individuals do to "
+                "help?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 20,
+        "title": "Mock Test 20 (General Training)",
+        "test_type": "general",
+        "task1": {
+            "title": "Letter to your manager",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "You work full-time, but you have recently started an "
+                "evening course. You would like to change your working "
+                "hours so that you can attend classes.\n\n"
+                "Write a letter to your manager. In your letter:\n"
+                "- explain why you want to change your working hours\n"
+                "- say what hours you would like to work\n"
+                "- explain how your work will still be completed\n\n"
+                "Write at least 150 words. You do NOT need to write any "
+                "addresses.\n\n"
+                "Begin your letter as follows:\nDear Mr Khan,"
+            ),
+            "diagram": None,
+        },
+        "task2": {
+            "title": "Job satisfaction vs salary",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "Some people choose a job because of the high salary, "
+                "while others choose a job they enjoy even if it pays "
+                "less.\n\n"
+                "Discuss both views and give your own opinion.\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
+    {
+        "id": 21,
+        "title": "Mock Test 21 (General Training)",
+        "test_type": "general",
+        "task1": {
+            "title": "Apology letter to a friend",
+            "prompt": (
+                f"{TASK1_TIME}\n\n"
+                "You borrowed your friend's camera for a trip, but you "
+                "accidentally damaged it.\n\n"
+                "Write a letter to your friend. In your letter:\n"
+                "- apologise for damaging the camera\n"
+                "- explain how it happened\n"
+                "- say what you will do to repair or replace it\n\n"
+                "Write at least 150 words. You do NOT need to write any "
+                "addresses.\n\n"
+                "Begin your letter as follows:\nDear Sita,"
+            ),
+            "diagram": None,
+        },
+        "task2": {
+            "title": "Living alone",
+            "prompt": (
+                f"{TASK2_TIME}\n\n"
+                "In many countries, more and more people are choosing to "
+                "live alone instead of with family or friends.\n\n"
+                "What are the reasons for this trend, and is it a "
+                "positive or negative development?\n\n"
+                f"{TASK2_WORDS}"
+            ),
+            "diagram": None,
+        },
+    },
 ]
 
 
