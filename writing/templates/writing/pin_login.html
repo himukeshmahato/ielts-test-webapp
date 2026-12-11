@@ -1,0 +1,17 @@
+{% extends "writing/base.html" %}
+{% block title %}Enter PIN - IELTS Writing{% endblock %}
+
+{% block content %}
+<section class="card pin-card">
+  <h1>Enter PIN</h1>
+  <p class="subtitle">This app is locked with a PIN so only the owner can use it.</p>
+  {% if error %}<div class="notice notice-error">{{ error }}</div>{% endif %}
+  <form method="post" class="inline-form">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <input name="pin" type="password" inputmode="numeric" autocomplete="off"
+           placeholder="PIN" autofocus required>
+    <button type="submit" class="button">Unlock</button>
+  </form>
+</section>
+{% endblock %}

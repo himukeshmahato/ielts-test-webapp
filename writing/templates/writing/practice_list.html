@@ -1,0 +1,24 @@
+{% extends "writing/base.html" %}
+{% block title %}Practice - IELTS Writing{% endblock %}
+
+{% block content %}
+<h1>Practice</h1>
+<p class="subtitle">One task at a time. Task 1 gets 20 minutes, Task 2 gets 40 minutes.</p>
+
+{% for group_name, group_questions in groups %}
+<section class="card">
+  <h2>{{ group_name }}</h2>
+  <table class="table">
+    <tbody>
+      {% for q in group_questions %}
+      <tr>
+        <td><a href="{% url 'exam_practice' q.id %}">{{ q.title }}</a></td>
+        <td class="muted">{{ q.source }}</td>
+        <td>{% if q.task_number == 1 %}20 min{% else %}40 min{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% endblock %}

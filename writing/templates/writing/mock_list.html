@@ -1,0 +1,22 @@
+{% extends "writing/base.html" %}
+{% block title %}Mock tests - IELTS Writing{% endblock %}
+
+{% block content %}
+<h1>Mock tests</h1>
+<p class="subtitle">Full writing test: Task 1 + Task 2 in 60 minutes, just like the real exam.
+Task 2 counts double in the final band.</p>
+
+<section class="mock-grid">
+  {% for mock in mocks %}
+  <article class="card mock-card">
+    <h2>{{ mock.title }}</h2>
+    <p class="tag">{% if mock.test_type == "academic" %}Academic{% else %}General Training{% endif %}</p>
+    <ul>
+      <li><strong>Task 1:</strong> {{ mock.task1.title }}</li>
+      <li><strong>Task 2:</strong> {{ mock.task2.title }}</li>
+    </ul>
+    <a class="button" href="{% url 'exam_mock' mock.id %}">Start mock</a>
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

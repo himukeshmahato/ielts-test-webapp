@@ -1,0 +1,74 @@
+{% extends "writing/base.html" %}
+{% block title %}Dashboard - IELTS Writing{% endblock %}
+
+{% block content %}
+<h1>Dashboard</h1>
+<p class="subtitle">Target band: <strong>{{ target_band|floatformat:1 }}</strong>
+  (<a href="{% url 'settings' %}">change</a>)</p>
+
+{% if not gemini_ready %}
+  <div class="notice notice-warning">
+    AI marking is off because <code>GEMINI_API_KEY</code> is not set.
+    You can still write and save attempts; add the key to get band scores.
+  </div>
+{% endif %}
+
+<section class="cards">
+  <div class="card stat">
+    <span class="stat-value">{% if stats.latest %}{{ stats.latest|floatformat:1 }}{% else %}-{% endif %}</span>
+    <span class="stat-label">Latest band</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-value">{% if stats.average %}{{ stats.average|floatformat:1 }}{% else %}-{% endif %}</span>
+    <span class="stat-label">Average band</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-value">{% if stats.best %}{{ stats.best|floatformat:1 }}{% else %}-{% endif %}</span>
+    <span class="stat-label">Best band</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-value">{{ stats.attempts }}</span>
+    <span class="stat-label">Marked attempts</span>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Start writing</h2>
+  <div class="quick-start">
+    <a class="button" href="{% url 'mock_list' %}">Full mock test (60 min)</a>
+    <a class="button button-secondary" href="{% url 'practice_list' %}">Task 1 practice (20 min)</a>
+    <a class="button button-secondary" href="{% url 'practice_list' %}">Task 2 practice (40 min)</a>
+  </div>
+</section>
+
+{% if chart_svg %}
+<section class="card">
+  <h2>Progress</h2>
+  {{ chart_svg|safe }}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Recent attempts</h2>
+  {% if recent %}
+    <table class="table">
+      <thead>
+        <tr><th>Date</th><th>Question</th><th>Type</th><th>Words</th><th>Band</th></tr>
+      </thead>
+      <tbody>
+        {% for attempt in recent %}
+        <tr>
+          <td>{{ attempt.created_at|date:"d M Y" }}</td>
+          <td><a href="{% url 'result' attempt.pk %}">{{ attempt.prompt_title }}</a></td>
+          <td>{{ attempt.get_test_type_display }} {{ attempt.task_label }}</td>
+          <td>{{ attempt.total_words }}</td>
+          <td>{% if attempt.overall_band %}{{ attempt.overall_band|floatformat:1 }}{% else %}-{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No attempts yet. Start with a mock test or a single practice task above.</p>
+  {% endif %}
+</section>
+{% endblock %}

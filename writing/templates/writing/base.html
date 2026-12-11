@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}IELTS Writing Test App{% endblock %}</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'writing/style.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{% url 'dashboard' %}">IELTS Writing</a>
+    <nav>
+      <a href="{% url 'dashboard' %}">Dashboard</a>
+      <a href="{% url 'mock_list' %}">Mock tests</a>
+      <a href="{% url 'practice_list' %}">Practice</a>
+      <a href="{% url 'history' %}">History</a>
+      <a href="{% url 'settings' %}">Settings</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="notice notice-{{ message.tags }}">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    Personal practice app. Questions are written for this app, not copied
+    from official IELTS papers.
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

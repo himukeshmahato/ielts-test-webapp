@@ -1,0 +1,15 @@
+from django.contrib import admin
+
+from .models import Attempt, UserSettings
+
+
+@admin.register(Attempt)
+class AttemptAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "prompt_title", "test_type", "mode",
+                    "task_number", "overall_band", "status")
+    list_filter = ("test_type", "mode", "status")
+
+
+@admin.register(UserSettings)
+class UserSettingsAdmin(admin.ModelAdmin):
+    list_display = ("target_band",)

@@ -1,0 +1,145 @@
+{% extends "writing/base.html" %}
+{% block title %}Result - IELTS Writing{% endblock %}
+
+{% block content %}
+<h1>{{ attempt.prompt_title }}</h1>
+<p class="subtitle">
+  {{ attempt.get_test_type_display }} &middot; {{ attempt.task_label }} &middot;
+  {{ attempt.created_at|date:"d M Y, H:i" }} &middot;
+  {{ attempt.total_words }} words &middot; time used {{ attempt.time_used_display }}
+</p>
+
+{% if attempt.status == "marked" %}
+  <section class="card band-hero">
+    <span class="band-big">{{ attempt.overall_band|floatformat:1 }}</span>
+    <span class="band-label">Overall band</span>
+    {% if overall_criteria %}
+    <div class="criteria-summary">
+      {% for row in overall_criteria %}
+      <div class="criteria-chip">
+        <strong>{% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</strong>
+        <span>{{ row.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="muted">Task 2 counts double, same as the real IELTS test.</p>
+    {% endif %}
+  </section>
+{% else %}
+  <div class="notice notice-warning">
+    This attempt is saved but not marked yet.
+    {% if not gemini_ready %}
+      AI marking needs a <code>GEMINI_API_KEY</code> - add it in Render
+      (Environment) or your local environment, then write and submit again.
+    {% else %}
+      Marking did not finish. Your writing below is safe; try submitting
+      a new attempt when you are ready.
+    {% endif %}
+  </div>
+{% endif %}
+
+{% for result in task_results %}
+<section class="card">
+  <h2>Task {{ result.number }} feedback
+    <span class="tag">Band {{ result.feedback.overall_band|floatformat:1 }}</span>
+  </h2>
+
+  {% if result.feedback.summary %}
+    <p class="examiner-summary">{{ result.feedback.summary }}</p>
+  {% endif %}
+
+  <table class="table">
+    <thead><tr><th>Criterion</th><th>Band</th><th>Examiner note</th></tr></thead>
+    <tbody>
+      {% for row in result.criteria_rows %}
+      <tr>
+        <td>{{ row.label }}</td>
+        <td><strong>{% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</strong></td>
+        <td>{{ row.reason }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="two-col">
+    <div>
+      <h3>Strengths</h3>
+      <ul>
+        {% for item in result.feedback.strengths %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h3>Fix these first</h3>
+      <ol>
+        {% for item in result.feedback.priority_fixes %}<li>{{ item }}</li>{% endfor %}
+      </ol>
+    </div>
+  </div>
+
+  {% if result.feedback.checklist %}
+  <h3>Examiner checklist</h3>
+  <table class="table">
+    <tbody>
+      {% for item in result.feedback.checklist %}
+      <tr>
+        <td>{% if item.status == "pass" %}<span class="check-pass">Pass</span>{% else %}<span class="check-work">Needs work</span>{% endif %}</td>
+        <td>{{ item.item }}</td>
+        <td class="muted">{{ item.evidence }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if result.feedback.corrections %}
+  <h3>Sentence corrections</h3>
+  {% for fix in result.feedback.corrections %}
+  <div class="correction">
+    <p class="wrong">{{ fix.original }}</p>
+    <p class="right">{{ fix.corrected }}</p>
+    {% if fix.note %}<p class="muted">{{ fix.note }}</p>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if result.feedback.vocabulary_suggestions %}
+  <h3>Vocabulary upgrades</h3>
+  <table class="table">
+    <thead><tr><th>Instead of</th><th>Try</th><th>Example</th></tr></thead>
+    <tbody>
+      {% for suggestion in result.feedback.vocabulary_suggestions %}
+      <tr>
+        <td>{{ suggestion.instead_of }}</td>
+        <td><strong>{{ suggestion.try }}</strong></td>
+        <td class="muted">{{ suggestion.example }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <h3>Your essay ({{ result.word_count }} words)</h3>
+  <div class="essay-text">{{ result.essay|linebreaks }}</div>
+</section>
+{% empty %}
+  {# Not marked: still show the writing so nothing feels lost. #}
+  {% if attempt.essay_task1 %}
+  <section class="card">
+    <h2>Task 1 ({{ attempt.word_count_task1 }} words)</h2>
+    <div class="essay-text">{{ attempt.essay_task1|linebreaks }}</div>
+  </section>
+  {% endif %}
+  {% if attempt.essay_task2 %}
+  <section class="card">
+    <h2>Task 2 ({{ attempt.word_count_task2 }} words)</h2>
+    <div class="essay-text">{{ attempt.essay_task2|linebreaks }}</div>
+  </section>
+  {% endif %}
+{% endfor %}
+
+<div class="exam-actions">
+  <a class="button" href="{% url 'mock_list' %}">Another mock</a>
+  <a class="button button-secondary" href="{% url 'practice_list' %}">Practice a task</a>
+  <a class="button button-secondary" href="{% url 'history' %}">History</a>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: ielts-writing-app
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput
+    startCommand: gunicorn config.wsgi:application
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DEBUG
+        value: "False"
+      # Set these yourself in the Render dashboard (Environment tab).
+      # sync: false means Render will ask you for the value instead of
+      # reading it from this file, so no secrets live in the repo.
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: APP_PIN
+        sync: false

@@ -1,0 +1,83 @@
+{% extends "writing/base.html" %}
+{% load static %}
+{% block title %}{{ heading }} - IELTS Writing{% endblock %}
+
+{% block content %}
+<div class="exam-head">
+  <div>
+    <h1>{{ heading }}</h1>
+    <p class="subtitle">{{ test_type_label }} &middot; {{ duration_minutes }} minutes</p>
+  </div>
+  <div class="timer-box">
+    <span id="timer" class="timer">{{ duration_minutes }}:00</span>
+    <span id="autosave-status" class="muted">Autosave on</span>
+  </div>
+</div>
+
+<form id="exam-form" method="post" action="">
+  {% csrf_token %}
+  <input type="hidden" name="attempt_id" id="attempt-id" value="">
+  <input type="hidden" name="time_used_seconds" id="time-used" value="0">
+
+  {% if tasks|length > 1 %}
+  <div class="task-tabs" role="tablist">
+    {% for task in tasks %}
+    <button type="button" class="tab{% if forloop.first %} active{% endif %}"
+            data-tab-target="task-{{ task.number }}">
+      Task {{ task.number }} <span class="tab-words" id="tab-words-{{ task.number }}"></span>
+    </button>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% for task in tasks %}
+  <section class="exam-task" id="task-{{ task.number }}"
+           {% if tasks|length > 1 and not forloop.first %}hidden{% endif %}>
+    <div class="exam-grid">
+      <div class="card question-card">
+        <h2>Task {{ task.number }}: {{ task.title }}</h2>
+        <div class="prompt">{{ task.prompt|linebreaks }}</div>
+        {% if task.diagram_html %}
+          <div class="diagram">{{ task.diagram_html|safe }}</div>
+        {% endif %}
+      </div>
+
+      <div class="card writing-card">
+        <label for="essay-{{ task.number }}">
+          Your answer
+          <span class="muted">(aim for {{ task.suggested_minutes }} minutes,
+          at least {{ task.min_words }} words)</span>
+        </label>
+        <textarea id="essay-{{ task.number }}" name="essay_task{{ task.number }}"
+                  class="essay-box" rows="22" spellcheck="true"
+                  data-task-number="{{ task.number }}"
+                  data-min-words="{{ task.min_words }}"
+                  placeholder="Start writing here..."></textarea>
+        <div class="word-count">
+          <span id="words-{{ task.number }}">0</span> words
+          <span class="muted">/ minimum {{ task.min_words }}</span>
+          <span id="words-ok-{{ task.number }}" class="words-ok" hidden>minimum reached</span>
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endfor %}
+
+  <div class="exam-actions">
+    <button type="submit" class="button button-big" id="submit-button">
+      Submit for marking
+    </button>
+    <span class="muted">Your writing is saved automatically while you type.</span>
+  </div>
+</form>
+
+{{ draft_meta|json_script:"draft-meta" }}
+<div id="exam-config" hidden
+     data-duration-minutes="{{ duration_minutes }}"
+     data-draft-key="{{ draft_key }}"
+     data-draft-url="{% url 'draft_save' %}"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'writing/exam.js' %}"></script>
+{% endblock %}

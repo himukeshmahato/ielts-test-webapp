@@ -1,0 +1,42 @@
+{% extends "writing/base.html" %}
+{% block title %}History - IELTS Writing{% endblock %}
+
+{% block content %}
+<h1>History</h1>
+<p class="subtitle">All your submitted attempts. Click one to see the full feedback.</p>
+
+<section class="card">
+  {% if attempts %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Date</th><th>Question</th><th>Type</th><th>Task</th>
+        <th>Words</th><th>Band</th><th>Status</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for attempt in attempts %}
+      <tr>
+        <td>{{ attempt.created_at|date:"d M Y" }}</td>
+        <td><a href="{% url 'result' attempt.pk %}">{{ attempt.prompt_title }}</a></td>
+        <td>{{ attempt.get_test_type_display }}</td>
+        <td>{{ attempt.task_label }}</td>
+        <td>{{ attempt.total_words }}</td>
+        <td>{% if attempt.overall_band %}{{ attempt.overall_band|floatformat:1 }}{% else %}-{% endif %}</td>
+        <td>{{ attempt.get_status_display }}</td>
+        <td>
+          <form method="post" action="{% url 'delete_attempt' attempt.pk %}"
+                onsubmit="return confirm('Delete this attempt?');">
+            {% csrf_token %}
+            <button type="submit" class="button-link danger">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>Nothing here yet. Your submitted mocks and practice tasks will appear here.</p>
+  {% endif %}
+</section>
+{% endblock %}
