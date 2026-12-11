@@ -9,6 +9,7 @@ Only the standard library is used (urllib), so requirements stay small.
 
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 
@@ -178,19 +179,29 @@ def _providers():
 
 
 def _call_ai(prompt):
-    """Try each configured provider; fall back to the next on error."""
+    """Try each configured provider; fall back to the next on error.
+
+    A busy provider (503 / rate limit) gets one retry after a short
+    wait. If everything fails, the error names each provider and its
+    reason, so it is clear which key or service is the problem.
+    """
     providers = _providers()
     if not providers:
         raise MarkingError("no_api_key")
-    last_error = None
+    errors = []
     for provider in providers:
-        try:
-            if provider == "groq":
-                return _call_groq(prompt)
-            return _call_gemini(prompt)
-        except MarkingError as exc:
-            last_error = exc
-    raise last_error
+        call = _call_groq if provider == "groq" else _call_gemini
+        for attempt in (1, 2):
+            try:
+                return call(prompt)
+            except MarkingError as exc:
+                busy = "(503)" in str(exc) or "(429)" in str(exc)
+                if busy and attempt == 1:
+                    time.sleep(5)
+                    continue
+                errors.append(f"{provider}: {exc}")
+                break
+    raise MarkingError("All AI providers failed. " + " | ".join(errors))
 
 
 def _parse_feedback(text):
