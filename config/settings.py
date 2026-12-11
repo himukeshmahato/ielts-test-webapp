@@ -132,10 +132,15 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- App-specific settings -------------------------------------------------
 
-# Google Gemini, used for AI marking. Get a key from Google AI Studio.
+# AI marking. Two providers are supported; set either key (or both).
+# Groq is tried first when both are set because it is fast and the
+# free tier is generous. Set AI_PROVIDER=gemini or groq to force one.
 GEMINI_API_KEY = env("GEMINI_API_KEY")
 GEMINI_MODEL = env("GEMINI_MODEL", "gemini-2.5-flash")
+GROQ_API_KEY = env("GROQ_API_KEY")
+GROQ_MODEL = env("GROQ_MODEL", "llama-3.3-70b-versatile")
+AI_PROVIDER = env("AI_PROVIDER", "auto")
 
 # Optional PIN. If set, the app asks for it once per browser session.
-# Useful on the public Render URL so strangers cannot burn Gemini quota.
+# Useful on the public Render URL so strangers cannot burn API quota.
 APP_PIN = env("APP_PIN")

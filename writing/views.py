@@ -35,7 +35,7 @@ def dashboard(request):
         "target_band": user_settings.target_band,
         "recent": Attempt.objects.exclude(status=Attempt.DRAFT)[:5],
         "chart_svg": _progress_chart(list(reversed(bands[:12])), user_settings.target_band),
-        "gemini_ready": bool(settings.GEMINI_API_KEY),
+        "ai_ready": marking.ai_ready(),
     })
 
 
@@ -218,7 +218,8 @@ def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts)
             messages.warning(
                 request,
                 "Your writing is saved, but AI marking is off because no "
-                "GEMINI_API_KEY is set. Add the key in Render (Environment) "
+                "AI API key is set. Add GROQ_API_KEY or GEMINI_API_KEY "
+                "in Render (Environment) "
                 "or your local .env, then submit again to get marked.",
             )
         else:
@@ -301,7 +302,7 @@ def result(request, pk):
         "attempt": attempt,
         "task_results": task_results,
         "overall_criteria": overall_criteria,
-        "gemini_ready": bool(settings.GEMINI_API_KEY),
+        "ai_ready": marking.ai_ready(),
     })
 
 
@@ -333,8 +334,11 @@ def settings_page(request):
         messages.error(request, "Please enter a band between 0 and 9.")
     return render(request, "writing/settings.html", {
         "target_band": user_settings.target_band,
-        "gemini_ready": bool(settings.GEMINI_API_KEY),
+        "ai_ready": marking.ai_ready(),
         "gemini_model": settings.GEMINI_MODEL,
+        "groq_ready": bool(settings.GROQ_API_KEY),
+        "groq_model": settings.GROQ_MODEL,
+        "gemini_ready": bool(settings.GEMINI_API_KEY),
         "pin_enabled": bool(settings.APP_PIN),
     })
 

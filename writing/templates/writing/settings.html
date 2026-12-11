@@ -17,14 +17,15 @@
 
 <section class="card">
   <h2>AI marking</h2>
-  {% if gemini_ready %}
-    <p>Gemini API key: <strong>configured</strong> (model: {{ gemini_model }}).
-       The key itself is never shown here.</p>
-  {% else %}
-    <p>Gemini API key: <strong>not set</strong>. Add <code>GEMINI_API_KEY</code>
-       in Render (Environment tab) or in your local environment to turn on
-       AI marking. Get a free key from Google AI Studio.</p>
-  {% endif %}
+  <p>Groq API key: {% if groq_ready %}<strong>configured</strong>
+     (model: {{ groq_model }}){% else %}<strong>not set</strong> - add
+     <code>GROQ_API_KEY</code> in Render (Environment tab){% endif %}.</p>
+  <p>Gemini API key: {% if gemini_ready %}<strong>configured</strong>
+     (model: {{ gemini_model }}){% else %}<strong>not set</strong> - add
+     <code>GEMINI_API_KEY</code> in Render (Environment tab){% endif %}.</p>
+  <p>Groq is tried first when both keys are set, and the other one is
+     used as a backup if a call fails. Keys themselves are never shown
+     here.</p>
   <p>PIN lock: {% if pin_enabled %}<strong>on</strong> (APP_PIN is set){% else %}
      <strong>off</strong> - set <code>APP_PIN</code> on Render to protect your
      API quota on the public URL{% endif %}.</p>

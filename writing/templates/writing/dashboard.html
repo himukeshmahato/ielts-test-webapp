@@ -6,7 +6,7 @@
 <p class="subtitle">Target band: <strong>{{ target_band|floatformat:1 }}</strong>
   (<a href="{% url 'settings' %}">change</a>)</p>
 
-{% if not gemini_ready %}
+{% if not ai_ready %}
   <div class="notice notice-warning">
     AI marking is off because <code>GEMINI_API_KEY</code> is not set.
     You can still write and save attempts; add the key to get band scores.

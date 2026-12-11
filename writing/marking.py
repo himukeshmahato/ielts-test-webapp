@@ -1,6 +1,6 @@
-"""AI marking with Google Gemini.
+"""AI marking with Groq or Google Gemini.
 
-On submit, each essay is sent to Gemini with an examiner-style prompt
+On submit, each essay is sent to the AI with an examiner-style prompt
 and we ask for strict JSON back. The parsed result is stored on the
 Attempt so the result page never has to call the API again.
 
@@ -18,6 +18,7 @@ GEMINI_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "{model}:generateContent"
 )
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 CRITERIA = [
     ("task_response", "Task Response / Achievement"),
@@ -124,6 +125,74 @@ def _call_gemini(prompt):
         raise MarkingError("Gemini returned an unexpected response.") from exc
 
 
+def _call_groq(prompt):
+    """One chat completion call to Groq (OpenAI-compatible API)."""
+    payload = {
+        "model": settings.GROQ_MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.4,
+        "response_format": {"type": "json_object"},
+    }
+    request = urllib.request.Request(
+        GROQ_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {settings.GROQ_API_KEY}",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="ignore")[:300]
+        raise MarkingError(f"Groq API error ({exc.code}): {detail}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise MarkingError(f"Could not reach the Groq API: {exc}") from exc
+
+    try:
+        return data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise MarkingError("Groq returned an unexpected response.") from exc
+
+
+def ai_ready():
+    """True when at least one AI provider key is configured."""
+    return bool(settings.GROQ_API_KEY or settings.GEMINI_API_KEY)
+
+
+def _providers():
+    """Providers we can use, in order. Groq first when both keys are
+    set; AI_PROVIDER=gemini/groq in the environment forces one first."""
+    available = []
+    if settings.GROQ_API_KEY:
+        available.append("groq")
+    if settings.GEMINI_API_KEY:
+        available.append("gemini")
+    wanted = (settings.AI_PROVIDER or "auto").lower()
+    if wanted in available:
+        available.remove(wanted)
+        available.insert(0, wanted)
+    return available
+
+
+def _call_ai(prompt):
+    """Try each configured provider; fall back to the next on error."""
+    providers = _providers()
+    if not providers:
+        raise MarkingError("no_api_key")
+    last_error = None
+    for provider in providers:
+        try:
+            if provider == "groq":
+                return _call_groq(prompt)
+            return _call_gemini(prompt)
+        except MarkingError as exc:
+            last_error = exc
+    raise last_error
+
+
 def _parse_feedback(text):
     """Parse the JSON reply, tolerating code fences or stray text."""
     cleaned = text.strip()
@@ -196,10 +265,8 @@ def _normalise(feedback):
 
 def mark_task(test_type, task_number, prompt_text, essay, word_count):
     """Mark one essay. Returns the normalised feedback dict."""
-    if not settings.GEMINI_API_KEY:
-        raise MarkingError("no_api_key")
     prompt = _examiner_prompt(test_type, task_number, prompt_text, essay, word_count)
-    return _normalise(_parse_feedback(_call_gemini(prompt)))
+    return _normalise(_parse_feedback(_call_ai(prompt)))
 
 
 def combine_mock_feedback(task1_feedback, task2_feedback):

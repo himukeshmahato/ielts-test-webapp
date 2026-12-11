@@ -88,7 +88,8 @@ after about a week without use (one click in the dashboard wakes it).
 | `DATABASE_URL` | On Render | Supabase Postgres connection string. Leave unset locally for SQLite. |
 | `SECRET_KEY` | On Render | Long random string for Django. |
 | `DEBUG` | No | `True` locally (default), `False` on Render. |
-| `GEMINI_API_KEY` | For marking | Google Gemini key from AI Studio. |
+| `GROQ_API_KEY` | For marking | Groq key from console.groq.com. Tried first. |
+| `GEMINI_API_KEY` | For marking | Google Gemini key from AI Studio. Backup if Groq fails. |
 | `GEMINI_MODEL` | No | Defaults to `gemini-2.5-flash`. |
 | `APP_PIN` | No | If set, locks the app behind a PIN. |
 
