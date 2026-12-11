@@ -23,8 +23,11 @@
   <p>Gemini API key: {% if gemini_ready %}<strong>configured</strong>
      (model: {{ gemini_model }}){% else %}<strong>not set</strong> - add
      <code>GEMINI_API_KEY</code> in Render (Environment tab){% endif %}.</p>
-  <p>Groq is tried first when both keys are set, and the other one is
-     used as a backup if a call fails. Keys themselves are never shown
+  <p>OpenRouter API key: {% if openrouter_ready %}<strong>configured</strong>
+     (model: {{ openrouter_model }}){% else %}<strong>not set</strong> - add
+     <code>OPENROUTER_API_KEY</code> in Render (Environment tab){% endif %}.</p>
+  <p>Order: Groq first, then OpenRouter, then Gemini. If one fails, the
+     next one handles the marking. Keys themselves are never shown
      here.</p>
   <p>PIN lock: {% if pin_enabled %}<strong>on</strong> (APP_PIN is set){% else %}
      <strong>off</strong> - set <code>APP_PIN</code> on Render to protect your

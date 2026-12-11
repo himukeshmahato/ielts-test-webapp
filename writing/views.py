@@ -339,6 +339,8 @@ def settings_page(request):
         "groq_ready": bool(settings.GROQ_API_KEY),
         "groq_model": settings.GROQ_MODEL,
         "gemini_ready": bool(settings.GEMINI_API_KEY),
+        "openrouter_ready": bool(settings.OPENROUTER_API_KEY),
+        "openrouter_model": settings.OPENROUTER_MODEL,
         "pin_enabled": bool(settings.APP_PIN),
     })
 

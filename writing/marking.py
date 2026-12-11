@@ -20,6 +20,7 @@ GEMINI_URL = (
     "{model}:generateContent"
 )
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 CRITERIA = [
     ("task_response", "Task Response / Achievement"),
@@ -158,9 +159,45 @@ def _call_groq(prompt):
         raise MarkingError("Groq returned an unexpected response.") from exc
 
 
+def _call_openrouter(prompt):
+    """One chat completion call to OpenRouter (OpenAI-compatible)."""
+    payload = {
+        "model": settings.OPENROUTER_MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.4,
+    }
+    request = urllib.request.Request(
+        OPENROUTER_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
+            "X-Title": "IELTS Writing Practice",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="ignore")[:300]
+        raise MarkingError(f"OpenRouter API error ({exc.code}): {detail}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise MarkingError(f"Could not reach the OpenRouter API: {exc}") from exc
+
+    try:
+        return data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise MarkingError("OpenRouter returned an unexpected response.") from exc
+
+
 def ai_ready():
     """True when at least one AI provider key is configured."""
-    return bool(settings.GROQ_API_KEY or settings.GEMINI_API_KEY)
+    return bool(
+        settings.GROQ_API_KEY
+        or settings.GEMINI_API_KEY
+        or settings.OPENROUTER_API_KEY
+    )
 
 
 def _providers():
@@ -169,6 +206,8 @@ def _providers():
     available = []
     if settings.GROQ_API_KEY:
         available.append("groq")
+    if settings.OPENROUTER_API_KEY:
+        available.append("openrouter")
     if settings.GEMINI_API_KEY:
         available.append("gemini")
     wanted = (settings.AI_PROVIDER or "auto").lower()
@@ -190,7 +229,11 @@ def _call_ai(prompt):
         raise MarkingError("no_api_key")
     errors = []
     for provider in providers:
-        call = _call_groq if provider == "groq" else _call_gemini
+        call = {
+            "groq": _call_groq,
+            "openrouter": _call_openrouter,
+            "gemini": _call_gemini,
+        }[provider]
         for attempt in (1, 2):
             try:
                 return call(prompt)
