@@ -5,14 +5,24 @@
 <h1>Settings</h1>
 
 <section class="card">
-  <h2>Target band</h2>
-  <form method="post" class="inline-form">
+  <h2>Profile</h2>
+  <p class="muted">Signed in as <strong>{{ user.username }}</strong>
+    ({{ user.email }})</p>
+  <form method="post" class="auth-form profile-form">
     {% csrf_token %}
-    <label for="target-band">I am aiming for band</label>
-    <input id="target-band" name="target_band" type="number" step="0.5"
-           min="0" max="9" value="{{ target_band|floatformat:1 }}">
-    <button type="submit" class="button">Save</button>
+    {% for field in form %}
+      <div class="form-field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="muted field-help">{{ field.help_text }}</p>{% endif %}
+        {% for error in field.errors %}
+          <p class="field-error">{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    <button type="submit" class="button">Save settings</button>
   </form>
+  <p><a href="{% url 'password_change' %}">Change password</a></p>
 </section>
 
 <section class="card">

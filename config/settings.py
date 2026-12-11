@@ -148,3 +148,9 @@ AI_PROVIDER = env("AI_PROVIDER", "auto")
 # Optional PIN. If set, the app asks for it once per browser session.
 # Useful on the public Render URL so strangers cannot burn API quota.
 APP_PIN = env("APP_PIN")
+
+
+# Login: landing page is public, everything else needs an account.
+LOGIN_URL = "/login/"
+LOGIN_REDIRECT_URL = "/dashboard/"
+LOGOUT_REDIRECT_URL = "/"

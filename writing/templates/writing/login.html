@@ -1,0 +1,32 @@
+{% extends "writing/base.html" %}
+{% block title %}Log in - IELTS Writing{% endblock %}
+
+{% block content %}
+<section class="card auth-card">
+  <h1>Welcome back</h1>
+  <p class="subtitle">Log in to continue your writing practice.</p>
+
+  {% if form.errors %}
+    <div class="notice notice-error">
+      That username and password did not match. Please try again.
+    </div>
+  {% endif %}
+
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+    <div class="form-field">
+      <label for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}
+    </div>
+    <div class="form-field">
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+    </div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="button button-big auth-submit">Log in</button>
+  </form>
+
+  <p class="muted auth-alt">New here?
+    <a href="{% url 'register' %}">Create a free account</a></p>
+</section>
+{% endblock %}

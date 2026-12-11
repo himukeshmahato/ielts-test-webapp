@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -6,6 +7,11 @@ class Attempt(models.Model):
 
     Drafts are saved here too while writing, so a browser crash or a
     Render free-tier restart does not lose the essay.
+
+    Each attempt belongs to a user. The user field is nullable only so
+    attempts written before login existed survive the migration; the
+    first person who registers claims those old attempts (see the
+    register view).
     """
 
     ACADEMIC = "academic"
@@ -31,6 +37,13 @@ class Attempt(models.Model):
         (MARKED, "Marked"),
     ]
 
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="attempts",
+        null=True,
+        blank=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -50,7 +63,7 @@ class Attempt(models.Model):
     time_used_seconds = models.PositiveIntegerField(default=0)
 
     overall_band = models.FloatField(null=True, blank=True)
-    # Full examiner feedback as returned by Gemini (see marking.py).
+    # Full examiner feedback as returned by the AI (see marking.py).
     feedback = models.JSONField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUSES, default=DRAFT)
 
@@ -77,14 +90,30 @@ class Attempt(models.Model):
 
 
 class UserSettings(models.Model):
-    """Settings for the single user of this app. Only one row ever exists."""
+    """Per-user preferences: target band, exam date and weekly goal.
 
+    One row per user, created the first time they open the dashboard
+    or settings page. The user field is nullable for the single legacy
+    row from before login existed; the first registered user claims it.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="writing_settings",
+        null=True,
+        blank=True,
+    )
     target_band = models.FloatField(default=7.0)
+    exam_date = models.DateField(null=True, blank=True)
+    weekly_goal = models.PositiveIntegerField(default=3)
 
     def __str__(self):
-        return f"Target band {self.target_band}"
+        who = self.user.username if self.user else "legacy"
+        return f"Settings for {who} (target band {self.target_band})"
 
     @classmethod
-    def load(cls):
-        obj, _ = cls.objects.get_or_create(pk=1)
+    def load(cls, user):
+        """Get (or create) the settings row for this user."""
+        obj, _ = cls.objects.get_or_create(user=user)
         return obj

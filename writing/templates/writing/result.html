@@ -29,11 +29,11 @@
   <div class="notice notice-warning">
     This attempt is saved but not marked yet.
     {% if not ai_ready %}
-      AI marking needs a <code>GEMINI_API_KEY</code> - add it in Render
-      (Environment) or your local environment, then write and submit again.
+      AI marking needs an API key - add one in Render (Environment) or
+      your local environment, then use the button below.
     {% else %}
-      Marking did not finish. Your writing below is safe; try submitting
-      a new attempt when you are ready.
+      Marking did not finish. Your writing below is safe; use the
+      button below to try again.
     {% endif %}
   </div>
 {% endif %}
@@ -137,8 +137,19 @@
   {% endif %}
 {% endfor %}
 
-<div class="exam-actions">
-  <a class="button" href="{% url 'mock_list' %}">Another mock</a>
+<div class="exam-actions no-print">
+  {% if attempt.status != "draft" %}
+  <form method="post" action="{% url 'remark' attempt.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="button">
+      {% if attempt.status == "marked" %}Mark again{% else %}Retry marking{% endif %}
+    </button>
+  </form>
+  {% endif %}
+  <button type="button" class="button button-secondary" onclick="window.print()">
+    Print / Save PDF
+  </button>
+  <a class="button button-secondary" href="{% url 'mock_list' %}">Another mock</a>
   <a class="button button-secondary" href="{% url 'practice_list' %}">Practice a task</a>
   <a class="button button-secondary" href="{% url 'history' %}">History</a>
 </div>

@@ -1,0 +1,50 @@
+{% extends "writing/base.html" %}
+{% block title %}IELTS Writing Practice - Mock Tests with AI Feedback{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1>Write. Get marked. Improve your band.</h1>
+  <p class="hero-text">
+    Practise IELTS Writing the real way: timed Task 1 and Task 2,
+    full 60-minute mock tests with diagrams, and detailed AI examiner
+    feedback on every essay - band score, criterion breakdown, sentence
+    corrections and vocabulary upgrades.
+  </p>
+  <div class="quick-start hero-actions">
+    <a class="button button-big" href="{% url 'register' %}">Create free account</a>
+    <a class="button button-secondary button-big" href="{% url 'login' %}">Log in</a>
+  </div>
+  <p class="muted">{{ mock_count }} full mock tests &middot;
+    {{ practice_count }} practice questions &middot; Academic and
+    General Training</p>
+</section>
+
+<section class="cards">
+  <div class="card feature">
+    <h2>Real exam conditions</h2>
+    <p>60-minute mocks with task tabs, a countdown timer, word counts
+    and autosave, so a crash never loses your essay.</p>
+  </div>
+  <div class="card feature">
+    <h2>Examiner-style marking</h2>
+    <p>Band scores for all four criteria, an examiner checklist,
+    sentence-by-sentence corrections and vocabulary upgrades.</p>
+  </div>
+  <div class="card feature">
+    <h2>Track your progress</h2>
+    <p>Progress chart, streaks, weekly goals, achievements and your
+    weakest criterion with a tip to fix it.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><strong>Create an account</strong> - it takes under a minute.</li>
+    <li><strong>Pick a mock test</strong> or practise a single task.</li>
+    <li><strong>Write under time pressure</strong>, just like the real test.</li>
+    <li><strong>Submit and get marked</strong> with detailed feedback.</li>
+  </ol>
+  <a class="button" href="{% url 'register' %}">Start practising</a>
+</section>
+{% endblock %}

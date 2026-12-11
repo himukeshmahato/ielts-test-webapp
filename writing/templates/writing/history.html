@@ -6,6 +6,44 @@
 <p class="subtitle">All your submitted attempts. Click one to see the full feedback.</p>
 
 <section class="card">
+  <form method="get" class="filter-form">
+    <label>
+      Type
+      <select name="mode">
+        <option value="" {% if not filters.mode %}selected{% endif %}>All</option>
+        <option value="mock" {% if filters.mode == "mock" %}selected{% endif %}>Full mock</option>
+        <option value="practice" {% if filters.mode == "practice" %}selected{% endif %}>Practice</option>
+      </select>
+    </label>
+    <label>
+      Task
+      <select name="task">
+        <option value="" {% if not filters.task %}selected{% endif %}>All</option>
+        <option value="1" {% if filters.task == "1" %}selected{% endif %}>Task 1</option>
+        <option value="2" {% if filters.task == "2" %}selected{% endif %}>Task 2</option>
+        <option value="both" {% if filters.task == "both" %}selected{% endif %}>Task 1 + 2</option>
+      </select>
+    </label>
+    <label>
+      Status
+      <select name="status">
+        <option value="" {% if not filters.status %}selected{% endif %}>All</option>
+        <option value="marked" {% if filters.status == "marked" %}selected{% endif %}>Marked</option>
+        <option value="submitted" {% if filters.status == "submitted" %}selected{% endif %}>Not marked</option>
+      </select>
+    </label>
+    <label class="filter-search">
+      Search
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Question title...">
+    </label>
+    <button type="submit" class="button">Filter</button>
+    {% if filters.mode or filters.task or filters.status or filters.q %}
+      <a class="button button-secondary" href="{% url 'history' %}">Clear</a>
+    {% endif %}
+  </form>
+</section>
+
+<section class="card">
   {% if attempts %}
   <table class="table">
     <thead>
@@ -36,7 +74,7 @@
     </tbody>
   </table>
   {% else %}
-  <p>Nothing here yet. Your submitted mocks and practice tasks will appear here.</p>
+  <p>Nothing matches. Try clearing the filters, or write something new.</p>
   {% endif %}
 </section>
 {% endblock %}

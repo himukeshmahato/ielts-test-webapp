@@ -1,41 +1,228 @@
 import json
+import re
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model, login
+from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import marking, questions
 from .diagrams import render_diagram
+from .forms import ProfileForm, RegisterForm
 from .middleware import pin_matches
 from .models import Attempt, UserSettings
+
+User = get_user_model()
 
 
 def count_words(text):
     return len((text or "").split())
 
 
+# ------------------------------------------------------------------- public
+
+def landing(request):
+    """Front page for visitors. Logged-in users go straight to work."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    return render(request, "writing/landing.html", {
+        "mock_count": len(questions.MOCKS),
+        "practice_count": len(questions.practice_questions()),
+    })
+
+
+def register(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    if request.method == "POST":
+        form = RegisterForm(request.POST)
+        if form.is_valid():
+            # Before login existed this was a single-user app, so old
+            # attempts have no owner. The very first account created
+            # claims them instead of losing that history.
+            is_first_user = not User.objects.exists()
+            user = form.save()
+            if is_first_user:
+                claimed = Attempt.objects.filter(user__isnull=True).update(user=user)
+                legacy = UserSettings.objects.filter(user__isnull=True).first()
+                if legacy is not None:
+                    legacy.user = user
+                    legacy.save(update_fields=["user"])
+                if claimed:
+                    messages.success(
+                        request,
+                        f"Welcome! Your {claimed} earlier attempt(s) were "
+                        "moved into this account.",
+                    )
+            login(request, user)
+            return redirect("dashboard")
+    else:
+        form = RegisterForm()
+    return render(request, "writing/register.html", {"form": form})
+
+
 # ---------------------------------------------------------------- dashboard
 
+# One short, practical tip per criterion, shown for the weakest one.
+CRITERION_TIPS = {
+    "task_response": (
+        "Answer every part of the question and state your position "
+        "clearly in the introduction and conclusion."
+    ),
+    "coherence_cohesion": (
+        "Use one main idea per paragraph, with a clear topic sentence "
+        "and linking words that show the logic (however, as a result...)."
+    ),
+    "lexical_resource": (
+        "Learn topic vocabulary in phrases, not single words, and avoid "
+        "repeating the same word in every sentence."
+    ),
+    "grammar": (
+        "Mix sentence types (simple, complex, conditional) and check "
+        "verb tenses and articles before you submit."
+    ),
+}
+
+
+def _streak_days(attempts):
+    """Consecutive days with a submitted attempt, ending today/yesterday.
+
+    Counting yesterday too means the streak does not look broken just
+    because today's writing has not happened yet.
+    """
+    days = {timezone.localtime(a.created_at).date() for a in attempts}
+    today = timezone.localdate()
+    start = today if today in days else today - timedelta(days=1)
+    streak = 0
+    while start - timedelta(days=streak) in days:
+        streak += 1
+    return streak
+
+
+def _criteria_averages(marked):
+    """Average band per marking criterion across marked attempts."""
+    totals = {key: [] for key, _label in marking.CRITERIA}
+    for attempt in marked:
+        criteria = (attempt.feedback or {}).get("criteria") or {}
+        for key, _label in marking.CRITERIA:
+            band = (criteria.get(key) or {}).get("band")
+            if band is not None:
+                totals[key].append(band)
+    rows = []
+    for key, label in marking.CRITERIA:
+        values = totals[key]
+        rows.append({
+            "key": key,
+            "label": label,
+            "average": round(sum(values) / len(values), 1) if values else None,
+        })
+    return rows
+
+
+def _achievements(attempts, marked, streak, total_words):
+    """Simple badges, computed fresh from the attempts each time.
+
+    Nothing is stored: if the numbers say you earned it, you have it.
+    """
+    bands = [a.overall_band for a in marked if a.overall_band is not None]
+    # Distinct mock tests attempted, from titles like "Mock Test 7 ...".
+    mock_numbers = set()
+    for attempt in attempts:
+        if attempt.mode == Attempt.MOCK:
+            match = re.match(r"Mock Test (\d+)", attempt.prompt_title or "")
+            if match:
+                mock_numbers.add(int(match.group(1)))
+    total_mocks = len(questions.MOCKS)
+
+    def badge(name, description, earned, progress=""):
+        return {"name": name, "description": description,
+                "earned": earned, "progress": progress}
+
+    return [
+        badge("First essay", "Submit your first attempt",
+              len(attempts) >= 1, f"{min(len(attempts), 1)}/1"),
+        badge("Getting going", "Submit 5 attempts",
+              len(attempts) >= 5, f"{min(len(attempts), 5)}/5"),
+        badge("Regular writer", "Submit 10 attempts",
+              len(attempts) >= 10, f"{min(len(attempts), 10)}/10"),
+        badge("Mock marathon", f"Attempt all {total_mocks} mock tests",
+              len(mock_numbers) >= total_mocks,
+              f"{len(mock_numbers)}/{total_mocks}"),
+        badge("Band 6.5+", "Score band 6.5 or higher",
+              bool(bands) and max(bands) >= 6.5),
+        badge("Band 7.0+", "Score band 7.0 or higher",
+              bool(bands) and max(bands) >= 7.0),
+        badge("7-day streak", "Write on 7 days in a row",
+              streak >= 7, f"{min(streak, 7)}/7 days"),
+        badge("10,000 words", "Write 10,000 words in total",
+              total_words >= 10000, f"{total_words:,}/10,000"),
+    ]
+
+
+@login_required
 def dashboard(request):
-    marked = Attempt.objects.filter(status=Attempt.MARKED, overall_band__isnull=False)
-    bands = list(marked.values_list("overall_band", flat=True))  # newest first
+    mine = Attempt.objects.filter(user=request.user)
+    submitted = list(mine.exclude(status=Attempt.DRAFT))
+    marked = [a for a in submitted
+              if a.status == Attempt.MARKED and a.overall_band is not None]
+    bands = [a.overall_band for a in marked]  # newest first (model ordering)
 
     stats = {
-        "attempts": marked.count(),
+        "attempts": len(marked),
         "latest": bands[0] if bands else None,
         "average": round(sum(bands) / len(bands), 1) if bands else None,
         "best": max(bands) if bands else None,
     }
-    user_settings = UserSettings.load()
+    user_settings = UserSettings.load(request.user)
+
+    # --- analytics ---------------------------------------------------
+    streak = _streak_days(submitted)
+    today = timezone.localdate()
+    week_start = today - timedelta(days=today.weekday())  # Monday
+    this_week = sum(
+        1 for a in submitted
+        if timezone.localtime(a.created_at).date() >= week_start
+    )
+    weekly_goal = user_settings.weekly_goal or 1
+    criteria_rows = _criteria_averages(marked)
+    scored = [row for row in criteria_rows if row["average"] is not None]
+    weakest = min(scored, key=lambda row: row["average"]) if scored else None
+    if weakest:
+        weakest = {**weakest, "tip": CRITERION_TIPS[weakest["key"]]}
+
+    total_words = sum(a.total_words for a in submitted)
+    total_seconds = sum(a.time_used_seconds for a in submitted)
+    hours, minutes = divmod(total_seconds // 60, 60)
+    time_practised = f"{hours}h {minutes:02d}m" if hours else f"{minutes}m"
+
+    exam_days_left = None
+    if user_settings.exam_date:
+        exam_days_left = (user_settings.exam_date - today).days
 
     return render(request, "writing/dashboard.html", {
         "stats": stats,
         "target_band": user_settings.target_band,
-        "recent": Attempt.objects.exclude(status=Attempt.DRAFT)[:5],
+        "exam_date": user_settings.exam_date,
+        "exam_days_left": exam_days_left,
+        "recent": submitted[:5],
         "chart_svg": _progress_chart(list(reversed(bands[:12])), user_settings.target_band),
         "ai_ready": marking.ai_ready(),
+        "streak": streak,
+        "this_week": this_week,
+        "weekly_goal": weekly_goal,
+        "weekly_percent": min(100, round(this_week * 100 / weekly_goal)),
+        "weekly_remaining": max(0, weekly_goal - this_week),
+        "criteria_rows": criteria_rows,
+        "weakest": weakest,
+        "total_words": total_words,
+        "time_practised": time_practised,
+        "achievements": _achievements(submitted, marked, streak, total_words),
     })
 
 
@@ -56,7 +243,7 @@ def _progress_chart(bands, target_band):
     dots = "".join(
         f'<circle cx="{x(i):.0f}" cy="{y(b):.0f}" r="4" fill="#2563eb"/>'
         f'<text x="{x(i):.0f}" y="{y(b) - 10:.0f}" text-anchor="middle" '
-        f'font-size="11" fill="#1f2937">{b:g}</text>'
+        f'font-size="11" fill="currentColor">{b:g}</text>'
         for i, b in enumerate(bands)
     )
     target_y = y(target_band)
@@ -74,10 +261,12 @@ def _progress_chart(bands, target_band):
 
 # ---------------------------------------------------------------- exam pages
 
+@login_required
 def mock_list(request):
     return render(request, "writing/mock_list.html", {"mocks": questions.MOCKS})
 
 
+@login_required
 def practice_list(request):
     all_questions = questions.practice_questions()
     groups = [
@@ -102,6 +291,7 @@ def _task_context(number, task):
     }
 
 
+@login_required
 def exam_mock(request, mock_id):
     mock = questions.get_mock(mock_id)
     if mock is None:
@@ -133,6 +323,7 @@ def exam_mock(request, mock_id):
     })
 
 
+@login_required
 def exam_practice(request, question_id):
     question = questions.get_practice_question(question_id)
     if question is None:
@@ -163,6 +354,58 @@ def exam_practice(request, question_id):
     })
 
 
+def _run_marking(request, attempt, prompts):
+    """Mark a saved attempt with the AI and store the feedback.
+
+    Shared by the submit flow and the "mark again" button. Returns True
+    when marking succeeded. On failure the attempt stays saved as
+    submitted and the user gets a clear message instead of an error page.
+    """
+    try:
+        if attempt.task_number == "both":
+            feedback1 = marking.mark_task(
+                attempt.test_type, 1, prompts[1],
+                attempt.essay_task1, attempt.word_count_task1)
+            feedback2 = marking.mark_task(
+                attempt.test_type, 2, prompts[2],
+                attempt.essay_task2, attempt.word_count_task2)
+            feedback = marking.combine_mock_feedback(feedback1, feedback2)
+        else:
+            number = int(attempt.task_number)
+            essay = attempt.essay_task1 if number == 1 else attempt.essay_task2
+            words = (attempt.word_count_task1 if number == 1
+                     else attempt.word_count_task2)
+            single = marking.mark_task(
+                attempt.test_type, number, prompts[number], essay, words)
+            feedback = {
+                "overall_band": single["overall_band"],
+                "criteria": single["criteria"],
+                "tasks": {str(number): single},
+            }
+    except marking.MarkingError as exc:
+        if str(exc) == "no_api_key":
+            messages.warning(
+                request,
+                "Your writing is saved, but AI marking is off because no "
+                "AI API key is set. Add GROQ_API_KEY or GEMINI_API_KEY "
+                "in Render (Environment) or your local .env, then use "
+                "the mark again button on the result page.",
+            )
+        else:
+            messages.error(
+                request,
+                f"Your writing is saved, but marking failed: {exc} "
+                "You can retry from the result page.",
+            )
+        return False
+
+    attempt.feedback = feedback
+    attempt.overall_band = feedback["overall_band"]
+    attempt.status = Attempt.MARKED
+    attempt.save()
+    return True
+
+
 def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts):
     essay1 = request.POST.get("essay_task1", "").strip()
     essay2 = request.POST.get("essay_task2", "").strip()
@@ -172,12 +415,14 @@ def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts)
         time_used = 0
 
     # Reuse the autosaved draft row if there is one, so history stays clean.
+    # Scoped to this user, so nobody can submit into someone else's draft.
     attempt = None
     draft_id = request.POST.get("attempt_id")
     if draft_id:
-        attempt = Attempt.objects.filter(pk=draft_id, status=Attempt.DRAFT).first()
+        attempt = Attempt.objects.filter(
+            pk=draft_id, user=request.user, status=Attempt.DRAFT).first()
     if attempt is None:
-        attempt = Attempt()
+        attempt = Attempt(user=request.user)
 
     attempt.test_type = test_type
     attempt.mode = mode
@@ -196,46 +441,11 @@ def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts)
 
     # AI marking. If anything goes wrong the attempt is already saved,
     # so the student never loses their writing.
-    try:
-        if task_number == "both":
-            feedback1 = marking.mark_task(
-                test_type, 1, prompts[1], essay1, attempt.word_count_task1)
-            feedback2 = marking.mark_task(
-                test_type, 2, prompts[2], essay2, attempt.word_count_task2)
-            feedback = marking.combine_mock_feedback(feedback1, feedback2)
-        else:
-            number = int(task_number)
-            essay = essay1 if number == 1 else essay2
-            words = attempt.word_count_task1 if number == 1 else attempt.word_count_task2
-            single = marking.mark_task(test_type, number, prompts[number], essay, words)
-            feedback = {
-                "overall_band": single["overall_band"],
-                "criteria": single["criteria"],
-                "tasks": {str(number): single},
-            }
-    except marking.MarkingError as exc:
-        if str(exc) == "no_api_key":
-            messages.warning(
-                request,
-                "Your writing is saved, but AI marking is off because no "
-                "AI API key is set. Add GROQ_API_KEY or GEMINI_API_KEY "
-                "in Render (Environment) "
-                "or your local .env, then submit again to get marked.",
-            )
-        else:
-            messages.error(
-                request,
-                f"Your writing is saved, but marking failed: {exc}",
-            )
-        return redirect("result", pk=attempt.pk)
-
-    attempt.feedback = feedback
-    attempt.overall_band = feedback["overall_band"]
-    attempt.status = Attempt.MARKED
-    attempt.save()
+    _run_marking(request, attempt, prompts)
     return redirect("result", pk=attempt.pk)
 
 
+@login_required
 @require_POST
 def draft_save(request):
     """Autosave endpoint used by exam.js while writing."""
@@ -247,9 +457,10 @@ def draft_save(request):
     attempt = None
     if data.get("attempt_id"):
         attempt = Attempt.objects.filter(
-            pk=data["attempt_id"], status=Attempt.DRAFT).first()
+            pk=data["attempt_id"], user=request.user,
+            status=Attempt.DRAFT).first()
     if attempt is None:
-        attempt = Attempt(status=Attempt.DRAFT)
+        attempt = Attempt(user=request.user, status=Attempt.DRAFT)
 
     attempt.mode = data.get("mode", Attempt.PRACTICE)
     attempt.test_type = data.get("test_type", Attempt.ACADEMIC)
@@ -270,8 +481,10 @@ def draft_save(request):
 
 # ---------------------------------------------------------------- results etc
 
+@login_required
 def result(request, pk):
-    attempt = get_object_or_404(Attempt, pk=pk)
+    # Scoped to the owner: another user's attempt is simply not found.
+    attempt = get_object_or_404(Attempt, pk=pk, user=request.user)
     task_results = []
     if attempt.feedback:
         essays = {1: attempt.essay_task1, 2: attempt.essay_task2}
@@ -306,33 +519,92 @@ def result(request, pk):
     })
 
 
+def _stored_prompts(attempt):
+    """Recover the original question text saved with the attempt.
+
+    Mocks store both prompts as "TASK 1\\n...\\n\\nTASK 2\\n...";
+    single-task practice stores the prompt as-is.
+    """
+    if attempt.task_number == "both":
+        task1, _, task2 = attempt.prompt_text.partition("\n\nTASK 2\n")
+        return {
+            1: task1.removeprefix("TASK 1\n"),
+            2: task2,
+        }
+    return {int(attempt.task_number): attempt.prompt_text}
+
+
+@login_required
+@require_POST
+def remark(request, pk):
+    """Re-run AI marking on an attempt that is already saved."""
+    attempt = get_object_or_404(Attempt, pk=pk, user=request.user)
+    if attempt.status == Attempt.DRAFT:
+        messages.warning(request, "Finish and submit this attempt first.")
+        return redirect("result", pk=attempt.pk)
+    if _run_marking(request, attempt, _stored_prompts(attempt)):
+        messages.success(request, "Marking updated.")
+    return redirect("result", pk=attempt.pk)
+
+
+@login_required
 def history(request):
-    attempts = Attempt.objects.exclude(status=Attempt.DRAFT)
-    return render(request, "writing/history.html", {"attempts": attempts})
+    attempts = Attempt.objects.filter(user=request.user).exclude(
+        status=Attempt.DRAFT)
+
+    # Filters come from the form at the top of the history page.
+    mode = request.GET.get("mode", "")
+    task = request.GET.get("task", "")
+    status = request.GET.get("status", "")
+    search = request.GET.get("q", "").strip()
+    if mode in (Attempt.MOCK, Attempt.PRACTICE):
+        attempts = attempts.filter(mode=mode)
+    if task in ("1", "2", "both"):
+        attempts = attempts.filter(task_number=task)
+    if status in (Attempt.SUBMITTED, Attempt.MARKED):
+        attempts = attempts.filter(status=status)
+    if search:
+        attempts = attempts.filter(
+            Q(prompt_title__icontains=search) | Q(prompt_text__icontains=search))
+
+    return render(request, "writing/history.html", {
+        "attempts": attempts,
+        "filters": {"mode": mode, "task": task, "status": status, "q": search},
+    })
 
 
+@login_required
 @require_POST
 def delete_attempt(request, pk):
-    attempt = get_object_or_404(Attempt, pk=pk)
+    attempt = get_object_or_404(Attempt, pk=pk, user=request.user)
     attempt.delete()
     messages.success(request, "Attempt deleted.")
     return redirect("history")
 
 
+@login_required
 def settings_page(request):
-    user_settings = UserSettings.load()
+    user_settings = UserSettings.load(request.user)
     if request.method == "POST":
-        try:
-            target = float(request.POST.get("target_band", ""))
-        except ValueError:
-            target = None
-        if target is not None and 0 <= target <= 9:
-            user_settings.target_band = round(target * 2) / 2
+        form = ProfileForm(request.POST)
+        if form.is_valid():
+            request.user.first_name = form.cleaned_data["first_name"]
+            request.user.save(update_fields=["first_name"])
+            user_settings.target_band = form.cleaned_data["target_band"]
+            user_settings.exam_date = form.cleaned_data["exam_date"]
+            user_settings.weekly_goal = form.cleaned_data["weekly_goal"]
             user_settings.save()
-            messages.success(request, "Target band saved.")
+            messages.success(request, "Settings saved.")
             return redirect("settings")
-        messages.error(request, "Please enter a band between 0 and 9.")
+    else:
+        form = ProfileForm(initial={
+            "first_name": request.user.first_name,
+            "target_band": user_settings.target_band,
+            "exam_date": user_settings.exam_date,
+            "weekly_goal": user_settings.weekly_goal,
+        })
     return render(request, "writing/settings.html", {
+        "form": form,
         "target_band": user_settings.target_band,
         "ai_ready": marking.ai_ready(),
         "gemini_model": settings.GEMINI_MODEL,

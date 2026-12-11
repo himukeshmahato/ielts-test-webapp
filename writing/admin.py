@@ -5,11 +5,11 @@ from .models import Attempt, UserSettings
 
 @admin.register(Attempt)
 class AttemptAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "prompt_title", "test_type", "mode",
+    list_display = ("created_at", "user", "prompt_title", "test_type", "mode",
                     "task_number", "overall_band", "status")
     list_filter = ("test_type", "mode", "status")
 
 
 @admin.register(UserSettings)
 class UserSettingsAdmin(admin.ModelAdmin):
-    list_display = ("target_band",)
+    list_display = ("user", "target_band", "exam_date", "weekly_goal")

@@ -1,15 +1,32 @@
-from django.urls import path
+from django.contrib.auth import views as auth_views
+from django.urls import path, reverse_lazy
 
 from . import views
 
 urlpatterns = [
-    path("", views.dashboard, name="dashboard"),
+    # Public pages
+    path("", views.landing, name="landing"),
+    path("register/", views.register, name="register"),
+    path("login/", auth_views.LoginView.as_view(
+        template_name="writing/login.html"), name="login"),
+    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("password/change/", auth_views.PasswordChangeView.as_view(
+        template_name="writing/password_change.html",
+        success_url=reverse_lazy("password_change_done"),
+    ), name="password_change"),
+    path("password/change/done/", auth_views.PasswordChangeDoneView.as_view(
+        template_name="writing/password_change_done.html",
+    ), name="password_change_done"),
+
+    # The app itself (all login-required, enforced in the views)
+    path("dashboard/", views.dashboard, name="dashboard"),
     path("mocks/", views.mock_list, name="mock_list"),
     path("mock/<int:mock_id>/", views.exam_mock, name="exam_mock"),
     path("practice/", views.practice_list, name="practice_list"),
     path("practice/<slug:question_id>/", views.exam_practice, name="exam_practice"),
     path("draft/save/", views.draft_save, name="draft_save"),
     path("result/<int:pk>/", views.result, name="result"),
+    path("result/<int:pk>/remark/", views.remark, name="remark"),
     path("history/", views.history, name="history"),
     path("history/<int:pk>/delete/", views.delete_attempt, name="delete_attempt"),
     path("settings/", views.settings_page, name="settings"),

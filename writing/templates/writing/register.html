@@ -1,0 +1,28 @@
+{% extends "writing/base.html" %}
+{% block title %}Create account - IELTS Writing{% endblock %}
+
+{% block content %}
+<section class="card auth-card">
+  <h1>Create your account</h1>
+  <p class="subtitle">Your attempts, bands and progress are saved to
+  your account, so you can pick up where you left off.</p>
+
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="form-field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="muted field-help">{{ field.help_text }}</p>{% endif %}
+        {% for error in field.errors %}
+          <p class="field-error">{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    <button type="submit" class="button button-big auth-submit">Create account</button>
+  </form>
+
+  <p class="muted auth-alt">Already have an account?
+    <a href="{% url 'login' %}">Log in</a></p>
+</section>
+{% endblock %}
