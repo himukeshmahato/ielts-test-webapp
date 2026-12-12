@@ -1,0 +1,176 @@
+{% extends "writing/base.html" %}
+{% block title %}Exam Library - IELTS{% endblock %}
+
+{% block content %}
+<h1>IELTS Exam Library</h1>
+<p class="subtitle">Academic practice tests for all four skills.
+Questions are written for this app, in real exam style.</p>
+
+<div class="library-tabs" role="tablist" aria-label="Test type">
+  <span class="library-tab active">Academic</span>
+  <a class="library-tab" href="{% url 'mock_list' %}">General Training writing</a>
+</div>
+
+<form method="get" class="library-tools">
+  <div class="skill-pills">
+    <a class="pill {% if skill_filter == 'all' %}active{% endif %}"
+       href="{% url 'library' %}">All skills</a>
+    <a class="pill pill-listening {% if skill_filter == 'listening' %}active{% endif %}"
+       href="{% url 'library' %}?skill=listening">Listening</a>
+    <a class="pill pill-reading {% if skill_filter == 'reading' %}active{% endif %}"
+       href="{% url 'library' %}?skill=reading">Reading</a>
+    <a class="pill pill-writing {% if skill_filter == 'writing' %}active{% endif %}"
+       href="{% url 'library' %}?skill=writing">Writing</a>
+    <a class="pill pill-speaking {% if skill_filter == 'speaking' %}active{% endif %}"
+       href="{% url 'library' %}?skill=speaking">Speaking</a>
+  </div>
+  <input type="search" name="q" value="{{ search }}"
+         placeholder="Search tests..." aria-label="Search tests">
+  <button type="submit" class="button button-small">Search</button>
+</form>
+
+{% for collection in collections %}
+<section class="card collection">
+  <h2>{{ collection.title }}</h2>
+  <div class="skill-cards">
+    {% for card in collection.cards %}
+    <div class="skill-card" style="border-top: 5px solid {{ card.color }}">
+      <h3 style="color: {{ card.color }}">{{ card.label }}</h3>
+      <p class="skill-detail">{{ card.detail }}</p>
+      {% if card.band %}
+        <p class="skill-band">Best band <strong>{{ card.band|floatformat:1 }}</strong></p>
+      {% else %}
+        <p class="skill-band muted">Not taken yet</p>
+      {% endif %}
+      {% if card.skill == 'writing' %}
+        <a class="button take-test" style="background: {{ card.color }}"
+           href="{{ card.url }}">{% if card.band %}Restart{% else %}Take test{% endif %}</a>
+      {% else %}
+        <button type="button" class="button take-test"
+                style="background: {{ card.color }}"
+                data-start-test
+                data-skill="{{ card.skill }}"
+                data-label="{{ card.label }}"
+                data-url="{{ card.url }}"
+                data-parts="{{ card.parts }}"
+                data-title="{{ collection.title }} - {{ card.label }}">
+          {% if card.band %}Restart{% else %}Take test{% endif %}
+        </button>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <form method="post" action="{% url 'full_test_start' collection.id %}"
+        class="full-test-bar">
+    {% csrf_token %}
+    <span>All four skills in exam order, simulation timing.</span>
+    <button type="submit" class="button">Take full test</button>
+  </form>
+</section>
+{% empty %}
+<p>No tests match your search.</p>
+{% endfor %}
+
+{% if skill_filter == 'all' or skill_filter == 'writing' %}
+<section class="card">
+  <h2>More writing mocks</h2>
+  <div class="skill-cards">
+    {% for mock in extra_writing %}
+    <div class="skill-card" style="border-top: 5px solid #ea580c">
+      <h3 style="color: #ea580c">{{ mock.title }}</h3>
+      {% if mock.band %}
+        <p class="skill-band">Best band <strong>{{ mock.band|floatformat:1 }}</strong></p>
+      {% else %}
+        <p class="skill-band muted">Not taken yet</p>
+      {% endif %}
+      <a class="button take-test" style="background: #ea580c"
+         href="{% url 'exam_mock' mock.id %}">Take test</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# Start dialog: mode + part picker, filled in by the script below. #}
+<div id="start-modal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true"
+       aria-labelledby="start-modal-title">
+    <h2 id="start-modal-title">Start test</h2>
+    <form id="start-form" method="get" action="">
+      <fieldset>
+        <legend>Mode</legend>
+        <label class="radio-row">
+          <input type="radio" name="mode" value="practice" checked>
+          <span><strong>Practice</strong> - check answers as you go,
+          no strict timing.</span>
+        </label>
+        <label class="radio-row">
+          <input type="radio" name="mode" value="simulation">
+          <span><strong>Simulation</strong> - real exam timing,
+          answers revealed only at the end.</span>
+        </label>
+      </fieldset>
+      <fieldset id="parts-fieldset">
+        <legend>Parts</legend>
+        <div id="parts-box"></div>
+      </fieldset>
+      <div class="modal-actions">
+        <button type="button" class="button button-ghost"
+                id="start-cancel">Cancel</button>
+        <button type="submit" class="button" id="start-go">Start</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var modal = document.getElementById("start-modal");
+  var form = document.getElementById("start-form");
+  var title = document.getElementById("start-modal-title");
+  var partsBox = document.getElementById("parts-box");
+  var partsFieldset = document.getElementById("parts-fieldset");
+
+  document.querySelectorAll("[data-start-test]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      title.textContent = button.dataset.title;
+      form.action = button.dataset.url;
+      var total = parseInt(button.dataset.parts, 10) || 4;
+      // Speaking always runs all three parts together.
+      partsFieldset.hidden = button.dataset.skill === "speaking";
+      partsBox.innerHTML = "";
+      for (var i = 1; i <= total; i++) {
+        var label = document.createElement("label");
+        label.className = "check-row";
+        label.innerHTML = '<input type="checkbox" value="' + i +
+          '" checked> Part ' + i;
+        partsBox.appendChild(label);
+      }
+      modal.hidden = false;
+    });
+  });
+
+  document.getElementById("start-cancel").addEventListener("click", function () {
+    modal.hidden = true;
+  });
+  modal.addEventListener("click", function (event) {
+    if (event.target === modal) modal.hidden = true;
+  });
+
+  form.addEventListener("submit", function () {
+    // Join ticked parts into one ?parts=1,3 parameter.
+    var ticked = [];
+    partsBox.querySelectorAll("input:checked").forEach(function (box) {
+      ticked.push(box.value);
+    });
+    var hidden = document.createElement("input");
+    hidden.type = "hidden";
+    hidden.name = "parts";
+    hidden.value = ticked.join(",");
+    form.appendChild(hidden);
+  });
+})();
+</script>
+{% endblock %}

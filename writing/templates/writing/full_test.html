@@ -1,0 +1,51 @@
+{% extends "writing/base.html" %}
+{% block title %}Full Test {{ full.test_id }} result - IELTS{% endblock %}
+
+{% block content %}
+<h1>Full Test {{ full.test_id }}</h1>
+<p class="subtitle">Started {{ full.created_at|date:"d M Y, H:i" }} ·
+Listening, Reading, Writing and Speaking in exam order.</p>
+
+<section class="card result-head">
+  <div class="band-gauge" style="--gauge: {{ gauge_percent }}; --skill: #1e3a5f"
+       role="img" aria-label="Overall band {{ full.overall_band|default:'incomplete' }}">
+    <span class="gauge-band">{% if full.overall_band %}{{ full.overall_band|floatformat:1 }}{% else %}-{% endif %}</span>
+    <span class="gauge-label">Overall band</span>
+  </div>
+  <div class="result-facts">
+    {% if complete %}
+      <p>All four skills complete. The overall band is the average of
+      the four skill bands, rounded to the nearest half band, like the
+      real test. It is a practice estimate, not an official result.</p>
+    {% else %}
+      <p>This full test is not finished yet. Continue with the next
+      skill below; your finished skills are saved.</p>
+    {% endif %}
+    <p><a class="button" href="{% url 'library' %}">Back to library</a></p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Skill bands</h2>
+  <div class="skill-overview">
+    {% for row in rows %}
+    <div class="skill-overview-card" style="border-top: 4px solid {{ row.color }}">
+      <span class="stat-value">{% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</span>
+      <span class="stat-label">{{ row.label }}</span>
+      {% if not row.band %}
+        <p>
+          {% if row.skill == 'writing' %}
+            <a class="button button-small" href="{% url 'exam_mock' full.test_id %}?full={{ full.pk }}">Take now</a>
+          {% elif row.skill == 'speaking' %}
+            <a class="button button-small" href="{% url 'speaking_test' full.test_id %}?full={{ full.pk }}">Take now</a>
+          {% else %}
+            <a class="button button-small"
+               href="{% url 'skill_test' row.skill full.test_id %}?mode=simulation&full={{ full.pk }}">Take now</a>
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

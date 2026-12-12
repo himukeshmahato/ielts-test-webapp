@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import marking, questions
+from . import marking, questions, skills
 from .diagrams import render_diagram
 from .forms import AIProviderForm, ProfileForm, RegisterForm
 from .middleware import pin_matches
@@ -223,7 +223,24 @@ def dashboard(request):
         "total_words": total_words,
         "time_practised": time_practised,
         "achievements": _achievements(submitted, marked, streak, total_words),
+        "skill_overview": _skill_overview(request.user),
     })
+
+
+def _skill_overview(user):
+    """Latest band per skill + overall estimate, for the dashboard."""
+    from .skill_views import _latest_bands  # avoid a circular import
+
+    latest = _latest_bands(user)
+    rows = [{
+        "skill": skill,
+        "label": skills.SKILL_META[skill]["label"],
+        "color": skills.SKILL_META[skill]["color"],
+        "band": latest[skill],
+    } for skill in ("listening", "reading", "writing", "speaking")]
+    done = [row["band"] for row in rows if row["band"] is not None]
+    overall = round((sum(done) / len(done)) * 2) / 2 if len(done) == 4 else None
+    return {"rows": rows, "overall": overall}
 
 
 def _progress_chart(bands, target_band):

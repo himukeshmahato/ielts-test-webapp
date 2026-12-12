@@ -1,0 +1,151 @@
+"""Original IELTS Speaking practice tests.
+
+All questions in this module were written from scratch for practice
+purposes, in the general format of a three-part speaking test. They are
+not copied from any published test or other source.
+"""
+
+SPEAKING_TESTS = [
+    {
+        "id": 1,
+        "title": "Practice Test 1",
+        "part1_topic": "Your home town, daily routine and the weather",
+        "part1": [
+            "Where do you live at the moment?",
+            "What do you like most about living there?",
+            "Is there anything you would like to change about your area?",
+            "What does a typical weekday look like for you?",
+            "Do you prefer to plan your day in advance, or do you take things as they come?",
+            "When do you usually feel most awake and productive, in the morning or in the evening?",
+            "What is the weather like in your home town at this time of year?",
+            "Do you have a favourite season? Why?",
+            "Does the weather ever change your plans for the day?",
+        ],
+        "part2": {
+            "topic": "Describe a quiet place you like to go to in order to relax.",
+            "bullets": [
+                "what the place is",
+                "where it is",
+                "what you usually do there",
+                "why you find it relaxing",
+            ],
+            "closing": "and explain how often you are able to go there.",
+        },
+        "part3_topic": "Rest, relaxation and life in towns and cities",
+        "part3": [
+            "Why do you think some people find it difficult to switch off from work or study?",
+            "How important is it for towns and cities to have parks and other green spaces?",
+            "Do you think people today have less free time than they did in the past?",
+            "What are the advantages and disadvantages of living in a busy city centre?",
+            "Should employers do more to help their staff avoid stress? In what ways?",
+            "How might the places people choose for relaxation change in the future?",
+        ],
+    },
+    {
+        "id": 2,
+        "title": "Practice Test 2",
+        "part1_topic": "Work or study, reading and weekends",
+        "part1": [
+            "Do you work, or are you a student?",
+            "What do you enjoy most about your work or your studies?",
+            "Is there a subject or skill you would like to learn more about in the future?",
+            "Do you read much in your free time?",
+            "What kinds of things do you prefer to read, and why?",
+            "Do you usually read on paper or on a screen?",
+            "How do you normally spend your weekends?",
+            "Do you prefer spending your free time alone or with other people?",
+            "Has the way you spend your weekends changed since you were younger?",
+            "Is there anything you would like to do more often at the weekend?",
+        ],
+        "part2": {
+            "topic": "Describe a skill you learned that you found quite difficult at first.",
+            "bullets": [
+                "what the skill is",
+                "why you decided to learn it",
+                "how you went about learning it",
+                "what problems you had while learning it",
+            ],
+            "closing": "and explain how you feel about this skill now.",
+        },
+        "part3_topic": "Learning, education and technology",
+        "part3": [
+            "What makes some people better at learning new skills than others?",
+            "Do you think it is easier to learn as a child or as an adult? Why?",
+            "How has technology changed the way people learn outside the classroom?",
+            "Should schools focus more on practical skills than on academic subjects?",
+            "What are the benefits of learning something as part of a group rather than on your own?",
+            "Do you think people will still need teachers in the future, or will they learn everything online?",
+        ],
+    },
+    {
+        "id": 3,
+        "title": "Practice Test 3",
+        "part1_topic": "Food and cooking, friends and shopping",
+        "part1": [
+            "What kinds of food do you enjoy eating most?",
+            "Do you like cooking, or do you prefer someone else to prepare your meals?",
+            "How often do you eat out with family or friends?",
+            "Do you spend much time with your friends these days?",
+            "What do you usually do when you meet up with friends?",
+            "Is it easy for you to stay in touch with friends who live far away?",
+            "Do you enjoy shopping, or do you see it as a chore?",
+            "What was the last thing you bought for yourself?",
+            "Do you prefer to shop in local markets or in large shopping centres? Why?",
+        ],
+        "part2": {
+            "topic": "Describe a meal you enjoyed eating with other people.",
+            "bullets": [
+                "who you ate with",
+                "where the meal took place",
+                "what food you ate",
+                "why the occasion was special",
+            ],
+            "closing": "and explain why you still remember this meal.",
+        },
+        "part3_topic": "Food, health and eating habits in society",
+        "part3": [
+            "How have people's eating habits changed in your country over the last few decades?",
+            "Why do you think fast food has become so popular around the world?",
+            "Should governments do more to encourage people to eat healthily? How?",
+            "What influence does advertising have on the food people choose to buy?",
+            "Do you think families eating together is as important as it used to be?",
+            "How might the food we eat change in the next fifty years?",
+        ],
+    },
+    {
+        "id": 4,
+        "title": "Practice Test 4",
+        "part1_topic": "Travel, mobile phones and music",
+        "part1": [
+            "Do you enjoy travelling to new places?",
+            "What is the most interesting place you have visited in your own country?",
+            "Do you prefer travelling by bus, by train or by car? Why?",
+            "How often do you use your mobile phone during the day?",
+            "What do you mainly use your phone for, apart from making calls?",
+            "Could you manage without your phone for a whole week?",
+            "What kind of music do you like listening to?",
+            "When do you usually listen to music?",
+            "Have you ever been to a live concert? How was it?",
+            "Do you play, or would you like to play, a musical instrument?",
+        ],
+        "part2": {
+            "topic": "Describe a journey you remember well.",
+            "bullets": [
+                "where you travelled to",
+                "who you travelled with",
+                "how you travelled",
+                "what happened during the journey",
+            ],
+            "closing": "and explain why this journey has stayed in your memory.",
+        },
+        "part3_topic": "Travel, tourism and the environment",
+        "part3": [
+            "Why do so many people want to travel abroad these days?",
+            "What are the positive and negative effects of tourism on local communities?",
+            "Do you think travelling helps people understand other cultures better?",
+            "How can tourists reduce the damage they cause to the environment?",
+            "Will people travel less in the future because of technology such as video calls?",
+            "Should governments limit the number of visitors to popular places? Why or why not?",
+        ],
+    },
+]

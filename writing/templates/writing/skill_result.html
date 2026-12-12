@@ -1,0 +1,125 @@
+{% extends "writing/base.html" %}
+{% block title %}{{ meta.label }} result - IELTS{% endblock %}
+
+{% block content %}
+<h1>{{ meta.label }} · {{ test.title }}</h1>
+<p class="subtitle">{{ attempt.mode|title }} mode ·
+  {{ attempt.created_at|date:"d M Y, H:i" }} ·
+  Time used {{ attempt.time_used_display }}</p>
+
+<section class="card result-head">
+  <div class="band-gauge" style="--gauge: {{ gauge_percent }}; --skill: {{ meta.color }}"
+       role="img" aria-label="Band {{ attempt.band|default:'not scored' }}">
+    <span class="gauge-band">{% if attempt.band %}{{ attempt.band|floatformat:1 }}{% else %}-{% endif %}</span>
+    <span class="gauge-label">Band score</span>
+  </div>
+  <div class="result-facts">
+    {% if attempt.score_raw is not None %}
+      <p><strong>{{ attempt.score_raw }}/{{ attempt.score_total }}</strong> correct
+      {% if scaled %}(part test, scaled to /40 for the band estimate){% endif %}</p>
+    {% endif %}
+    <p>Band scores here are practice estimates based on the standard
+    conversion tables; real test boundaries vary slightly.</p>
+    <div class="band-strip" aria-hidden="true">
+      {% for band in "2.5 3 3.5 4 4.5 5 5.5 6 6.5 7 7.5 8 8.5 9"|cut:"" %}{% endfor %}
+      <span>2.5</span><span>3.5</span><span>4.5</span><span>5.5</span>
+      <span>6.5</span><span>7.5</span><span>8.5</span><span>9</span>
+    </div>
+    <p>
+      <a class="button" href="{% url 'library' %}?skill={{ attempt.skill }}">Back to library</a>
+      {% if attempt.skill == 'speaking' %}
+        <a class="button button-ghost" href="{% url 'speaking_test' attempt.test_id %}">Retake</a>
+      {% else %}
+        <a class="button button-ghost" href="{% url 'skill_test' attempt.skill attempt.test_id %}">Retake</a>
+      {% endif %}
+    </p>
+  </div>
+</section>
+
+{% if review %}
+<section class="card">
+  <h2>Answer key</h2>
+  <div class="table-wrap">
+  <table class="review-table">
+    <thead>
+      <tr><th>#</th><th>Question</th><th>Your answer</th>
+          <th>Correct answer</th><th>Explanation</th></tr>
+    </thead>
+    <tbody>
+      {% for row in review %}
+      <tr class="{% if row.correct %}row-correct{% else %}row-wrong{% endif %}">
+        <td>{{ row.number }}</td>
+        <td>{{ row.text }}</td>
+        <td>{{ row.given|default:"(blank)" }} {% if row.correct %}✓{% else %}✗{% endif %}</td>
+        <td><strong>{{ row.expected }}</strong></td>
+        <td>{{ row.explanation }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+{% if transcript %}
+<section class="card">
+  <h2>Listening transcript</h2>
+  {% for part in transcript %}
+    <h3>{{ part.title }}</h3>
+    {% for line in part.script %}
+      <p class="script-line"><strong>{{ line.speaker }}:</strong> {{ line.text }}</p>
+    {% endfor %}
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if criteria_rows %}
+<section class="card">
+  <h2>Examiner feedback</h2>
+  {% if feedback.summary %}<p>{{ feedback.summary }}</p>{% endif %}
+  <div class="criteria-grid">
+    {% for row in criteria_rows %}
+    <div class="criterion" style="border-top: 4px solid {{ meta.color }}">
+      <span class="stat-value">{% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</span>
+      <span class="stat-label">{{ row.label }}</span>
+      <p>{{ row.reason }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  {% if feedback.pronunciation_note %}
+    <p class="muted">{{ feedback.pronunciation_note }}</p>
+  {% endif %}
+  {% if feedback.strengths %}
+    <h3>Strengths</h3>
+    <ul>{% for item in feedback.strengths %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if feedback.priority_fixes %}
+    <h3>Fix these first</h3>
+    <ol>{% for item in feedback.priority_fixes %}<li>{{ item }}</li>{% endfor %}</ol>
+  {% endif %}
+  {% if feedback.vocabulary_suggestions %}
+    <h3>Vocabulary upgrades</h3>
+    <ul>
+      {% for item in feedback.vocabulary_suggestions %}
+      <li>Instead of “{{ item.instead_of }}”, try “{{ item.try }}”
+          - {{ item.example }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Your answers</h2>
+  <h3>Part 1</h3>
+  {% for answer in attempt.answers.part1 %}
+    <p class="script-line">{{ answer|default:"(no answer)" }}</p>
+  {% endfor %}
+  <h3>Part 2</h3>
+  <p class="script-line">{{ attempt.answers.part2|default:"(no answer)" }}</p>
+  <h3>Part 3</h3>
+  {% for answer in attempt.answers.part3 %}
+    <p class="script-line">{{ answer|default:"(no answer)" }}</p>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

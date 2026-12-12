@@ -20,6 +20,25 @@
   </div>
 {% endif %}
 
+
+<section class="card">
+  <h2>Four skills overview</h2>
+  <div class="skill-overview">
+    {% for row in skill_overview.rows %}
+      <a class="skill-overview-card" href="{% url 'library' %}?skill={{ row.skill }}"
+         style="border-top: 4px solid {{ row.color }}">
+        <span class="stat-value">{% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</span>
+        <span class="stat-label">{{ row.label }} (latest)</span>
+      </a>
+    {% endfor %}
+    <div class="skill-overview-card overall">
+      <span class="stat-value">{% if skill_overview.overall %}{{ skill_overview.overall|floatformat:1 }}{% else %}-{% endif %}</span>
+      <span class="stat-label">Overall estimate</span>
+    </div>
+  </div>
+  <p><a class="button" href="{% url 'library' %}">Open exam library</a></p>
+</section>
+
 <section class="cards">
   <div class="card stat">
     <span class="stat-value">{% if stats.latest %}{{ stats.latest|floatformat:1 }}{% else %}-{% endif %}</span>

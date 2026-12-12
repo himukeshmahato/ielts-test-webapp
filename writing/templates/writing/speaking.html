@@ -1,0 +1,203 @@
+{% extends "writing/base.html" %}
+{% block title %}Speaking {{ test.title }} - IELTS{% endblock %}
+
+{% block content %}
+<div class="test-chrome" style="--skill: {{ meta.color }}">
+  <span class="test-chrome-title">Speaking · {{ test.title }}</span>
+  <span class="test-timer" id="timer">0:00</span>
+</div>
+
+<section class="card">
+  <h2>Before you start</h2>
+  <p>Find a quiet place. Press <strong>Record</strong> for each answer and
+  speak naturally, like the real test (11-14 minutes). Your browser may
+  transcribe your speech automatically; you can also type or fix the
+  text. The AI examiner evaluates the transcript, so pronunciation is
+  only estimated.</p>
+  <p id="mic-status" class="muted">Microphone not tested yet.</p>
+  <button type="button" class="button button-ghost" id="mic-test">Test microphone</button>
+</section>
+
+<form method="post" id="speaking-form">
+  {% csrf_token %}
+  {% if full %}<input type="hidden" name="full" value="{{ full.pk }}">{% endif %}
+  <input type="hidden" name="time_used_seconds" id="time-used" value="0">
+
+  <section class="card">
+    <h2 style="color: {{ meta.color }}">Part 1 - Introduction and interview</h2>
+    <p class="subtitle">{{ test.part1_topic }}</p>
+    {% for question in test.part1 %}
+    <div class="speaking-q">
+      <p><strong>{{ forloop.counter }}.</strong> {{ question }}</p>
+      <div class="record-row">
+        <button type="button" class="button button-small record-btn"
+                style="background: {{ meta.color }}">&#9679; Record</button>
+        <audio controls hidden></audio>
+      </div>
+      <textarea name="part1_answer" rows="3" class="transcript"
+                placeholder="Your answer transcript appears here (or type it)"></textarea>
+    </div>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2 style="color: {{ meta.color }}">Part 2 - Long turn</h2>
+    <div class="cue-card">
+      <p><strong>{{ test.part2.topic }}</strong></p>
+      <p>You should say:</p>
+      <ul>
+        {% for bullet in test.part2.bullets %}<li>{{ bullet }}</li>{% endfor %}
+      </ul>
+      <p>{{ test.part2.closing }}</p>
+    </div>
+    <p>You have <strong>1 minute</strong> to prepare and make notes,
+    then speak for <strong>1-2 minutes</strong>.</p>
+    <div class="record-row">
+      <button type="button" class="button button-ghost" id="prep-timer">
+        Start 1-minute preparation</button>
+      <span id="prep-count" class="test-timer"></span>
+    </div>
+    <div class="speaking-q">
+      <div class="record-row">
+        <button type="button" class="button button-small record-btn"
+                style="background: {{ meta.color }}">&#9679; Record</button>
+        <audio controls hidden></audio>
+      </div>
+      <textarea name="part2_answer" rows="6" class="transcript"
+                placeholder="Your long-turn transcript appears here (or type it)"></textarea>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="color: {{ meta.color }}">Part 3 - Discussion</h2>
+    <p class="subtitle">{{ test.part3_topic }}</p>
+    {% for question in test.part3 %}
+    <div class="speaking-q">
+      <p><strong>{{ forloop.counter }}.</strong> {{ question }}</p>
+      <div class="record-row">
+        <button type="button" class="button button-small record-btn"
+                style="background: {{ meta.color }}">&#9679; Record</button>
+        <audio controls hidden></audio>
+      </div>
+      <textarea name="part3_answer" rows="4" class="transcript"
+                placeholder="Your answer transcript appears here (or type it)"></textarea>
+    </div>
+    {% endfor %}
+  </section>
+
+  <div class="test-submit">
+    <button type="submit" class="button button-large"
+            style="background: {{ meta.color }}">Finish and get AI evaluation</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var started = Date.now();
+  var timerEl = document.getElementById("timer");
+  var timeUsed = document.getElementById("time-used");
+  setInterval(function () {
+    var elapsed = Math.floor((Date.now() - started) / 1000);
+    timeUsed.value = elapsed;
+    var m = Math.floor(elapsed / 60), s = elapsed % 60;
+    timerEl.textContent = m + ":" + (s < 10 ? "0" : "") + s;
+  }, 1000);
+
+  // Microphone test: ask permission once, report the result.
+  var micStatus = document.getElementById("mic-status");
+  document.getElementById("mic-test").addEventListener("click", function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      micStatus.textContent = "This browser cannot record audio. " +
+        "You can still type your answers.";
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      micStatus.textContent = "Microphone works. You are ready.";
+    }).catch(function () {
+      micStatus.textContent = "Microphone blocked. Allow microphone " +
+        "access in the browser, or type your answers instead.";
+    });
+  });
+
+  // Part 2 preparation countdown.
+  var prepButton = document.getElementById("prep-timer");
+  var prepCount = document.getElementById("prep-count");
+  prepButton.addEventListener("click", function () {
+    var left = 60;
+    prepButton.disabled = true;
+    prepCount.textContent = "1:00";
+    var clock = setInterval(function () {
+      left--;
+      prepCount.textContent = "0:" + (left < 10 ? "0" : "") + left;
+      if (left <= 0) {
+        clearInterval(clock);
+        prepCount.textContent = "Time to speak!";
+        prepButton.disabled = false;
+      }
+    }, 1000);
+  });
+
+  // Recording + transcription per question.
+  // MediaRecorder keeps the audio for playback; the browser's speech
+  // recognition (Chrome) fills the transcript box while you speak.
+  var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  document.querySelectorAll(".speaking-q").forEach(function (box) {
+    var button = box.querySelector(".record-btn");
+    var audio = box.querySelector("audio");
+    var transcript = box.querySelector(".transcript");
+    var recorder = null, chunks = [], recognition = null, recording = false;
+
+    button.addEventListener("click", function () {
+      if (recording) {
+        if (recorder) recorder.stop();
+        if (recognition) recognition.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        transcript.focus();
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        chunks = [];
+        recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = function (event) { chunks.push(event.data); };
+        recorder.onstop = function () {
+          stream.getTracks().forEach(function (track) { track.stop(); });
+          audio.src = URL.createObjectURL(
+            new Blob(chunks, { type: recorder.mimeType }));
+          audio.hidden = false;
+          recording = false;
+          button.innerHTML = "&#9679; Record again";
+        };
+        recorder.start();
+        recording = true;
+        button.textContent = "■ Stop";
+
+        if (Recognition) {
+          recognition = new Recognition();
+          recognition.lang = "en-GB";
+          recognition.continuous = true;
+          recognition.interimResults = false;
+          recognition.onresult = function (event) {
+            for (var i = event.resultIndex; i < event.results.length; i++) {
+              if (event.results[i].isFinal) {
+                transcript.value = (transcript.value + " " +
+                  event.results[i][0].transcript).trim();
+              }
+            }
+          };
+          recognition.onerror = function () { /* typing still works */ };
+          try { recognition.start(); } catch (e) { /* already running */ }
+        }
+      }).catch(function () {
+        micStatus.textContent = "Microphone blocked. Type your answer instead.";
+        transcript.focus();
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

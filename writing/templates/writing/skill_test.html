@@ -1,0 +1,351 @@
+{% extends "writing/base.html" %}
+{% block title %}{{ meta.label }} {{ test.title }} - IELTS{% endblock %}
+
+{% block content %}
+<div class="test-chrome" style="--skill: {{ meta.color }}">
+  <span class="test-chrome-title">{{ meta.label }} · {{ test.title }}
+    <span class="mode-badge">{{ mode|title }} mode</span></span>
+  <span class="test-timer" id="timer" aria-label="Time remaining">--:--</span>
+  <button type="button" class="button button-small button-ghost"
+          id="review-open">Review</button>
+  <button type="button" class="button button-small" id="notepad-open">Notepad</button>
+</div>
+
+{% if skill == 'listening' %}
+<div class="audio-bar card">
+  <div class="audio-controls">
+    <button type="button" class="button" id="audio-play"
+            style="background: {{ meta.color }}">&#9654; Play</button>
+    <button type="button" class="button button-ghost" id="audio-pause">Pause</button>
+    <label>Part
+      <select id="audio-part">
+        {% for section in sections %}
+          <option value="{{ section.index }}">Part {{ section.index }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Speed
+      <select id="audio-speed">
+        <option value="0.85">Slow</option>
+        <option value="1" selected>Normal</option>
+        <option value="1.15">Fast</option>
+      </select>
+    </label>
+  </div>
+  <p class="muted" id="audio-status">Audio is read aloud by your browser.
+  Use headphones. The transcript appears on the results page.</p>
+</div>
+{% endif %}
+
+<form method="post" id="test-form">
+  {% csrf_token %}
+  <input type="hidden" name="mode" value="{{ mode }}">
+  <input type="hidden" name="parts" value="{{ parts|join:',' }}">
+  {% if full %}<input type="hidden" name="full" value="{{ full.pk }}">{% endif %}
+  <input type="hidden" name="time_used_seconds" id="time-used" value="0">
+
+  {% for section in sections %}
+  <section class="test-section" id="part-{{ section.index }}"
+           data-part="{{ section.index }}">
+    <h2 style="color: {{ meta.color }}">
+      {% if skill == 'reading' %}Passage {{ section.index }}: {{ section.title }}
+      {% else %}{{ section.title }}{% endif %}
+    </h2>
+    {% if section.context %}<p class="subtitle">{{ section.context }}</p>{% endif %}
+
+    <div class="{% if skill == 'reading' %}split-pane{% endif %}">
+      {% if skill == 'reading' %}
+      <article class="passage card">
+        {% for paragraph in section.paragraphs %}
+          <p><strong class="para-letter"></strong> {{ paragraph }}</p>
+        {% endfor %}
+      </article>
+      {% endif %}
+
+      <div class="questions">
+        {% for question in section.questions %}
+        <div class="question card" id="q-{{ question.number }}"
+             data-number="{{ question.number }}">
+          <p class="question-text">
+            <span class="q-number" style="background: {{ meta.color }}">{{ question.number }}</span>
+            {{ question.text }}
+          </p>
+
+          {% if question.type == 'tfng' %}
+            <div class="options">
+              <label><input type="radio" name="q_{{ question.number }}" value="TRUE"> TRUE</label>
+              <label><input type="radio" name="q_{{ question.number }}" value="FALSE"> FALSE</label>
+              <label><input type="radio" name="q_{{ question.number }}" value="NOT GIVEN"> NOT GIVEN</label>
+            </div>
+          {% elif question.type == 'mcq' %}
+            <div class="options">
+              {% for letter, option in question.options_pairs %}
+              <label><input type="radio" name="q_{{ question.number }}"
+                            value="{{ letter }}">
+                <strong>{{ letter }}.</strong> {{ option }}</label>
+              {% endfor %}
+            </div>
+          {% elif question.type == 'matching_headings' or question.type == 'matching_info' or question.type == 'matching' %}
+            <select name="q_{{ question.number }}" class="answer-select"
+                    aria-label="Answer for question {{ question.number }}">
+              <option value="">Choose...</option>
+              {% for option in question.options %}
+                <option value="{% if question.type == 'matching_headings' %}{{ option|truncatewords:1|cut:'.' }}{% elif question.type == 'matching' %}{{ option|first }}{% else %}{{ option }}{% endif %}">{{ option }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <input type="text" name="q_{{ question.number }}"
+                   class="answer-input" autocomplete="off"
+                   aria-label="Answer for question {{ question.number }}"
+                   placeholder="Write your answer">
+          {% endif %}
+
+          {% if mode == 'practice' %}
+          <div class="practice-check">
+            <button type="button" class="button button-small button-ghost"
+                    data-check="{{ question.number }}">Check answer</button>
+            <span class="check-result" id="check-{{ question.number }}"></span>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endfor %}
+
+  <div class="test-submit">
+    <button type="submit" class="button button-large"
+            style="background: {{ meta.color }}">Submit answers</button>
+  </div>
+</form>
+
+<nav class="part-navigator" aria-label="Question navigator">
+  {% for section in sections %}
+  <div class="nav-part">
+    <a href="#part-{{ section.index }}">Part {{ section.index }}</a>
+    <span class="nav-count" data-count-for="{{ section.index }}">0/{{ section.questions|length }}</span>
+    <div class="nav-chips">
+      {% for question in section.questions %}
+      <a class="chip" href="#q-{{ question.number }}"
+         data-chip="{{ question.number }}">{{ question.number }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</nav>
+
+<div id="review-modal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-label="Review answers">
+    <h2>Review</h2>
+    <p id="review-summary"></p>
+    <div class="review-grid" id="review-grid"></div>
+    <div class="modal-actions">
+      <button type="button" class="button button-ghost" id="review-close">Back to test</button>
+      <button type="button" class="button" id="review-submit"
+              style="background: {{ meta.color }}">Submit</button>
+    </div>
+  </div>
+</div>
+
+<aside id="notepad" class="notepad" hidden>
+  <div class="notepad-head">
+    <strong>Notepad</strong>
+    <button type="button" class="button button-small button-ghost"
+            id="notepad-close">Close</button>
+  </div>
+  <textarea id="notepad-text" rows="12"
+            placeholder="Notes (not marked)..."></textarea>
+</aside>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById("test-form");
+  var duration = {{ duration_minutes }} * 60;
+  var simulation = "{{ mode }}" === "simulation";
+  var started = Date.now();
+  var timerEl = document.getElementById("timer");
+  var timeUsed = document.getElementById("time-used");
+
+  // Paragraph letters A, B, C... for reading passages.
+  document.querySelectorAll(".passage").forEach(function (passage) {
+    passage.querySelectorAll(".para-letter").forEach(function (el, i) {
+      el.textContent = String.fromCharCode(65 + i);
+    });
+  });
+
+  function tick() {
+    var elapsed = Math.floor((Date.now() - started) / 1000);
+    timeUsed.value = elapsed;
+    var remaining = duration - elapsed;
+    var shown = simulation ? Math.max(0, remaining) : elapsed;
+    var m = Math.floor(shown / 60), s = shown % 60;
+    timerEl.textContent = m + ":" + (s < 10 ? "0" : "") + s;
+    timerEl.classList.toggle("timer-low", simulation && remaining < 300);
+    if (simulation && remaining <= 0) {
+      clearInterval(clock);
+      form.submit();
+    }
+  }
+  var clock = setInterval(tick, 1000);
+  tick();
+
+  // Answered chips + counts in the bottom navigator.
+  function refreshNavigator() {
+    document.querySelectorAll(".question").forEach(function (q) {
+      var number = q.dataset.number;
+      var answered = false;
+      q.querySelectorAll("input, select").forEach(function (field) {
+        if (field.type === "radio") {
+          if (field.checked) answered = true;
+        } else if (field.value.trim()) {
+          answered = true;
+        }
+      });
+      var chip = document.querySelector('[data-chip="' + number + '"]');
+      if (chip) chip.classList.toggle("answered", answered);
+      q.classList.toggle("answered", answered);
+    });
+    document.querySelectorAll(".test-section").forEach(function (section) {
+      var total = section.querySelectorAll(".question").length;
+      var done = section.querySelectorAll(".question.answered").length;
+      var counter = document.querySelector(
+        '[data-count-for="' + section.dataset.part + '"]');
+      if (counter) counter.textContent = done + "/" + total;
+    });
+  }
+  form.addEventListener("change", refreshNavigator);
+  form.addEventListener("input", refreshNavigator);
+  refreshNavigator();
+
+  // Review modal: grid of answered / unanswered, jump to question.
+  var reviewModal = document.getElementById("review-modal");
+  document.getElementById("review-open").addEventListener("click", function () {
+    refreshNavigator();
+    var grid = document.getElementById("review-grid");
+    grid.innerHTML = "";
+    var answered = 0, total = 0;
+    document.querySelectorAll(".question").forEach(function (q) {
+      total++;
+      var isAnswered = q.classList.contains("answered");
+      if (isAnswered) answered++;
+      var link = document.createElement("a");
+      link.href = "#q-" + q.dataset.number;
+      link.textContent = q.dataset.number;
+      link.className = "chip" + (isAnswered ? " answered" : "");
+      link.addEventListener("click", function () { reviewModal.hidden = true; });
+      grid.appendChild(link);
+    });
+    document.getElementById("review-summary").textContent =
+      answered + " of " + total + " answered.";
+    reviewModal.hidden = false;
+  });
+  document.getElementById("review-close").addEventListener("click", function () {
+    reviewModal.hidden = true;
+  });
+  document.getElementById("review-submit").addEventListener("click", function () {
+    form.submit();
+  });
+
+  // Notepad drawer (notes are never submitted).
+  var notepad = document.getElementById("notepad");
+  document.getElementById("notepad-open").addEventListener("click", function () {
+    notepad.hidden = !notepad.hidden;
+  });
+  document.getElementById("notepad-close").addEventListener("click", function () {
+    notepad.hidden = true;
+  });
+
+  {% if mode == 'practice' %}
+  // Practice mode: reveal one answer at a time on demand.
+  var practiceAnswers = {{ practice_answers_json|safe }};
+  function normalise(value) {
+    return String(value || "").trim().toLowerCase()
+      .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim()
+      .replace(/^the /, "");
+  }
+  document.querySelectorAll("[data-check]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var number = button.dataset.check;
+      var info = practiceAnswers[number];
+      var box = document.getElementById("q-" + number);
+      var given = "";
+      box.querySelectorAll("input, select").forEach(function (field) {
+        if (field.type === "radio") {
+          if (field.checked) given = field.value;
+        } else if (field.value.trim()) {
+          given = field.value;
+        }
+      });
+      var correct = info.answer.split("/").some(function (option) {
+        return normalise(given) === normalise(option);
+      });
+      var result = document.getElementById("check-" + number);
+      result.textContent = (correct ? "Correct. " : "Answer: " + info.answer + ". ")
+        + (info.explanation || "");
+      result.className = "check-result " + (correct ? "ok" : "bad");
+    });
+  });
+  {% endif %}
+
+  {% if skill == 'listening' %}
+  // Listening audio: the browser reads the script aloud (TTS).
+  // Different pitch per speaker makes dialogues easier to follow.
+  var scripts = {{ script_json|safe }};
+  var status = document.getElementById("audio-status");
+  var speaking = false;
+
+  function pickVoice() {
+    var voices = window.speechSynthesis.getVoices()
+      .filter(function (v) { return v.lang && v.lang.indexOf("en") === 0; });
+    return voices[0] || null;
+  }
+  function playPart(part) {
+    window.speechSynthesis.cancel();
+    var lines = scripts[String(part)] || [];
+    var speed = parseFloat(document.getElementById("audio-speed").value);
+    var voice = pickVoice();
+    lines.forEach(function (line, index) {
+      var utterance = new SpeechSynthesisUtterance(line.text);
+      utterance.rate = speed;
+      if (voice) utterance.voice = voice;
+      utterance.pitch = /woman|female|girl/i.test(line.speaker) ? 1.25 : 0.85;
+      if (index === lines.length - 1) {
+        utterance.onend = function () {
+          speaking = false;
+          status.textContent = "Part " + part + " finished.";
+        };
+      }
+      window.speechSynthesis.speak(utterance);
+    });
+    speaking = true;
+    status.textContent = "Playing Part " + part + "...";
+  }
+  document.getElementById("audio-play").addEventListener("click", function () {
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+      status.textContent = "Playing...";
+      return;
+    }
+    playPart(document.getElementById("audio-part").value);
+  });
+  document.getElementById("audio-pause").addEventListener("click", function () {
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.pause();
+      status.textContent = "Paused.";
+    }
+  });
+  document.getElementById("audio-part").addEventListener("change", function () {
+    window.speechSynthesis.cancel();
+    speaking = false;
+    status.textContent = "Press Play for Part " + this.value + ".";
+  });
+  window.addEventListener("beforeunload", function () {
+    window.speechSynthesis.cancel();
+  });
+  {% endif %}
+})();
+</script>
+{% endblock %}

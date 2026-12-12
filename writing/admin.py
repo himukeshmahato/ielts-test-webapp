@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AIProvider, Attempt, UserSettings
+from .models import AIProvider, Attempt, FullTest, SkillAttempt, UserSettings
 
 
 @admin.register(Attempt)
@@ -19,3 +19,15 @@ class UserSettingsAdmin(admin.ModelAdmin):
 class AIProviderAdmin(admin.ModelAdmin):
     # Deliberately no api_key column: keys stay out of list views.
     list_display = ("name", "user", "model", "base_url", "created_at")
+
+
+@admin.register(SkillAttempt)
+class SkillAttemptAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "skill", "test_id", "mode",
+                    "score_raw", "score_total", "band")
+    list_filter = ("skill", "mode")
+
+
+@admin.register(FullTest)
+class FullTestAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "test_id", "overall_band")
