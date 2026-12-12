@@ -14,9 +14,9 @@ from django.views.decorators.http import require_POST
 
 from . import marking, questions
 from .diagrams import render_diagram
-from .forms import ProfileForm, RegisterForm
+from .forms import AIProviderForm, ProfileForm, RegisterForm
 from .middleware import pin_matches
-from .models import Attempt, UserSettings
+from .models import AIProvider, Attempt, UserSettings
 
 User = get_user_model()
 
@@ -212,7 +212,7 @@ def dashboard(request):
         "exam_days_left": exam_days_left,
         "recent": submitted[:5],
         "chart_svg": _progress_chart(list(reversed(bands[:12])), user_settings.target_band),
-        "ai_ready": marking.ai_ready(),
+        "ai_ready": _ai_ready(request.user),
         "streak": streak,
         "this_week": this_week,
         "weekly_goal": weekly_goal,
@@ -354,6 +354,34 @@ def exam_practice(request, question_id):
     })
 
 
+def _ai_ready(user):
+    """True when marking can run for this user: a built-in key is set
+    on the server, or the user added a provider of their own."""
+    return marking.ai_ready() or user.ai_providers.exists()
+
+
+def _marking_chain(request):
+    """The provider chain for this user's next marking.
+
+    Follows their Settings choice: Auto (their providers first, then
+    the built-ins, falling back on failure) or one specific provider.
+    If that provider has gone away since they picked it, Auto takes
+    over and we tell them, instead of marking silently failing.
+    """
+    user_settings = UserSettings.load(request.user)
+    providers, fell_back = marking.provider_chain(
+        user_settings.ai_mode,
+        list(request.user.ai_providers.all()),  # newest first (model ordering)
+    )
+    if fell_back:
+        messages.info(
+            request,
+            "Your chosen AI provider is no longer available, so Auto "
+            "was used instead. You can pick another in Settings.",
+        )
+    return providers
+
+
 def _run_marking(request, attempt, prompts):
     """Mark a saved attempt with the AI and store the feedback.
 
@@ -361,14 +389,17 @@ def _run_marking(request, attempt, prompts):
     when marking succeeded. On failure the attempt stays saved as
     submitted and the user gets a clear message instead of an error page.
     """
+    providers = _marking_chain(request)
     try:
         if attempt.task_number == "both":
             feedback1 = marking.mark_task(
                 attempt.test_type, 1, prompts[1],
-                attempt.essay_task1, attempt.word_count_task1)
+                attempt.essay_task1, attempt.word_count_task1,
+                providers=providers)
             feedback2 = marking.mark_task(
                 attempt.test_type, 2, prompts[2],
-                attempt.essay_task2, attempt.word_count_task2)
+                attempt.essay_task2, attempt.word_count_task2,
+                providers=providers)
             feedback = marking.combine_mock_feedback(feedback1, feedback2)
         else:
             number = int(attempt.task_number)
@@ -376,7 +407,8 @@ def _run_marking(request, attempt, prompts):
             words = (attempt.word_count_task1 if number == 1
                      else attempt.word_count_task2)
             single = marking.mark_task(
-                attempt.test_type, number, prompts[number], essay, words)
+                attempt.test_type, number, prompts[number], essay, words,
+                providers=providers)
             feedback = {
                 "overall_band": single["overall_band"],
                 "criteria": single["criteria"],
@@ -387,9 +419,9 @@ def _run_marking(request, attempt, prompts):
             messages.warning(
                 request,
                 "Your writing is saved, but AI marking is off because no "
-                "AI API key is set. Add GROQ_API_KEY or GEMINI_API_KEY "
-                "in Render (Environment) or your local .env, then use "
-                "the mark again button on the result page.",
+                "AI provider is available. Add your own provider in "
+                "Settings, or ask the site owner to set a built-in key, "
+                "then use the mark again button on the result page.",
             )
         else:
             messages.error(
@@ -515,7 +547,7 @@ def result(request, pk):
         "attempt": attempt,
         "task_results": task_results,
         "overall_criteria": overall_criteria,
-        "ai_ready": marking.ai_ready(),
+        "ai_ready": _ai_ready(request.user),
     })
 
 
@@ -585,28 +617,61 @@ def delete_attempt(request, pk):
 @login_required
 def settings_page(request):
     user_settings = UserSettings.load(request.user)
-    if request.method == "POST":
-        form = ProfileForm(request.POST)
-        if form.is_valid():
-            request.user.first_name = form.cleaned_data["first_name"]
-            request.user.save(update_fields=["first_name"])
-            user_settings.target_band = form.cleaned_data["target_band"]
-            user_settings.exam_date = form.cleaned_data["exam_date"]
-            user_settings.weekly_goal = form.cleaned_data["weekly_goal"]
-            user_settings.save()
-            messages.success(request, "Settings saved.")
-            return redirect("settings")
-    else:
-        form = ProfileForm(initial={
-            "first_name": request.user.first_name,
-            "target_band": user_settings.target_band,
-            "exam_date": user_settings.exam_date,
-            "weekly_goal": user_settings.weekly_goal,
-        })
-    return render(request, "writing/settings.html", {
-        "form": form,
+    profile_form = ProfileForm(initial={
+        "first_name": request.user.first_name,
         "target_band": user_settings.target_band,
-        "ai_ready": marking.ai_ready(),
+        "exam_date": user_settings.exam_date,
+        "weekly_goal": user_settings.weekly_goal,
+    })
+    provider_form = AIProviderForm()
+
+    if request.method == "POST":
+        # Three small forms share this page; "action" says which one
+        # was submitted. No action means the profile form, as before.
+        action = request.POST.get("action", "profile")
+        if action == "add_provider":
+            provider_form = AIProviderForm(request.POST)
+            if provider_form.is_valid():
+                provider = provider_form.save(commit=False)
+                provider.user = request.user
+                provider.save()
+                messages.success(
+                    request, f"AI provider \"{provider.name}\" added.")
+                return redirect("settings")
+        elif action == "ai_mode":
+            choice = request.POST.get("ai_mode", "auto")
+            if _valid_ai_mode(request.user, choice):
+                user_settings.ai_mode = choice
+                user_settings.save(update_fields=["ai_mode"])
+                messages.success(request, "AI provider choice saved.")
+                return redirect("settings")
+            messages.error(
+                request, "That AI provider is not available. "
+                "Pick Auto or one of the listed providers.")
+        else:
+            profile_form = ProfileForm(request.POST)
+            if profile_form.is_valid():
+                request.user.first_name = profile_form.cleaned_data["first_name"]
+                request.user.save(update_fields=["first_name"])
+                user_settings.target_band = profile_form.cleaned_data["target_band"]
+                user_settings.exam_date = profile_form.cleaned_data["exam_date"]
+                user_settings.weekly_goal = profile_form.cleaned_data["weekly_goal"]
+                user_settings.save()
+                messages.success(request, "Settings saved.")
+                return redirect("settings")
+
+    my_providers = list(request.user.ai_providers.all())
+    for provider in my_providers:
+        provider.is_selected = user_settings.ai_mode == f"custom:{provider.pk}"
+
+    return render(request, "writing/settings.html", {
+        "form": profile_form,
+        "provider_form": provider_form,
+        "my_providers": my_providers,
+        "ai_mode": user_settings.ai_mode,
+        "builtin_providers": marking.builtin_status(),
+        "target_band": user_settings.target_band,
+        "ai_ready": _ai_ready(request.user),
         "gemini_model": settings.GEMINI_MODEL,
         "groq_ready": bool(settings.GROQ_API_KEY),
         "groq_model": settings.GROQ_MODEL,
@@ -616,6 +681,36 @@ def settings_page(request):
         "pin_enabled": bool(settings.APP_PIN),
     })
 
+
+def _valid_ai_mode(user, choice):
+    """A choice from the settings radio list: Auto, a built-in whose
+    key is configured, or one of this user's own providers."""
+    if choice == "auto":
+        return True
+    if choice.startswith("custom:"):
+        provider_id = choice.removeprefix("custom:")
+        return provider_id.isdigit() and user.ai_providers.filter(
+            pk=provider_id).exists()
+    return any(
+        status["key"] == choice and status["configured"]
+        for status in marking.builtin_status()
+    )
+
+
+@login_required
+@require_POST
+def delete_provider(request, pk):
+    """Remove one of the user's own AI providers."""
+    provider = get_object_or_404(AIProvider, pk=pk, user=request.user)
+    name = provider.name
+    provider.delete()
+    # If marking was set to use exactly this provider, back to Auto.
+    user_settings = UserSettings.load(request.user)
+    if user_settings.ai_mode == f"custom:{pk}":
+        user_settings.ai_mode = "auto"
+        user_settings.save(update_fields=["ai_mode"])
+    messages.success(request, f'AI provider "{name}" deleted.')
+    return redirect("settings")
 
 def pin_login(request):
     if not settings.APP_PIN:

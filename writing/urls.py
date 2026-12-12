@@ -30,5 +30,7 @@ urlpatterns = [
     path("history/", views.history, name="history"),
     path("history/<int:pk>/delete/", views.delete_attempt, name="delete_attempt"),
     path("settings/", views.settings_page, name="settings"),
+    path("settings/providers/<int:pk>/delete/", views.delete_provider,
+         name="delete_provider"),
     path("pin/", views.pin_login, name="pin_login"),
 ]

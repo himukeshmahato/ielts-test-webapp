@@ -1,4 +1,4 @@
-"""AI marking with Groq or Google Gemini.
+"""AI marking with Groq, OpenRouter, Gemini, or the user's own provider.
 
 On submit, each essay is sent to the AI with an examiner-style prompt
 and we ask for strict JSON back. The parsed result is stored on the
@@ -35,12 +35,38 @@ class MarkingError(Exception):
 
 
 def _examiner_prompt(test_type, task_number, prompt_text, essay, word_count):
+    """Build the examiner prompt.
+
+    The marking guidance below is our own summary of the public
+    IELTS Writing band descriptors (updated May 2023): four criteria
+    worth 25% each, scored independently in whole and half bands.
+    The anchors are paraphrased, not copied, and they exist to keep
+    the AI strict and consistent instead of generous.
+    """
     min_words = 150 if task_number == 1 else 250
-    task_name = (
-        "Task 1 (letter)" if test_type == "general" and task_number == 1
-        else f"Task {task_number}"
+    is_letter = test_type == "general" and task_number == 1
+    task_name = "Task 1 (letter)" if is_letter else f"Task {task_number}"
+    first_criterion = (
+        "Task Achievement" if task_number == 1 else "Task Response"
     )
-    return f"""You are an experienced IELTS Writing examiner. Mark the essay below strictly using the official IELTS band descriptors. Be honest: most students score between 5.5 and 7.5. Do not inflate the band.
+
+    # What "answering the task" means differs per task type, so the
+    # examiner gets the checks that apply to this essay only.
+    if is_letter:
+        task_checks = """- Every bullet point in the letter task is covered and developed.
+- The purpose of the letter is clear from the start.
+- Tone is consistent and appropriate for the reader (formal, semi-formal or informal as the situation needs), and the opening and closing fit that tone."""
+    elif task_number == 1:
+        task_checks = """- The introduction paraphrases the question instead of copying it.
+- There is a clear overview of the main trends/differences. NO overview caps Task Achievement at band 5, however good the rest is.
+- Key features are selected and supported with data; comparisons are made where relevant.
+- No personal opinion and no conclusion beyond summarising the information."""
+    else:
+        task_checks = """- Every part of the question is answered (e.g. both views, or problem AND solution).
+- The writer's position is clear throughout where the question asks for one, and the conclusion matches it.
+- Main ideas are extended with explanation and/or examples, not just listed."""
+
+    return f"""You are an expert certified IELTS Writing examiner. Mark the essay below exactly as an official examiner would, using the public IELTS Writing band descriptors (updated May 2023).
 
 Test type: {"General Training" if test_type == "general" else "Academic"}
 Task: {task_name} (minimum {min_words} words; this essay has {word_count} words)
@@ -53,25 +79,76 @@ Student's essay:
 {essay}
 \"\"\"
 
+HOW TO SCORE
+- Four criteria, each worth 25%, scored independently in whole or half bands from 0 to 9: {first_criterion}, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy.
+- The task band is the average of the four criteria, rounded to the nearest 0.5.
+- Be strict and realistic: most candidates score 5.5-7.0. Do not inflate. Award the band whose description best fits the essay; if it sits between two bands, give the lower one unless the higher band is clearly met.
+- Judge only what is on the page. Do not reward effort, handwriting-style presentation, or ideas the writer probably meant but did not write.
+
+BAND ANCHORS (use these to calibrate each criterion)
+{first_criterion}:
+- Band 9: prompt explored in depth; fully developed position/overview; ideas fully extended and supported.
+- Band 8: prompt sufficiently addressed; ideas well extended and supported; only occasional lapses.
+- Band 7: main parts appropriately addressed; clear, developed position (Task 2) / clear overview with main trends identified (Academic Task 1) / all bullet points covered in an appropriate tone (letter); some over-generalisation or lack of precision is allowed.
+- Band 6: main parts addressed but unevenly; relevant position, but the conclusion may be unclear or repetitive; overview attempted (Task 1); ideas sometimes underdeveloped.
+- Band 5: only partially addressed; position unclear or not fully developed; limited idea development; overview missing or inaccurate; data or bullet points inadequately covered.
+- Band 4: minimal response; position hard to identify; ideas few, weak or irrelevant.
+- Below 4: largely off-topic or unrelated to the task.
+
+Coherence and Cohesion:
+- Band 9: effortless to follow; cohesion rarely attracts attention; skilful paragraphing.
+- Band 8: logical sequencing; cohesion well managed; paragraphing sufficient and appropriate.
+- Band 7: clear progression; a range of cohesive devices used flexibly, with some inaccuracy or overuse; each paragraph has a clear central topic.
+- Band 6: overall progression clear, but linking may be faulty or mechanical; referencing weak or repetitive; paragraphing not always logical.
+- Band 5: organisation evident but not wholly logical; cohesive devices inadequate or inaccurate; paragraphing inadequate.
+- Band 4: ideas not arranged coherently; only basic linking.
+
+Lexical Resource:
+- Band 9: wide range used precisely and naturally; rare minor slips only.
+- Band 8: wide range; less common items used skilfully; occasional inaccuracy.
+- Band 7: sufficient range; some less common or idiomatic items with awareness of style and collocation; occasional errors that do not impede meaning.
+- Band 6: adequate range; some attempts at less common words, with inaccuracy; spelling and word-formation errors present but meaning stays clear.
+- Band 5: limited range; repetitive wording; noticeable spelling/word-formation errors that may strain meaning.
+- Band 4: basic vocabulary only; errors impede meaning.
+
+Grammatical Range and Accuracy:
+- Band 9: full range of structures with full control; rare slips only.
+- Band 8: wide range; the majority of sentences are error-free; occasional errors.
+- Band 7: a variety of complex structures; frequent error-free sentences; some errors persist.
+- Band 6: a mix of simple and complex forms with limited accuracy; errors rarely block meaning.
+- Band 5: limited range; attempts at complex sentences are faulty; frequent errors may cause difficulty for the reader.
+- Band 4: very limited structures; errors predominate.
+
+TASK-SPECIFIC CHECKS FOR THIS ESSAY
+{task_checks}
+
+PENALTIES AND RULES
+- Under the minimum word count ({min_words}): lower {first_criterion} accordingly and say so.
+- Wording copied from the question is not the student's own language; ignore it when judging vocabulary and grammar.
+- Memorised or off-topic material is penalised in {first_criterion}.
+- Bullet points or notes instead of full paragraphs are penalised in Coherence and Cohesion.
+- Irrelevant content earns no credit for language range.
+- An empty or completely off-topic essay gets low bands across all criteria.
+
 Reply with ONLY a JSON object, no markdown, no extra text, in exactly this shape:
 {{
   "overall_band": 6.5,
   "criteria": {{
-    "task_response": {{"band": 6.5, "reason": "one or two sentences"}},
-    "coherence_cohesion": {{"band": 6.0, "reason": "one or two sentences"}},
-    "lexical_resource": {{"band": 6.5, "reason": "one or two sentences"}},
-    "grammar": {{"band": 6.0, "reason": "one or two sentences"}}
+    "task_response": {{"band": 6.5, "reason": "evidence from the essay + what stops it reaching the next band"}},
+    "coherence_cohesion": {{"band": 6.0, "reason": "evidence from the essay + what stops it reaching the next band"}},
+    "lexical_resource": {{"band": 6.5, "reason": "evidence from the essay + what stops it reaching the next band"}},
+    "grammar": {{"band": 6.0, "reason": "evidence from the essay + what stops it reaching the next band"}}
   }},
   "summary": "short overall examiner comment, 2-3 sentences",
   "strengths": ["specific strength", "specific strength"],
-  "priority_fixes": ["most important thing to fix first", "second thing"],
+  "priority_fixes": ["fix with the biggest band impact first", "second fix"],
   "checklist": [
-    {{"item": "Clear position / purpose", "status": "pass", "evidence": "short quote or observation"}},
+    {{"item": "Clear overview / position", "status": "pass", "evidence": "short quote or observation"}},
     {{"item": "All parts of the question answered", "status": "needs_work", "evidence": "what is missing"}},
     {{"item": "Paragraphing and linking words", "status": "pass", "evidence": "..."}},
     {{"item": "Range of vocabulary", "status": "needs_work", "evidence": "..."}},
     {{"item": "Range of sentence structures", "status": "pass", "evidence": "..."}},
-    {{"item": "Word count and time use", "status": "pass", "evidence": "..."}}
+    {{"item": "Word count", "status": "pass", "evidence": "..."}}
   ],
   "corrections": [
     {{"original": "exact sentence or phrase from the essay with an error",
@@ -83,13 +160,10 @@ Reply with ONLY a JSON object, no markdown, no extra text, in exactly this shape
   ]
 }}
 
-Rules:
-- Bands must be numbers from 0 to 9 in steps of 0.5.
-- overall_band is the average of the four criteria, rounded to the nearest 0.5.
-- Give 2-4 strengths, 2-4 priority_fixes, exactly the 6 checklist items above (status is "pass" or "needs_work"), up to 6 corrections taken from the student's real sentences, and up to 5 vocabulary suggestions.
-- If the essay is far below the minimum word count, lower task_response accordingly and say so.
-- If the essay is empty or off-topic, give low bands and explain in the summary."""
-
+Rules for the reply:
+- Bands must be numbers from 0 to 9 in steps of 0.5, and overall_band must be the average of the four criteria rounded to the nearest 0.5.
+- Each criterion "reason" must cite evidence from this essay (a short quote or a specific observation) AND name what stops it reaching the next band.
+- Give 2-4 strengths, 2-4 priority_fixes ordered by band impact (biggest first), exactly the 6 checklist items above (status is "pass" or "needs_work", evidence quoted or specific), up to 6 corrections taken from the student's real sentences, and up to 5 vocabulary suggestions."""
 
 def _call_gemini(prompt):
     """One generateContent call. Returns the model's text reply."""
@@ -191,49 +265,140 @@ def _call_openrouter(prompt):
         raise MarkingError("OpenRouter returned an unexpected response.") from exc
 
 
-def ai_ready():
-    """True when at least one AI provider key is configured."""
-    return bool(
-        settings.GROQ_API_KEY
-        or settings.GEMINI_API_KEY
-        or settings.OPENROUTER_API_KEY
+def _call_custom(prompt, name, base_url, api_key, model):
+    """One chat completion call to a user's own AI provider.
+
+    Any OpenAI-compatible endpoint works. The base URL is the API
+    root (e.g. https://api.example.com/v1); if the user pasted the
+    full .../chat/completions URL instead, use it as-is.
+    """
+    url = base_url.rstrip("/")
+    if not url.endswith("/chat/completions"):
+        url = f"{url}/chat/completions"
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.4,
+    }
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
     )
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="ignore")[:300]
+        raise MarkingError(f"{name} API error ({exc.code}): {detail}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise MarkingError(f"Could not reach the {name} API: {exc}") from exc
+
+    try:
+        return data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise MarkingError(f"{name} returned an unexpected response.") from exc
 
 
-def _providers():
-    """Providers we can use, in order. Groq first when both keys are
-    set; AI_PROVIDER=gemini/groq in the environment forces one first."""
-    available = []
-    if settings.GROQ_API_KEY:
-        available.append("groq")
-    if settings.OPENROUTER_API_KEY:
-        available.append("openrouter")
-    if settings.GEMINI_API_KEY:
-        available.append("gemini")
+# Built-in providers, best first. The keys come from the environment
+# (Render / .env); users can add their own providers on top of these.
+BUILTIN_PROVIDERS = [
+    ("groq", "Groq", "GROQ_API_KEY", _call_groq),
+    ("openrouter", "OpenRouter", "OPENROUTER_API_KEY", _call_openrouter),
+    ("gemini", "Gemini", "GEMINI_API_KEY", _call_gemini),
+]
+
+
+def builtin_status():
+    """Which built-in providers have a key configured, in order."""
+    return [
+        {"key": key, "label": label, "configured": bool(getattr(settings, env))}
+        for key, label, env, _call in BUILTIN_PROVIDERS
+    ]
+
+
+def ai_ready():
+    """True when at least one built-in AI provider key is configured."""
+    return any(status["configured"] for status in builtin_status())
+
+
+def _builtin_chain():
+    """Configured built-in providers as (name, call) pairs, best first.
+
+    AI_PROVIDER=gemini/groq in the environment forces one to the front,
+    as before.
+    """
+    available = [
+        (key, call)
+        for key, _label, env, call in BUILTIN_PROVIDERS
+        if getattr(settings, env)
+    ]
     wanted = (settings.AI_PROVIDER or "auto").lower()
-    if wanted in available:
-        available.remove(wanted)
-        available.insert(0, wanted)
+    names = [name for name, _call in available]
+    if wanted in names:
+        available.insert(0, available.pop(names.index(wanted)))
     return available
 
 
-def _call_ai(prompt):
-    """Try each configured provider; fall back to the next on error.
+def provider_chain(ai_mode="auto", custom_providers=()):
+    """Work out which providers to try for one marking, in order.
+
+    Returns (providers, fell_back): providers is a list of
+    (name, call) pairs and fell_back is True when the user picked a
+    specific provider that no longer exists (deleted custom provider
+    or a built-in whose key was removed), so Auto took over instead.
+
+    Auto tries the user's own providers first (in the order given,
+    newest first from the views), then Groq, OpenRouter, Gemini -
+    whichever are configured - falling back whenever one fails.
+    A specific choice uses only that provider.
+    """
+    customs = [
+        (
+            provider.name,
+            # Bind this provider now, not whichever the loop ends on.
+            lambda prompt, p=provider: _call_custom(
+                prompt, p.name, p.base_url, p.api_key, p.model),
+        )
+        for provider in custom_providers
+    ]
+    builtins = _builtin_chain()
+    auto_chain = customs + builtins
+
+    mode = (ai_mode or "auto").strip().lower()
+    if mode == "auto":
+        return auto_chain, False
+    if mode.startswith("custom:"):
+        wanted_id = mode.removeprefix("custom:")
+        for provider, entry in zip(custom_providers, customs):
+            if str(provider.pk) == wanted_id:
+                return [entry], False
+        return auto_chain, True
+    for entry in builtins:
+        if entry[0] == mode:
+            return [entry], False
+    # Picked a built-in whose key is not set (or an unknown value).
+    return auto_chain, True
+
+
+def _call_ai(prompt, providers=None):
+    """Try each provider in the chain; fall back to the next on error.
 
     A busy provider (503 / rate limit) gets one retry after a short
     wait. If everything fails, the error names each provider and its
     reason, so it is clear which key or service is the problem.
+    With no chain passed, the built-in Auto behaviour is used.
     """
-    providers = _providers()
+    if providers is None:
+        providers = _builtin_chain()
     if not providers:
         raise MarkingError("no_api_key")
     errors = []
-    for provider in providers:
-        call = {
-            "groq": _call_groq,
-            "openrouter": _call_openrouter,
-            "gemini": _call_gemini,
-        }[provider]
+    for name, call in providers:
         for attempt in (1, 2):
             try:
                 return call(prompt)
@@ -242,7 +407,7 @@ def _call_ai(prompt):
                 if busy and attempt == 1:
                     time.sleep(5)
                     continue
-                errors.append(f"{provider}: {exc}")
+                errors.append(f"{name}: {exc}")
                 break
     raise MarkingError("All AI providers failed. " + " | ".join(errors))
 
@@ -317,10 +482,15 @@ def _normalise(feedback):
     }
 
 
-def mark_task(test_type, task_number, prompt_text, essay, word_count):
-    """Mark one essay. Returns the normalised feedback dict."""
+def mark_task(test_type, task_number, prompt_text, essay, word_count,
+              providers=None):
+    """Mark one essay. Returns the normalised feedback dict.
+
+    providers is the (name, call) chain from provider_chain(); when
+    it is None the built-in Auto chain is used, as before.
+    """
     prompt = _examiner_prompt(test_type, task_number, prompt_text, essay, word_count)
-    return _normalise(_parse_feedback(_call_ai(prompt)))
+    return _normalise(_parse_feedback(_call_ai(prompt, providers)))
 
 
 def combine_mock_feedback(task1_feedback, task2_feedback):

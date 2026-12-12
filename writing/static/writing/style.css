@@ -9,6 +9,7 @@
   --border: #e5e7eb;
   --bg: #f6f7f9;
   --card: #ffffff;
+  --header: #ffffff;
   --green: #2e9e6b;
   --red: #d64545;
 }
@@ -23,14 +24,19 @@ body {
   line-height: 1.55;
 }
 
+/* White header in light mode (dark in dark mode), with a soft
+   shadow so it lifts off the page background. */
 .topbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
-  padding: 0.8rem 1.2rem;
-  background: var(--card);
+  padding: 0.7rem 1.2rem;
+  background: var(--header);
   border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 6px rgba(31, 41, 55, 0.08);
+  position: relative;
+  z-index: 20;
 }
 
 .brand {
@@ -40,9 +46,71 @@ body {
   text-decoration: none;
 }
 
-.topbar nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+.topbar nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-left: auto;
+}
 .topbar nav a { color: var(--ink); text-decoration: none; }
 .topbar nav a:hover { color: var(--blue); }
+
+/* Round profile icon (the user's initial) and its dropdown menu. */
+.profile-menu { position: relative; }
+.profile-button {
+  width: 2.3rem;
+  height: 2.3rem;
+  border: none;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}
+.profile-button:hover { background: var(--blue-dark); }
+.profile-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.55rem);
+  width: min(260px, 88vw);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(31, 41, 55, 0.18);
+  padding: 0.5rem;
+}
+.profile-dropdown[hidden] { display: none; }
+.profile-head {
+  padding: 0.55rem 0.7rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.4rem;
+}
+.profile-name { display: block; font-weight: 700; color: var(--ink); }
+.profile-email {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.profile-dropdown a,
+.profile-logout {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+.profile-dropdown a:hover,
+.profile-logout:hover { background: var(--bg); color: var(--blue); }
 
 .page {
   max-width: 1080px;
@@ -293,6 +361,7 @@ a { color: var(--blue); }
   --border: #374151;
   --bg: #111827;
   --card: #1f2937;
+  --header: #1f2937;
   --green: #4ade80;
   --red: #f87171;
 }
@@ -450,3 +519,21 @@ a { color: var(--blue); }
   .card { border: none; padding: 0.5rem 0; break-inside: avoid; }
   a { color: #000; text-decoration: none; }
 }
+
+/* Settings: AI provider choice + your own providers. */
+
+.provider-choices { margin-bottom: 1rem; }
+.provider-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+  cursor: pointer;
+}
+.provider-choice:hover { border-color: var(--blue); }
+.provider-choice input { margin-top: 0.25rem; }
+.provider-choice-off { opacity: 0.55; cursor: not-allowed; }
+.provider-choice-off:hover { border-color: var(--border); }

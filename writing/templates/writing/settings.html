@@ -10,6 +10,7 @@
     ({{ user.email }})</p>
   <form method="post" class="auth-form profile-form">
     {% csrf_token %}
+    <input type="hidden" name="action" value="profile">
     {% for field in form %}
       <div class="form-field">
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -26,6 +27,98 @@
 </section>
 
 <section class="card">
+  <h2>AI provider for marking</h2>
+  <p>Choose which AI marks your writing. <strong>Auto</strong> is
+     recommended: it tries the best available provider first (your own
+     providers, then Groq, OpenRouter and Gemini) and automatically
+     falls back to the next one if a provider fails or is busy.</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="ai_mode">
+    <div class="provider-choices">
+      <label class="provider-choice">
+        <input type="radio" name="ai_mode" value="auto"
+               {% if ai_mode == "auto" %}checked{% endif %}>
+        <span><strong>Auto (recommended)</strong> - best available,
+          with automatic fallback</span>
+      </label>
+      {% for provider in my_providers %}
+        <label class="provider-choice">
+          <input type="radio" name="ai_mode" value="custom:{{ provider.pk }}"
+                 {% if provider.is_selected %}checked{% endif %}>
+          <span><strong>{{ provider.name }}</strong> (your provider,
+            model {{ provider.model }})</span>
+        </label>
+      {% endfor %}
+      {% for builtin in builtin_providers %}
+        <label class="provider-choice{% if not builtin.configured %} provider-choice-off{% endif %}">
+          <input type="radio" name="ai_mode" value="{{ builtin.key }}"
+                 {% if ai_mode == builtin.key %}checked{% endif %}
+                 {% if not builtin.configured %}disabled{% endif %}>
+          <span><strong>{{ builtin.label }}</strong>
+            {% if builtin.configured %}(built-in){% else %}(not configured on this site){% endif %}</span>
+        </label>
+      {% endfor %}
+    </div>
+    <button type="submit" class="button">Save AI choice</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>My AI providers</h2>
+  <p>Add your own AI API provider - anything with an
+     OpenAI-compatible chat API works (OpenAI, DeepSeek, Together,
+     a local server, and so on). Your keys are stored in your account
+     and only used for your marking; they are never shown in full.</p>
+
+  {% if my_providers %}
+    <table class="table">
+      <thead>
+        <tr><th>Name</th><th>Model</th><th>Base URL</th><th>API key</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for provider in my_providers %}
+          <tr>
+            <td><strong>{{ provider.name }}</strong></td>
+            <td>{{ provider.model }}</td>
+            <td><code>{{ provider.base_url }}</code></td>
+            <td><code>{{ provider.masked_key }}</code></td>
+            <td>
+              <form method="post"
+                    action="{% url 'delete_provider' provider.pk %}"
+                    onsubmit="return confirm('Delete provider {{ provider.name|escapejs }}?');">
+                {% csrf_token %}
+                <button type="submit" class="button-link danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">You have not added a provider yet. The built-in
+       providers below are used instead.</p>
+  {% endif %}
+
+  <h3>Add a provider</h3>
+  <form method="post" class="auth-form profile-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_provider">
+    {% for field in provider_form %}
+      <div class="form-field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="muted field-help">{{ field.help_text }}</p>{% endif %}
+        {% for error in field.errors %}
+          <p class="field-error">{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    <button type="submit" class="button">Add provider</button>
+  </form>
+</section>
+
+<section class="card">
   <h2>AI marking</h2>
   <p>Groq API key: {% if groq_ready %}<strong>configured</strong>
      (model: {{ groq_model }}){% else %}<strong>not set</strong> - add
@@ -36,9 +129,9 @@
   <p>OpenRouter API key: {% if openrouter_ready %}<strong>configured</strong>
      (model: {{ openrouter_model }}){% else %}<strong>not set</strong> - add
      <code>OPENROUTER_API_KEY</code> in Render (Environment tab){% endif %}.</p>
-  <p>Order: Groq first, then OpenRouter, then Gemini. If one fails, the
-     next one handles the marking. Keys themselves are never shown
-     here.</p>
+  <p>In Auto mode your own providers are tried first, then Groq,
+     OpenRouter and Gemini. If one fails, the next one handles the
+     marking. Built-in keys themselves are never shown here.</p>
   <p>PIN lock: {% if pin_enabled %}<strong>on</strong> (APP_PIN is set){% else %}
      <strong>off</strong> - set <code>APP_PIN</code> on Render to protect your
      API quota on the public URL{% endif %}.</p>

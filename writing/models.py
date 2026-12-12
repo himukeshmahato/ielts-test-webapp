@@ -107,6 +107,11 @@ class UserSettings(models.Model):
     target_band = models.FloatField(default=7.0)
     exam_date = models.DateField(null=True, blank=True)
     weekly_goal = models.PositiveIntegerField(default=3)
+    # Which AI marks this user's essays: "auto" (try the best
+    # available provider, fall back if one fails), a built-in name
+    # ("groq", "openrouter", "gemini"), or "custom:<provider id>"
+    # for one of the user's own AIProvider rows below.
+    ai_mode = models.CharField(max_length=50, default="auto")
 
     def __str__(self):
         who = self.user.username if self.user else "legacy"
@@ -117,3 +122,40 @@ class UserSettings(models.Model):
         """Get (or create) the settings row for this user."""
         obj, _ = cls.objects.get_or_create(user=user)
         return obj
+
+
+class AIProvider(models.Model):
+    """A user's own AI provider, added on the settings page.
+
+    Anything that speaks the OpenAI chat-completions format works:
+    the app POSTs to {base_url}/chat/completions with the API key as
+    a Bearer token. The key is stored in the user's account and only
+    ever used to mark that user's essays; it is shown masked.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="ai_providers",
+    )
+    name = models.CharField(max_length=80)
+    base_url = models.URLField(max_length=300)
+    api_key = models.CharField(max_length=300)
+    model = models.CharField(max_length=150)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        # Newest first: in Auto mode the most recently added provider
+        # is tried before the built-in ones.
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.model}) for {self.user.username}"
+
+    @property
+    def masked_key(self):
+        """Key hint for the settings page, e.g. "sk-...a1b2"."""
+        key = self.api_key or ""
+        if len(key) <= 4:
+            return "...."
+        return f"{key[:3]}...{key[-4:]}"

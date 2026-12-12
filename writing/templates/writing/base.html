@@ -28,18 +28,35 @@
         <a href="{% url 'mock_list' %}">Mock tests</a>
         <a href="{% url 'practice_list' %}">Practice</a>
         <a href="{% url 'history' %}">History</a>
-        <a href="{% url 'settings' %}">Settings</a>
-        <span class="nav-user">{{ user.first_name|default:user.username }}</span>
-        <form method="post" action="{% url 'logout' %}" class="logout-form">
-          {% csrf_token %}
-          <button type="submit" class="button-link">Log out</button>
-        </form>
       {% else %}
         <a href="{% url 'login' %}">Log in</a>
         <a class="button button-small" href="{% url 'register' %}">Create account</a>
       {% endif %}
       <button type="button" id="theme-toggle" class="theme-toggle"
               aria-label="Toggle dark mode" title="Toggle dark mode">&#9789;</button>
+      {% if user.is_authenticated %}
+        <div class="profile-menu">
+          <button type="button" id="profile-button" class="profile-button"
+                  aria-haspopup="true" aria-expanded="false"
+                  aria-label="Account menu"
+                  title="{{ user.first_name|default:user.username }}">
+            {{ user.first_name|default:user.username|first|upper }}
+          </button>
+          <div id="profile-dropdown" class="profile-dropdown" hidden>
+            <div class="profile-head">
+              <span class="profile-name">{{ user.first_name|default:user.username }}</span>
+              {% if user.email %}<span class="profile-email">{{ user.email }}</span>{% endif %}
+            </div>
+            <a href="{% url 'dashboard' %}">Dashboard</a>
+            <a href="{% url 'settings' %}">Settings</a>
+            <a href="{% url 'password_change' %}">Change password</a>
+            <form method="post" action="{% url 'logout' %}" class="logout-form">
+              {% csrf_token %}
+              <button type="submit" class="profile-logout">Log out</button>
+            </form>
+          </div>
+        </div>
+      {% endif %}
     </nav>
   </header>
 
@@ -64,6 +81,35 @@
       document.documentElement.dataset.theme = next;
       localStorage.setItem("theme", next);
     });
+
+    // Profile menu: the round initial button in the header opens a
+    // small dropdown. It closes on a second click, on clicking
+    // anywhere else, or with the Escape key.
+    (function () {
+      var button = document.getElementById("profile-button");
+      var dropdown = document.getElementById("profile-dropdown");
+      if (!button || !dropdown) return;
+
+      function setOpen(open) {
+        dropdown.hidden = !open;
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+      }
+      button.addEventListener("click", function (event) {
+        event.stopPropagation();
+        setOpen(dropdown.hidden);
+      });
+      document.addEventListener("click", function (event) {
+        if (!dropdown.hidden && !dropdown.contains(event.target)) {
+          setOpen(false);
+        }
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !dropdown.hidden) {
+          setOpen(false);
+          button.focus();
+        }
+      });
+    })();
   </script>
   {% block scripts %}{% endblock %}
 </body>
