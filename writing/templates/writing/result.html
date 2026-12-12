@@ -48,7 +48,8 @@
     <p class="examiner-summary">{{ result.feedback.summary }}</p>
   {% endif %}
 
-  <table class="table">
+  <div class="table-wrap">
+    <table class="table">
     <thead><tr><th>Criterion</th><th>Band</th><th>Examiner note</th></tr></thead>
     <tbody>
       {% for row in result.criteria_rows %}
@@ -60,6 +61,7 @@
       {% endfor %}
     </tbody>
   </table>
+    </div>
 
   <div class="two-col">
     <div>
@@ -78,7 +80,8 @@
 
   {% if result.feedback.checklist %}
   <h3>Examiner checklist</h3>
-  <table class="table">
+  <div class="table-wrap">
+    <table class="table">
     <tbody>
       {% for item in result.feedback.checklist %}
       <tr>
@@ -89,6 +92,7 @@
       {% endfor %}
     </tbody>
   </table>
+    </div>
   {% endif %}
 
   {% if result.feedback.corrections %}
@@ -104,7 +108,8 @@
 
   {% if result.feedback.vocabulary_suggestions %}
   <h3>Vocabulary upgrades</h3>
-  <table class="table">
+  <div class="table-wrap">
+    <table class="table">
     <thead><tr><th>Instead of</th><th>Try</th><th>Example</th></tr></thead>
     <tbody>
       {% for suggestion in result.feedback.vocabulary_suggestions %}
@@ -116,6 +121,7 @@
       {% endfor %}
     </tbody>
   </table>
+    </div>
   {% endif %}
 
   <h3>Your essay ({{ result.word_count }} words)</h3>

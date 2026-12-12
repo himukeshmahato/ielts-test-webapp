@@ -45,7 +45,8 @@
 
 <section class="card">
   {% if attempts %}
-  <table class="table">
+  <div class="table-wrap">
+    <table class="table">
     <thead>
       <tr>
         <th>Date</th><th>Question</th><th>Type</th><th>Task</th>
@@ -73,6 +74,7 @@
       {% endfor %}
     </tbody>
   </table>
+    </div>
   {% else %}
   <p>Nothing matches. Try clearing the filters, or write something new.</p>
   {% endif %}

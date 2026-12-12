@@ -16,6 +16,14 @@
 
 * { box-sizing: border-box; }
 
+img, svg { max-width: 100%; height: auto; }
+code { overflow-wrap: anywhere; }
+
+/* Wide tables scroll sideways inside this wrapper instead of
+   stretching the whole page on a phone. */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-wrap .table { min-width: 480px; }
+
 body {
   margin: 0;
   font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -501,13 +509,127 @@ a { color: var(--blue); }
 .filter-search { flex: 1; min-width: 180px; }
 .filter-search input { width: 100%; }
 
-/* Small screens: nav wraps under the brand, tables scroll sideways. */
+/* ---------- Phones and small tablets ---------- */
+/* Desktop layout above stays as it is; everything below only
+   kicks in on narrow screens so nothing scrolls sideways and
+   every button is easy to tap. */
 
-@media (max-width: 640px) {
-  .topbar { gap: 0.5rem; }
-  .topbar nav { gap: 0.7rem; font-size: 0.95rem; }
-  .hero h1 { font-size: 1.7rem; }
-  .card { overflow-x: auto; }
+@media (max-width: 720px) {
+  body { font-size: 16px; }
+  .page { padding: 1rem 0.9rem 2.5rem; }
+  .footer { padding: 0 0.9rem 1.6rem; }
+  h1 { font-size: 1.45rem; overflow-wrap: break-word; }
+  h2 { font-size: 1.12rem; }
+  .card { padding: 1rem 0.95rem; }
+
+  /* Header: brand on its own row, then one compact nav row.
+     The links can scroll sideways on very small phones instead
+     of wrapping into a tall stack. */
+  .topbar { gap: 0.35rem 0.8rem; padding: 0.6rem 0.9rem; }
+  .brand { font-size: 1.08rem; }
+  .topbar nav {
+    order: 2;
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 0.95rem;
+    font-size: 0.95rem;
+    padding-bottom: 0.15rem;
+    scrollbar-width: none;
+  }
+  .topbar nav::-webkit-scrollbar { display: none; }
+  .topbar nav > a { white-space: nowrap; padding: 0.45rem 0; }
+  .theme-toggle {
+    margin-left: auto;
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+  .profile-menu { flex: none; }
+  .profile-button { width: 2.6rem; height: 2.6rem; }
+  .profile-dropdown { max-width: calc(100vw - 1.8rem); }
+  .profile-dropdown a, .profile-logout { padding: 0.75rem 0.7rem; }
+
+  /* Buttons and inputs: at least 44px tall, 16px text so iOS
+     does not zoom in when a field is tapped. */
+  .button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .button-small { min-height: 40px; }
+  input, select, textarea { font-size: 16px; }
+  .form-field input, .form-field select { min-height: 46px; }
+  .inline-form input { width: 100%; min-height: 46px; }
+  .inline-form { align-items: stretch; }
+  .auth-card, .pin-card { margin: 1rem auto; }
+  .profile-form { max-width: none; }
+
+  /* Dashboard and landing grids stack neatly. */
+  .cards { grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
+  .stat-value { font-size: 1.55rem; }
+  .badges { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+  .mock-grid { grid-template-columns: 1fr; }
+  .quick-start .button { flex: 1 1 100%; }
+  .hero { padding: 1.4rem 0 1rem; }
+  .hero h1 { font-size: 1.65rem; }
+  .hero-text { font-size: 1rem; }
+
+  /* History filters: two per row, search full width. */
+  .filter-form { gap: 0.6rem; }
+  .filter-form label { flex: 1 1 42%; }
+  .filter-form select { width: 100%; min-height: 44px; }
+  .filter-search { flex-basis: 100%; min-width: 0; }
+  .filter-search input { min-height: 44px; }
+  .filter-form .button { flex: 1 1 42%; }
+
+  /* Exam page: compact sticky header so the timer is always
+     visible, tabs share the width, big writing area. */
+  .exam-head {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    flex-wrap: nowrap;
+    align-items: center;
+    background: var(--bg);
+    padding: 0.45rem 0;
+    margin-bottom: 0.4rem;
+  }
+  .exam-head h1 { font-size: 1.15rem; }
+  .exam-head .subtitle { margin: 0; font-size: 0.88rem; }
+  .timer-box { text-align: right; flex: none; }
+  .timer { font-size: 1.45rem; }
+  .task-tabs { gap: 0.4rem; }
+  .tab { flex: 1; min-height: 48px; padding: 0.5rem 0.4rem; }
+  .essay-box { font-size: 16px; min-height: 300px; }
+  .exam-actions { flex-direction: column; align-items: stretch; }
+  .exam-actions .button, .exam-actions form, .exam-actions form .button {
+    width: 100%;
+  }
+  .exam-actions .button { min-height: 50px; }
+  .exam-actions .muted { text-align: center; }
+
+  /* Result page: band and criteria fit, text wraps. */
+  .band-big { font-size: 2.7rem; }
+  .criteria-chip { min-width: 0; flex: 1 1 42%; }
+  .essay-text, .correction, .examiner-summary { overflow-wrap: break-word; }
+  .provider-choice { padding: 0.7rem; }
+  .provider-choice input { width: 1.25rem; height: 1.25rem; flex: none; }
+  .diagram .data-table table { min-width: 420px; }
+}
+
+/* Very small phones (around 320-360px). */
+@media (max-width: 400px) {
+  .cards { grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+  .stat-value { font-size: 1.35rem; }
+  .badges { grid-template-columns: 1fr; }
+  .criteria-chip { flex-basis: 100%; }
+  .topbar nav { gap: 0.8rem; font-size: 0.92rem; }
+  .table-wrap .table { min-width: 430px; }
 }
 
 /* Print: clean result sheet without nav, buttons or footer. */

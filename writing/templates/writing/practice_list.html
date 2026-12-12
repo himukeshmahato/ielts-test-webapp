@@ -8,7 +8,8 @@
 {% for group_name, group_questions in groups %}
 <section class="card">
   <h2>{{ group_name }}</h2>
-  <table class="table">
+  <div class="table-wrap">
+    <table class="table">
     <tbody>
       {% for q in group_questions %}
       <tr>
@@ -19,6 +20,7 @@
       {% endfor %}
     </tbody>
   </table>
+    </div>
 </section>
 {% endfor %}
 {% endblock %}
