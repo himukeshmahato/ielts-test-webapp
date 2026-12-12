@@ -47,6 +47,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Outermost, so it also logs PIN redirects and 404s. No-op unless
+    # SOC_INGEST_URL and SOC_TOKEN are set (see writing/soc_middleware.py).
+    "writing.soc_middleware.SocLogMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # WhiteNoise serves the CSS/JS in production, no separate static host.
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -148,6 +151,12 @@ AI_PROVIDER = env("AI_PROVIDER", "auto")
 # Optional PIN. If set, the app asks for it once per browser session.
 # Useful on the public Render URL so strangers cannot burn API quota.
 APP_PIN = env("APP_PIN")
+
+# SOC log shipping: every request is POSTed (background thread,
+# fail-safe) to the SOC server on my Instabox machine, which filters,
+# enriches and LLM-classifies suspicious traffic. Leave unset locally.
+SOC_INGEST_URL = env("SOC_INGEST_URL")
+SOC_TOKEN = env("SOC_TOKEN")
 
 
 # Login: landing page is public, everything else needs an account.
