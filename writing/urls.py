@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
-from . import skill_views, views
+from . import skill_views, soc_dashboard, views
 
 urlpatterns = [
     # Public pages
@@ -30,6 +30,8 @@ urlpatterns = [
     path("history/", views.history, name="history"),
     path("history/<int:pk>/delete/", views.delete_attempt, name="delete_attempt"),
     path("settings/", views.settings_page, name="settings"),
+    # Owner-only SOC incident dashboard (see writing/soc_dashboard.py)
+    path("soc/", soc_dashboard.soc_dashboard, name="soc_dashboard"),
     path("settings/providers/<int:pk>/delete/", views.delete_provider,
          name="delete_provider"),
     path("pin/", views.pin_login, name="pin_login"),

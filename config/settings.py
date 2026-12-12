@@ -157,6 +157,9 @@ APP_PIN = env("APP_PIN")
 # enriches and LLM-classifies suspicious traffic. Leave unset locally.
 SOC_INGEST_URL = env("SOC_INGEST_URL")
 SOC_TOKEN = env("SOC_TOKEN")
+# Extra usernames/emails allowed to open the /soc/ dashboard, comma
+# separated. Staff and the first registered account always can.
+SOC_DASHBOARD_USERS = env("SOC_DASHBOARD_USERS")
 
 
 # Login: landing page is public, everything else needs an account.

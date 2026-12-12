@@ -39,6 +39,13 @@
   <p><a class="button" href="{% url 'library' %}">Open exam library</a></p>
 </section>
 
+<section class="card">
+  <h2>SOC security dashboard</h2>
+  <p>Attack incidents detected by the AI-Driven SOC pipeline
+  (AbuseIPDB enrichment + local LLM triage on the Instabox machine).</p>
+  <p><a class="button" href="{% url 'soc_dashboard' %}">Open SOC dashboard</a></p>
+</section>
+
 <section class="cards">
   <div class="card stat">
     <span class="stat-value">{% if stats.latest %}{{ stats.latest|floatformat:1 }}{% else %}-{% endif %}</span>

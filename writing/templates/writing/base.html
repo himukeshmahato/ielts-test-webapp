@@ -49,6 +49,7 @@
               {% if user.email %}<span class="profile-email">{{ user.email }}</span>{% endif %}
             </div>
             <a href="{% url 'dashboard' %}">Dashboard</a>
+            <a href="{% url 'soc_dashboard' %}">SOC dashboard</a>
             <a href="{% url 'settings' %}">Settings</a>
             <a href="{% url 'password_change' %}">Change password</a>
             <form method="post" action="{% url 'logout' %}" class="logout-form">

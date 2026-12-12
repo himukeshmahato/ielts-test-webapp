@@ -1,0 +1,124 @@
+{% extends "writing/base.html" %}
+{% block title %}SOC Dashboard - IELTS Writing{% endblock %}
+
+{% block content %}
+<h1>SOC Dashboard</h1>
+<p class="subtitle">
+  Security incidents from the AI-Driven SOC pipeline: this app ships
+  request logs to the Instabox machine, which filters benign traffic,
+  enriches IPs with AbuseIPDB and classifies attacks with a local LLM.
+</p>
+
+{% if error %}
+  <div class="notice notice-warning">{{ error }}</div>
+{% endif %}
+
+{% if health %}
+<section class="cards">
+  <div class="card stat">
+    <span class="stat-value">{{ health.incidents_total }}</span>
+    <span class="stat-label">Total incidents</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-value">{{ counts.Critical|default:0 }}</span>
+    <span class="stat-label">Critical (recent)</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-value">{{ counts.High|default:0 }}</span>
+    <span class="stat-label">High (recent)</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-value">{{ counts.Medium|default:0 }}</span>
+    <span class="stat-label">Medium (recent)</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-value">{{ counts.Low|default:0 }}</span>
+    <span class="stat-label">Low (recent)</span>
+  </div>
+</section>
+
+<p class="subtitle">
+  SOC status: <strong>{{ health.status }}</strong> &middot;
+  Model: <strong>{{ health.model }}</strong> &middot;
+  AbuseIPDB: <strong>{% if health.abuseipdb_configured %}connected{% else %}not configured{% endif %}</strong> &middot;
+  Alerts: <strong>{% if health.alert_channels %}{{ health.alert_channels|join:", " }}{% else %}none yet{% endif %}</strong>
+  &middot; <a href="{% url 'soc_dashboard' %}">Refresh</a>
+</p>
+{% endif %}
+
+{% if incidents %}
+<section class="card">
+  <h2>Recent incidents</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Severity</th>
+          <th>Attack</th>
+          <th>Request</th>
+          <th>Source IP</th>
+          <th>Abuse</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for incident in incidents %}
+        <tr>
+          <td>{{ incident.received_display }}</td>
+          <td>
+            <span class="soc-severity soc-{{ incident.severity|lower }}">
+              {{ incident.severity }}
+            </span>
+          </td>
+          <td>
+            <strong>{{ incident.mitre_id }}</strong>
+            {{ incident.mitre_name }}<br>
+            <small>{{ incident.attack_type }} &middot; {{ incident.triage_source }}
+              &middot; confidence {{ incident.confidence }}</small><br>
+            <small>{{ incident.summary }}</small>
+          </td>
+          <td>
+            {{ incident.method }} {{ incident.path }}<br>
+            <small>Status {{ incident.status }} &middot; {{ incident.user_agent }}</small><br>
+            <small>Rules: {{ incident.rules_display }}
+              {% if incident.occurrences > 1 %}&middot; seen {{ incident.occurrences }}x{% endif %}
+            </small>
+          </td>
+          <td>
+            {{ incident.ip }}<br>
+            <small>{{ incident.country|default:"" }} {{ incident.isp|default:"" }}</small>
+          </td>
+          <td>
+            {% if incident.abuse_score is not None %}
+              {{ incident.abuse_score }}/100
+            {% else %}-{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% elif not error %}
+<section class="card">
+  <p>No incidents yet. Suspicious requests will appear here after the
+  SOC pipeline classifies them.</p>
+</section>
+{% endif %}
+
+<style>
+  .soc-severity {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .soc-critical { background: #b91c1c; }
+  .soc-high { background: #ea580c; }
+  .soc-medium { background: #ca8a04; }
+  .soc-low { background: #2563eb; }
+</style>
+{% endblock %}
