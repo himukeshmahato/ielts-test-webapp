@@ -1,7 +1,7 @@
 """Persistent cache backed by the same Supabase Postgres used by Django.
 
-Only actual publisher metadata and short source excerpts may enter the cache.
-There is no static article catalog, AI fallback, or full-page HTML storage.
+Store discovered titles and authorized, sanitized article-body fragments.
+Never store or render a complete publisher page, scripts, or generated fallback text.
 """
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from .models import TipSourceCache
 from . import tip_source as source
+from .tip_article import parse_full_article, sanitize_html
 
 log = logging.getLogger(__name__)
 INDEX_TTL = timedelta(hours=6)
@@ -154,3 +155,35 @@ def _legacy_excerpt(entry):
             return {"state": "cached", "excerpt": payload["excerpt"],
                     "excerpt_truncated": bool(payload.get("excerpt_truncated")), "structure": {}}
     return None
+
+
+def _full_article_key(url):
+    # Older preview records are deliberately not used as complete articles.
+    return "source-v4:article:" + source.article_id(url)
+
+
+def get_article(entry):
+    """Cache the complete authorized body on first open; never fall back to a truncated preview."""
+    url = source.article_url(entry.get("url"))
+    title = entry.get("title")
+    if not url or not isinstance(title, str) or not title.strip():
+        return {"state": "unavailable"}
+    row, _ = TipSourceCache.objects.get_or_create(key=_full_article_key(url))
+    payload = row.payload if isinstance(row.payload, dict) else {}
+    if (row.fetched_at and payload.get("url") == url and payload.get("title") == title
+            and payload.get("format") == "sanitized-article-v1"
+            and isinstance(payload.get("html"), str) and payload["html"].strip()):
+        html = sanitize_html(payload["html"], url)
+        if html.strip():
+            return {"state": "cached", "html": html}
+    if not _claim(row):
+        return {"state": "retry"}
+    try:
+        parsed = parse_full_article(source.fetch_html(url), url, title)
+        _save(row, {"url": url, "title": title, "format": "sanitized-article-v1", **parsed}, INDEX_TTL)
+        return {"state": "fetched", "html": parsed["html"]}
+    except Exception as exc:
+        log.warning("Full source article unavailable for %s: %s: %s",
+                    source.article_id(url), type(exc).__name__, str(exc)[:200])
+        _defer(row)
+        return {"state": "unavailable"}
