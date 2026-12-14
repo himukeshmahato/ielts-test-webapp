@@ -182,17 +182,30 @@
       var api = root.IELTSSpeakingVAD;
       if (!api || !api.supported() || !(await prepareLevels())) return false;
       var handle, abandoned = false, timeout;
+      var gate = run.kind === 'test' ? null : api.noiseGate(run.settings.noiseProfile);
       try {
         handle = await Promise.race([
           api.attach(levelContext, run.stream, function (frame) {
             if (active !== run || !run.startedAt || run.finished || run.stopRequested) return;
             run.vadFrames += 1;
-            if (frame.voice) {
-              if (run.vadFrames <= 50) run.quietVoiceFrames += 1;
-              else run.speechFrames += 1;
+            var detected = {voice: false, noise: false};
+            if (run.kind === 'test' && run.vadFrames <= 50) {
+              run.noiseFrames.push(frame.features);
+              if (frame.voice) run.quietVoiceFrames += 1;
+              if (run.vadFrames === 50) {
+                run.noiseProfile = api.noiseProfile(run.noiseFrames, []);
+                gate = api.noiseGate(run.noiseProfile);
+              }
+            } else if (gate) {
+              detected = gate.process(frame.features, frame.voice);
+              if (run.kind === 'test' && detected.voice) {
+                run.speechFrames += 1;
+                run.speechFeatures.push(frame.features);
+              }
             }
             if (run.vadFrames % 4 === 0) emit('onLevel', frame.level);
-            emit('onVadFrame', {questionKey: run.questionKey, voice: frame.voice,
+            emit('onVadFrame', {questionKey: run.questionKey, voice: detected.voice,
+              noise: detected.noise, rawVoice: frame.voice,
               durationMs: frame.durationMs, kind: run.kind});
           }, function (error) {
             if (active !== run || run.finished || run.stopRequested) return;
@@ -323,6 +336,7 @@
         finalText: '', completedText: '', finalSegments: new Map(), interimSegments: new Map(),
         recognition: null, recognitionActive: false, recognitionRestarts: 0, recognitionFailed: false,
         vad: null, vadFrames: 0, speechFrames: 0, quietVoiceFrames: 0, vadFailed: false,
+        noiseFrames: [], speechFeatures: [], noiseProfile: null,
       };
       run.started = new Promise(function (resolve, reject) { run.resolveStarted = resolve; run.rejectStarted = reject; });
       run.finishedPromise = new Promise(function (resolve) { run.resolveFinished = resolve; });
@@ -347,7 +361,8 @@
           // Preflight audio is returned directly for local playback. It is
           // never added to the answer collection or persistent storage.
           var sample = run.testCompleted && blob.size ? {working: true, blob: blob, mimeType: mimeType, durationSeconds: duration,
-            vad: {frames: run.vadFrames, quietVoice: run.quietVoiceFrames, speechFrames: run.speechFrames, failed: run.vadFailed}} : null;
+            vad: {frames: run.vadFrames, quietVoice: run.quietVoiceFrames, speechFrames: run.speechFrames, failed: run.vadFailed,
+              profile: root.IELTSSpeakingVAD ? root.IELTSSpeakingVAD.noiseProfile(run.noiseFrames, run.speechFeatures) : null}} : null;
           settleStarted(run, sample); completeRun(run, sample); return sample;
         }
         if (!run.startSettled) settleStarted(run, null);
@@ -397,7 +412,7 @@
     }
     function stop() { generation += 1; return stopRun(active); }
     function acquire(run, ticket) {
-      var constraints = {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1};
+      var constraints = {echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1};
       if (calibratedDevice && run.kind !== 'test') constraints.deviceId = {exact: calibratedDevice};
       root.navigator.mediaDevices.getUserMedia({audio: constraints}).then(async function (stream) {
         if (run.cancelled || released || generation !== ticket || active !== run) { stopTracks(stream); return; }
