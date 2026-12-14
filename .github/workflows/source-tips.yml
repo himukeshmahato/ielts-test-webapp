@@ -1,0 +1,26 @@
+name: Source tips regression checks
+on:
+  push:
+    branches: [source-only-tips-cache, main]
+    paths:
+      - 'writing/tip_*.py'
+      - 'writing/test_tip_source.py'
+      - 'writing/training.py'
+      - 'writing/templates/writing/tips.html'
+      - 'writing/migrations/0009_tip_source_cache.py'
+      - 'requirements.txt'
+      - '.github/workflows/source-tips.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python manage.py test writing.test_tip_source --verbosity 2
+      - run: python manage.py check
