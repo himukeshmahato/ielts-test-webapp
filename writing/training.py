@@ -120,6 +120,8 @@ def training(request):
     module = BY_ID.get(request.GET.get("module"))
     if skill == "Writing" and not module and request.GET.get("view") != "lessons":
         return redirect("writing_workshop")
+    if skill == "Listening" and not module and request.GET.get("view") != "lessons":
+        return redirect("listening_workshop")
     exercise = 1
     if module:
         skill = module["skill"]
