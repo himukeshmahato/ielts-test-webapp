@@ -320,3 +320,14 @@ class FullTest(models.Model):
         else:
             self.overall_band = None
         return self.overall_band
+
+
+class TipSourceCache(models.Model):
+    """Backend-only cache of publisher title indexes and short source excerpts."""
+    key = models.CharField(max_length=96, primary_key=True)
+    payload = models.JSONField(default=dict)
+    fetched_at = models.DateTimeField(null=True, blank=True)
+    next_fetch_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Source tips cache entry"
