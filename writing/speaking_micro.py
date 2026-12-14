@@ -76,7 +76,7 @@ def topic_bank(part):
             test=build_speaking_test(book,number)
             if part==2:
                 card=test["part2"]
-                entries=[(card["topic"],card["bullets"],card["topic"])]
+                entries=[(card["topic"],list(card["bullets"])+([card["closing"]] if card.get("closing") else []),card["topic"])]
             else:
                 entries=[(q,[],test[f"part{part}_topic"]) for q in test[f"part{part}"]]
             for i,(prompt,bullets,title) in enumerate(entries,1):
