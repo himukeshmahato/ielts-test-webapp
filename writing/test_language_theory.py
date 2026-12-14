@@ -57,25 +57,27 @@ class LanguagePageTests(TestCase):
         other_url = "https://ieltsonlinetests.com/speaking-tips/example"
         other = {"id": article_id(other_url), "url": other_url, "title": "Another source article",
                  "skill": "Speaking", "tags": ["Speaking","Vocabulary"]}
-        with patch("writing.training.refresh_index", return_value=[entry, other]), patch("writing.training.get_excerpt") as fetch:
+        with patch("writing.training.refresh_index", return_value=[entry, other]), patch("writing.training.get_article") as fetch:
             response = self.client.get(reverse("training_tips"), {"skill":"Vocabulary"})
         self.assertEqual(response.status_code, 200)
         fetch.assert_not_called()
         soup = BeautifulSoup(response.content, "html.parser")
         article = soup.find("details", id=entry["id"])
-        self.assertEqual(article["data-loaded"], "true")
+        self.assertFalse(article.select_one("[data-source-body]").has_attr("hidden"))
         self.assertEqual(article.select_one("[data-complete-reading] strong").get_text(), MEMORIES_READING["intro"])
         self.assertEqual([th.get_text() for th in article.select("thead th")], MEMORIES_READING["columns"])
         self.assertEqual([[td.get_text() for td in tr.select("td")] for tr in article.select("tbody tr")],
                          MEMORIES_READING["rows"])
         self.assertIsNone(article.select_one("[data-source-excerpt]"))
-        self.assertIsNone(article.select_one("[data-source-retry]"))
+        self.assertTrue(article.select_one("[data-source-retry]").has_attr("hidden"))
         self.assertIsNotNone(article.find("a", href=entry["url"]))
         remaining = soup.find("details", id=other["id"])
-        self.assertIsNotNone(remaining.select_one("[data-source-excerpt]"))
+        self.assertTrue(remaining.select_one("[data-source-body]").has_attr("hidden"))
         self.assertIsNotNone(remaining.select_one("[data-source-retry]"))
         self.assertIsNone(remaining.select_one("[data-complete-reading]"))
         self.assertNotContains(response, "Original study explanations")
+        self.assertNotContains(response, "Short source preview")
+        self.assertNotContains(response, "Original page includes")
 
     def test_rich_reading_blocks_preserve_formats_and_escape_html(self):
         material = {"blocks": [
