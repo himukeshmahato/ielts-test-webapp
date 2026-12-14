@@ -1,0 +1,471 @@
+/* Speaking recordings stay on this device. No audio upload or automatic
+   microphone request occurs here. Browser speech recognition is opt-in. */
+(function (root) {
+  'use strict';
+  var databasePromise = null;
+  var DATABASE = 'ielts-speaking-recordings-v1';
+  var STORE = 'clips';
+  var MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+
+  function database() {
+    if (databasePromise) return databasePromise;
+    databasePromise = new Promise(function (resolve, reject) {
+      if (!root.indexedDB) { reject(new Error('Browser recording storage is unavailable.')); return; }
+      var request, unavailable = false;
+      try { request = root.indexedDB.open(DATABASE, 1); }
+      catch (error) { reject(error); return; }
+      request.onupgradeneeded = function () {
+        var db = request.result;
+        if (!db.objectStoreNames.contains(STORE)) {
+          var store = db.createObjectStore(STORE, {keyPath: 'id'});
+          store.createIndex('sessionKey', 'sessionKey', {unique: false});
+        }
+      };
+      request.onerror = function () { unavailable = true; reject(request.error || new Error('Recording storage could not open.')); };
+      request.onblocked = function () { unavailable = true; reject(new Error('Close other practice tabs and try recording storage again.')); };
+      request.onsuccess = function () {
+        var db = request.result;
+        if (unavailable) { db.close(); return; }
+        db.onversionchange = function () { db.close(); databasePromise = null; };
+        resolve(db);
+      };
+    }).catch(function (error) { databasePromise = null; throw error; });
+    return databasePromise;
+  }
+
+  function transaction(mode, operation) {
+    return database().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx, request, value;
+        try { tx = db.transaction(STORE, mode); request = operation(tx.objectStore(STORE)); }
+        catch (error) { reject(error); return; }
+        if (request) {
+          request.onsuccess = function () { value = request.result; };
+          request.onerror = function () { reject(request.error || new Error('Recording storage failed.')); };
+        }
+        // A successful put request is not a durable save until its entire
+        // transaction commits (e.g. a quota failure can still abort it).
+        tx.oncomplete = function () { resolve(value); };
+        tx.onabort = tx.onerror = function () { reject(tx.error || new Error('Recording storage was not saved.')); };
+      });
+    });
+  }
+
+  function now() { return root.performance && root.performance.now ? root.performance.now() : Date.now(); }
+  function stopTracks(stream) {
+    if (stream && stream.getTracks) stream.getTracks().forEach(function (track) { try { track.stop(); } catch (_) {} });
+  }
+  function recordingError(error) {
+    var name = error && error.name;
+    if (name === 'NotAllowedError' || name === 'SecurityError') return ['microphone-denied', 'Microphone permission was not granted. Allow access in your browser or use transcript practice.'];
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return ['microphone-missing', 'No microphone was found. Connect one and try again.'];
+    if (name === 'NotReadableError' || name === 'TrackStartError') return ['microphone-busy', 'The microphone could not be opened. Check whether another app is using it.'];
+    return ['recording-error', 'Audio recording could not start or was interrupted. Your existing answers remain available.'];
+  }
+  function chooseRecorder(stream) {
+    var Constructor = root.MediaRecorder;
+    var candidates = MIME_TYPES.filter(function (type) {
+      return typeof Constructor.isTypeSupported === 'function' && Constructor.isTypeSupported(type);
+    });
+    for (var i = 0; i < candidates.length; i += 1) {
+      try { return new Constructor(stream, {mimeType: candidates[i], audioBitsPerSecond: 64000}); }
+      catch (_) { /* Try the next supported format or the browser default. */ }
+    }
+    return new Constructor(stream);
+  }
+
+  function create(options) {
+    options = options || {};
+    var sessionKey = String(options.sessionKey || '');
+    if (!sessionKey || sessionKey.length > 250) throw new Error('A scoped recording session key is required.');
+    var memory = new Map(), urls = new Map();
+    var active = null, generation = 0, released = false, state = 'idle';
+    var Recognition = root.SpeechRecognition || root.webkitSpeechRecognition;
+
+    function emit(name, value) {
+      if (typeof options[name] === 'function') {
+        try { options[name](value); } catch (_) { /* UI errors must not strand the microphone. */ }
+      }
+    }
+    function setState(value, run, message) {
+      state = value;
+      emit('onState', {state: value, questionKey: run ? run.questionKey : null, message: message || ''});
+    }
+    function report(code, message, error) { emit('onError', {code: code, message: message, error: error}); }
+    function supported() {
+      return {
+        recording: !!(root.navigator && root.navigator.mediaDevices && root.navigator.mediaDevices.getUserMedia && root.MediaRecorder),
+        transcription: !!Recognition,
+        storage: !!root.indexedDB,
+        levels: !!(root.AudioContext || root.webkitAudioContext),
+      };
+    }
+    function key(questionKey) { return JSON.stringify([sessionKey, String(questionKey)]); }
+    function revoke(questionKey) {
+      if (urls.has(questionKey)) { root.URL.revokeObjectURL(urls.get(questionKey)); urls.delete(questionKey); }
+    }
+    function storageWarning(error) {
+      report('storage-unavailable', 'This recording is available now but could not be saved in this browser. Download it before leaving this page.', error);
+    }
+    function storeClip(clip) {
+      var record = Object.assign({}, clip, {id: key(clip.questionKey), sessionKey: sessionKey});
+      delete record.saved;
+      return transaction('readwrite', function (store) { return store.put(record); }).then(function () {
+        clip.saved = true;
+        return clip;
+      }).catch(function (error) {
+        clip.saved = false; storageWarning(error); return clip;
+      });
+    }
+    function meter(run) {
+      var Context = root.AudioContext || root.webkitAudioContext;
+      if (!Context || !root.requestAnimationFrame) return;
+      try {
+        var context = new Context();
+        var analyser = context.createAnalyser(); analyser.fftSize = 512;
+        var input = context.createMediaStreamSource(run.stream); input.connect(analyser);
+        var samples = new Uint8Array(analyser.fftSize);
+        run.meter = {context: context, analyser: analyser, input: input, frame: null};
+        if (context.state === 'suspended') context.resume().catch(function () {});
+        var lastDraw = 0;
+        function draw(timestamp) {
+          if (!run.meter || run.finished || active !== run) return;
+          if (timestamp - lastDraw >= 80) {
+            lastDraw = timestamp; analyser.getByteTimeDomainData(samples);
+            var sum = 0;
+            for (var i = 0; i < samples.length; i += 1) { var n = (samples[i] - 128) / 128; sum += n * n; }
+            emit('onLevel', Math.min(1, Math.sqrt(sum / samples.length) * 3));
+          }
+          if (run.meter) run.meter.frame = root.requestAnimationFrame(draw);
+        }
+        run.meter.frame = root.requestAnimationFrame(draw);
+      } catch (_) {
+        // A partially constructed meter must not leave an AudioContext open.
+        if (context) { try { var closing = context.close(); if (closing && closing.catch) closing.catch(function () {}); } catch (_) {} }
+      }
+    }
+    function cleanupMeter(run) {
+      if (!run.meter) return;
+      var m = run.meter; run.meter = null;
+      if (m.frame !== null && root.cancelAnimationFrame) root.cancelAnimationFrame(m.frame);
+      try { m.input.disconnect(); m.analyser.disconnect(); } catch (_) {}
+      try { var closing = m.context.close(); if (closing && closing.catch) closing.catch(function () {}); } catch (_) {}
+      emit('onLevel', 0);
+    }
+    function cleanupStream(run) {
+      cleanupMeter(run);
+      if (run.stream && run.stream.getTracks) run.stream.getTracks().forEach(function (track) {
+        if (track.removeEventListener && run.trackEnded) track.removeEventListener('ended', run.trackEnded);
+      });
+      stopTracks(run.stream);
+    }
+    function transcript(run, recognitionState) {
+      var finalParts = Array.from(run.finalSegments.keys()).sort(function (a, b) { return a - b; }).map(function (i) { return run.finalSegments.get(i); });
+      run.finalText = [run.completedText, finalParts.join(' ')].join(' ').trim();
+      var interim = Array.from(run.interimSegments.keys()).sort(function (a, b) { return a - b; }).map(function (i) { return run.interimSegments.get(i); }).join(' ').trim();
+      emit('onTranscript', {questionKey: run.questionKey, finalText: run.finalText, interimText: interim, recognitionState: recognitionState});
+    }
+    function finishRecognitionWait(run) {
+      if (run.recognitionTimeout) root.clearTimeout(run.recognitionTimeout);
+      run.recognitionTimeout = null;
+      if (run.resolveRecognition) { run.resolveRecognition(); run.resolveRecognition = null; }
+    }
+    function startRecognition(run) {
+      if (!run.settings.transcription) { transcript(run, 'off'); return; }
+      if (!Recognition) { transcript(run, 'unsupported'); return; }
+      if (run.finished || run.stopRequested || active !== run) return;
+      var recognition;
+      try { recognition = new Recognition(); }
+      catch (error) { report('transcription-unavailable', 'Live transcription is unavailable. Audio recording still works; you can type a transcript later.', error); return; }
+      run.recognition = recognition;
+      run.recognitionActive = true;
+      run.finalSegments = new Map(); run.interimSegments = new Map();
+      recognition.lang = run.settings.language || 'en-GB';
+      recognition.continuous = true; recognition.interimResults = true;
+      recognition.onstart = function () { if (!run.finished && run.recognition === recognition) transcript(run, 'listening'); };
+      recognition.onresult = function (event) {
+        if (run.finished || run.recognition !== recognition) return;
+        for (var i = event.resultIndex; i < event.results.length; i += 1) {
+          var result = event.results[i], text = result[0] && result[0].transcript ? result[0].transcript.trim() : '';
+          if (result.isFinal) { run.finalSegments.set(i, text); run.interimSegments.delete(i); }
+          else if (!run.finalSegments.has(i)) run.interimSegments.set(i, text);
+        }
+        transcript(run, run.stopRequested ? 'finishing' : 'listening');
+      };
+      recognition.onerror = function (event) {
+        if (run.finished || run.recognition !== recognition) return;
+        if (event.error === 'aborted' && run.stopRequested) return;
+        if (event.error !== 'no-speech') {
+          run.recognitionFailed = true;
+          report('transcription-unavailable', 'Live transcription stopped. The audio recording continues; review or type the transcript before submitting.', event.error);
+        }
+        transcript(run, event.error === 'no-speech' ? 'no-speech' : 'unavailable');
+      };
+      recognition.onend = function () {
+        if (run.recognition !== recognition) return;
+        transcript(run, 'ended');
+        run.completedText = run.finalText;
+        run.finalSegments.clear(); run.interimSegments.clear();
+        run.recognitionActive = false;
+        finishRecognitionWait(run);
+        // Some browsers end recognition after silence even with continuous
+        // mode. Resume a few times while the same answer is still recording.
+        if (!run.finished && !run.stopRequested && !run.recognitionFailed && active === run && run.recognitionRestarts < 3) {
+          run.recognitionRestarts += 1;
+          run.recognitionRestart = root.setTimeout(function () { startRecognition(run); }, 250);
+        }
+      };
+      try { recognition.start(); }
+      catch (error) {
+        run.recognitionActive = false; run.recognitionFailed = true;
+        report('transcription-unavailable', 'Live transcription could not start. You can still record audio and enter your transcript.', error);
+        transcript(run, 'unavailable');
+      }
+    }
+    function stopRecognition(run) {
+      root.clearTimeout(run.recognitionRestart);
+      if (!run.recognition || !run.recognitionActive) return Promise.resolve();
+      if (run.recognitionWait) return run.recognitionWait;
+      run.recognitionWait = new Promise(function (resolve) {
+        run.resolveRecognition = resolve;
+        // stop() asks the recogniser to deliver the final words; abort()
+        // would discard them. A bounded fallback handles broken browsers.
+        run.recognitionTimeout = root.setTimeout(function () {
+          try { run.recognition.abort(); } catch (_) {}
+          run.recognitionActive = false; finishRecognitionWait(run);
+        }, 1500);
+        try { run.recognition.stop(); }
+        catch (_) { run.recognitionActive = false; finishRecognitionWait(run); }
+      });
+      return run.recognitionWait;
+    }
+    function settleStarted(run, result, error) {
+      if (run.startSettled) return;
+      run.startSettled = true; root.clearTimeout(run.startTimeout);
+      if (error) run.rejectStarted(error); else run.resolveStarted(result);
+    }
+    function newRun(questionKey, settings, kind) {
+      var run = {
+        questionKey: questionKey, settings: settings || {}, kind: kind || 'record', stream: null, recorder: null,
+        chunks: [], startedAt: null, startedMonotonic: null, stoppedMonotonic: null,
+        cancelled: false, finished: false, stopRequested: false, finalising: false,
+        finalText: '', completedText: '', finalSegments: new Map(), interimSegments: new Map(),
+        recognition: null, recognitionActive: false, recognitionRestarts: 0, recognitionFailed: false,
+      };
+      run.started = new Promise(function (resolve, reject) { run.resolveStarted = resolve; run.rejectStarted = reject; });
+      run.finishedPromise = new Promise(function (resolve) { run.resolveFinished = resolve; });
+      return run;
+    }
+    function completeRun(run, value) {
+      run.finished = true; root.clearTimeout(run.stopTimeout); root.clearTimeout(run.testTimeout);
+      cleanupStream(run);
+      if (active === run) { active = null; setState(released ? 'closed' : 'idle', run); }
+      run.resolveFinished(value);
+    }
+    function finalise(run) {
+      if (run.finalising || run.finished) return run.finishedPromise;
+      run.finalising = true; run.stopRequested = true;
+      if (run.stoppedMonotonic === null) run.stoppedMonotonic = now();
+      cleanupStream(run);
+      stopRecognition(run).then(function () {
+        var mimeType = run.recorder && run.recorder.mimeType || (run.chunks[0] && run.chunks[0].type) || 'audio/webm';
+        var blob = new root.Blob(run.chunks, {type: mimeType});
+        var duration = Math.max(0, Math.round((run.stoppedMonotonic - (run.startedMonotonic === null ? run.stoppedMonotonic : run.startedMonotonic)) / 10) / 100);
+        if (run.kind === 'test') {
+          // Preflight audio is returned directly for local playback. It is
+          // never added to the answer collection or persistent storage.
+          var sample = run.testCompleted && blob.size ? {working: true, blob: blob, mimeType: mimeType, durationSeconds: duration} : null;
+          settleStarted(run, sample); completeRun(run, sample); return sample;
+        }
+        if (!run.startSettled) settleStarted(run, null);
+        if (!blob.size) {
+          report('empty-recording', 'No usable audio was captured. The previous recording, if any, has been kept.');
+          completeRun(run, null); return null;
+        }
+        var clip = {
+          questionKey: run.questionKey, blob: blob, mimeType: mimeType, size: blob.size,
+          durationSeconds: duration,
+          createdAt: run.startedAt || new Date().toISOString(), updatedAt: new Date().toISOString(),
+          finalText: run.finalText, saved: false,
+        };
+        return storeClip(clip).then(function (saved) {
+          memory.set(run.questionKey, saved); revoke(run.questionKey);
+          emit('onClip', saved); completeRun(run, saved); return saved;
+        });
+      }).catch(function (error) {
+        report('recording-error', 'The recording could not be completed. Your previous recording has been kept.', error);
+        completeRun(run, null);
+      });
+      return run.finishedPromise;
+    }
+    function stopRun(run) {
+      if (!run || run.finished) return Promise.resolve(null);
+      if (run.stopRequested) return run.finishedPromise;
+      run.stopRequested = true; run.stoppedMonotonic = now();
+      root.clearTimeout(run.testTimeout);
+      if (!run.recorder) {
+        run.cancelled = true; settleStarted(run, null); completeRun(run, null);
+        return run.finishedPromise;
+      }
+      setState('stopping', run);
+      stopRecognition(run);
+      // Recorder stop emits its final dataavailable event before onstop.
+      try {
+        if (run.recorder.state !== 'inactive') run.recorder.stop();
+        else if (!run.startedAt) finalise(run);
+      } catch (_) { finalise(run); }
+      run.stopTimeout = root.setTimeout(function () {
+        if (!run.finished && !run.finalising) {
+          report('recording-interrupted', 'Audio capture did not finish normally. Any captured audio has been kept for review.');
+          finalise(run);
+        }
+      }, 2500);
+      return run.finishedPromise;
+    }
+    function stop() { generation += 1; return stopRun(active); }
+    function acquire(run, ticket) {
+      root.navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}).then(function (stream) {
+        if (run.cancelled || released || generation !== ticket || active !== run) { stopTracks(stream); return; }
+        run.stream = stream;
+        try { run.recorder = chooseRecorder(stream); }
+        catch (error) {
+          cleanupStream(run); settleStarted(run, null, error); completeRun(run, null);
+          var failure = recordingError(error); report(failure[0], failure[1], error); return;
+        }
+        var recorder = run.recorder;
+        recorder.ondataavailable = function (event) { if (!run.finished && event.data && event.data.size) run.chunks.push(event.data); };
+        recorder.onstart = function () {
+          if (run.cancelled || released || active !== run || run.stopRequested) { stopRun(run); return; }
+          run.startedAt = new Date().toISOString(); run.startedMonotonic = now();
+          meter(run); setState(run.kind === 'test' ? 'testing' : 'recording', run);
+          if (run.kind === 'test') {
+            run.testTimeout = root.setTimeout(function () { run.testCompleted = true; stopRun(run); }, 3000);
+          } else {
+            startRecognition(run);
+            settleStarted(run, {questionKey: run.questionKey, startedAt: run.startedAt, mimeType: recorder.mimeType});
+          }
+        };
+        recorder.onstop = function () { finalise(run); };
+        recorder.onerror = function (event) {
+          var error = event.error || event; report('recording-interrupted', 'Recording was interrupted. Any captured audio is being saved for review.', error);
+          if (!run.startSettled) settleStarted(run, null, error);
+          stopRun(run);
+        };
+        run.trackEnded = function () {
+          if (!run.finished && !run.stopRequested) {
+            report('microphone-disconnected', 'The microphone disconnected. Any captured audio is being saved.');
+            stopRun(run);
+          }
+        };
+        stream.getTracks().forEach(function (track) { if (track.addEventListener) track.addEventListener('ended', run.trackEnded); });
+        try {
+          recorder.start(1000);
+          run.startTimeout = root.setTimeout(function () {
+            if (!run.startSettled) {
+              var error = new Error('Audio recording did not start.');
+              settleStarted(run, null, error); report('recording-error', error.message, error); stopRun(run);
+            }
+          }, 5000);
+        } catch (error) {
+          settleStarted(run, null, error); cleanupStream(run); completeRun(run, null);
+          var failure = recordingError(error); report(failure[0], failure[1], error);
+        }
+      }).catch(function (error) {
+        if (run.cancelled || run.finished || released || generation !== ticket) return;
+        var failure = recordingError(error); report(failure[0], failure[1], error);
+        settleStarted(run, null, error); completeRun(run, null);
+      });
+    }
+    function begin(questionKey, settings, kind) {
+      if (released) return Promise.reject(new Error('This recording session has been closed.'));
+      if (!supported().recording) {
+        var error = new Error('Audio recording is unavailable in this browser.');
+        report('recording-unsupported', error.message + ' Use a supported browser or transcript practice.', error);
+        return Promise.reject(error);
+      }
+      var question = String(questionKey || '');
+      if (!question || question.length > 80) return Promise.reject(new Error('A valid question key is required.'));
+      var ticket = ++generation;
+      return stopRun(active).then(function () {
+        if (released || ticket !== generation) return null;
+        var run = newRun(question, settings, kind); active = run;
+        setState('requesting', run);
+        acquire(run, ticket);
+        return run.started;
+      });
+    }
+    function start(questionKey, settings) { return begin(questionKey, settings || {}, 'record'); }
+    function testMicrophone() { return begin('_microphone-check', {transcription: false}, 'test'); }
+    function loadClips() {
+      return transaction('readonly', function (store) { return store.index('sessionKey').getAll(sessionKey); }).then(function (records) {
+        (records || []).forEach(function (record) {
+          if (!memory.has(record.questionKey)) memory.set(record.questionKey, Object.assign({}, record, {saved: true}));
+        });
+        return Array.from(memory.values());
+      }).catch(function (error) {
+        report('storage-unavailable', 'Saved audio could not be read from this browser. Transcripts and recordings already open on this page are still available.', error);
+        return Array.from(memory.values());
+      });
+    }
+    function getClip(questionKey) {
+      questionKey = String(questionKey);
+      if (memory.has(questionKey)) return Promise.resolve(memory.get(questionKey));
+      return transaction('readonly', function (store) { return store.get(key(questionKey)); }).then(function (record) {
+        if (!record) return null;
+        var clip = Object.assign({}, record, {saved: true}); memory.set(questionKey, clip); return clip;
+      }).catch(function (error) { report('storage-unavailable', 'This browser could not retrieve the saved recording.', error); return null; });
+    }
+    function removeClip(questionKey) {
+      questionKey = String(questionKey);
+      if (active && active.questionKey === questionKey) return Promise.reject(new Error('Stop recording before removing this answer.'));
+      return transaction('readwrite', function (store) { return store.delete(key(questionKey)); }).then(function () {
+        memory.delete(questionKey); revoke(questionKey); return true;
+      }).catch(function (error) {
+        report('storage-unavailable', 'The saved recording could not be removed. Try again after closing other practice tabs.', error);
+        return false;
+      });
+    }
+    function objectURL(questionKey) {
+      if (released) return Promise.resolve(null);
+      questionKey = String(questionKey);
+      if (urls.has(questionKey)) return Promise.resolve(urls.get(questionKey));
+      return getClip(questionKey).then(function (clip) {
+        if (!clip || !clip.blob) return null;
+        var url = root.URL.createObjectURL(clip.blob); urls.set(questionKey, url); return url;
+      });
+    }
+    function download(questionKey, filename) {
+      if (released) return Promise.resolve(false);
+      return getClip(questionKey).then(function (clip) {
+        if (!clip || !clip.blob) return false;
+        var extension = /mp4|m4a/i.test(clip.mimeType) ? 'm4a' : /ogg/i.test(clip.mimeType) ? 'ogg' : 'webm';
+        var name = String(filename || 'speaking-' + questionKey).replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/\.(webm|m4a|mp4|ogg)$/i, '');
+        var url = root.URL.createObjectURL(clip.blob), link = root.document.createElement('a');
+        link.href = url; link.download = (name || 'speaking-answer') + '.' + extension;
+        root.document.body.appendChild(link); link.click(); link.remove();
+        root.setTimeout(function () { root.URL.revokeObjectURL(url); }, 2000);
+        return true;
+      });
+    }
+    function release() {
+      if (released) return active ? active.finishedPromise : Promise.resolve(null);
+      released = true; generation += 1;
+      var run = active;
+      var finished = stopRun(run);
+      if (run) cleanupStream(run);
+      urls.forEach(function (url) { root.URL.revokeObjectURL(url); }); urls.clear();
+      if (root.removeEventListener) root.removeEventListener('pagehide', pagehide);
+      if (!active) setState('closed', null);
+      return finished;
+    }
+    function pagehide() { release(); }
+    if (root.addEventListener) root.addEventListener('pagehide', pagehide);
+    return {
+      supported: supported, testMicrophone: testMicrophone, start: start, stop: stop,
+      loadClips: loadClips, getClip: getClip, removeClip: removeClip, objectURL: objectURL,
+      download: download, release: release,
+      get state() { return state; },
+    };
+  }
+  root.IELTSSpeakingRecorder = {create: create};
+})(window);

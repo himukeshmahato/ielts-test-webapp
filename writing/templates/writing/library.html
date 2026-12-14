@@ -62,8 +62,9 @@
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="start-modal-title">
     <h2 id="start-modal-title">Start test</h2>
     <form id="start-form" method="get">
-      <fieldset><legend>Mode</legend><label class="radio-row"><input type="radio" name="mode" value="practice" checked><span><strong>Practice</strong> · replay audio and check answers as you go.</span></label><label class="radio-row"><input type="radio" name="mode" value="simulation"><span><strong>Timed simulation</strong> · countdown, one listening playthrough, answers after submission.</span></label></fieldset>
+      <fieldset><legend>Mode</legend><label class="radio-row"><input type="radio" name="mode" value="practice" checked><span><strong>Practice</strong> · choose parts and practise at your pace.</span></label><label class="radio-row"><input type="radio" name="mode" value="simulation"><span><strong>Timed simulation</strong> · rehearse with exam-style controls.</span></label><p id="mode-description" class="muted"></p></fieldset>
       <fieldset id="parts-fieldset"><legend>Parts</legend><div id="parts-box"></div><p id="parts-error" class="notice" hidden>Select at least one part.</p></fieldset>
+      <fieldset id="practice-time-fieldset"><legend>Practice time limit</legend><select id="practice-time-limit" aria-label="Practice time limit"></select><p class="muted" id="practice-time-note">With a time limit, answers submit when the countdown ends.</p></fieldset>
       <div class="modal-actions"><button type="button" class="button button-ghost" id="start-cancel">Cancel</button><button type="submit" class="button">Start</button></div>
     </form>
   </div>

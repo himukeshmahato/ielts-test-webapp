@@ -7,11 +7,12 @@
 <div class="test-chrome" style="--skill: {{ meta.color }}">
   <span class="test-chrome-title">{{ meta.label }} · {{ test.title }}
     <span class="mode-badge">{{ mode|title }} mode</span></span>
-  <span class="test-timer" id="timer" aria-label="Time remaining">--:--</span>
+  <span class="test-timer" id="timer" aria-label="{% if duration_minutes %}Time remaining{% else %}Time used{% endif %}">--:--</span>
   <button type="button" class="button button-small button-ghost"
           id="review-open">Review</button>
   <button type="button" class="button button-small" id="notepad-open">Notepad</button>
 </div>
+{% include 'writing/exam_tools.html' with tools_kind=skill %}
 
 {% if skill == 'listening' %}
 <div class="audio-bar card">
@@ -45,10 +46,11 @@
 </div>
 {% endif %}
 
-<form method="post" id="test-form" data-audio-key="ielts-audio-v1:{{ user.pk }}:{{ test.id }}:{{ mode }}:{{ parts|join:',' }}{% if full %}:{{ full.pk }}{% endif %}" data-mode="{{ mode }}">
+<form method="post" id="test-form" data-audio-key="ielts-audio-v1:{{ user.pk }}:{{ test.id }}:{{ mode }}:{{ parts|join:',' }}{% if full %}:{{ full.pk }}{% endif %}" data-exam-workspace-key="ielts-workspace-v1:{{ user.pk }}:{{ skill }}:{{ test.id }}:{{ mode }}:{{ parts|join:',' }}{% if full %}:{{ full.pk }}{% endif %}" data-mode="{{ mode }}">
   {% csrf_token %}
   <input type="hidden" name="mode" value="{{ mode }}">
   <input type="hidden" name="parts" value="{{ parts|join:',' }}">
+  <input type="hidden" name="time_limit_minutes" value="{{ practice_limit }}">
   {% if full %}<input type="hidden" name="full" value="{{ full.pk }}">{% endif %}
   <input type="hidden" name="time_used_seconds" id="time-used" value="0">
 
@@ -66,7 +68,7 @@
       {% if skill == 'reading' %}
       <article class="passage card">
         {% for paragraph in section.paragraphs %}
-          <p><strong class="para-letter"></strong> {{ paragraph }}</p>
+          <p><strong class="para-letter"></strong> <span data-passage-text data-passage-part="{{ section.index }}" data-passage-paragraph="{{ forloop.counter0 }}">{{ paragraph }}</span></p>
         {% endfor %}
       </article>
       {% endif %}
@@ -74,11 +76,17 @@
       <div class="questions">
         {% for question in section.questions %}
         <div class="question card" id="q-{{ question.number }}"
-             data-number="{{ question.number }}">
+             data-number="{{ question.number }}" tabindex="-1">
           <p class="question-text">
             <span class="q-number" style="background: {{ meta.color }}">{{ question.number }}</span>
-            {{ question.text }}
+            <span data-highlight-source="question:{{ question.number }}">{{ question.text }}</span>
           </p>
+          <div class="question-tools">
+            <button type="button" class="review-flag" data-flag-for="{{ question.number }}"
+                    aria-pressed="false" aria-label="Flag question {{ question.number }} for review">
+              <span aria-hidden="true">⚑</span><span data-flag-label>Flag for review</span>
+            </button>
+          </div>
 
           {% if question.type == 'tfng' %}
             <div class="options">
@@ -150,6 +158,7 @@
     <h2>Review</h2>
     <p id="review-summary"></p>
     <div class="review-grid" id="review-grid"></div>
+    <p class="review-flags-hint">Outlined questions are flagged for review. Select a number to return to that question.</p>
     <div class="modal-actions">
       <button type="button" class="button button-ghost" id="review-close">Back to test</button>
       <button type="button" class="button" id="review-submit"
@@ -171,14 +180,16 @@
 
 {% block scripts %}
 <link rel="stylesheet" href="{% static 'writing/original-practice.css' %}">
+<link rel="stylesheet" href="{% static 'writing/exam-tools.css' %}">
 {% if skill == 'listening' %}<script id="listening-scripts" type="application/json">{{ script_json|safe }}</script><script src="{% static 'writing/original-listening.js' %}"></script>{% endif %}
 <script>
 (function () {
   var form = document.getElementById("test-form");
   var duration = {{ duration_minutes }} * 60;
   var simulation = "{{ mode }}" === "simulation";
-  var started = {% if skill == 'listening' %}simulation ? null : {% endif %}Date.now();
-  var draftKey = "ielts-skill-v2:{{ user.pk }}:{{ skill }}:{{ test.id }}:{{ mode }}:{{ parts|join:',' }}{% if full %}:{{ full.pk }}{% endif %}";
+  var timed = duration > 0;
+  var started = {% if skill == 'listening' %}timed ? null : {% endif %}Date.now();
+  var draftKey = "ielts-skill-v2:{{ user.pk }}:{{ skill }}:{{ test.id }}:{{ mode }}:{{ parts|join:',' }}{% if full %}:{{ full.pk }}{% endif %}" + (simulation || !timed ? "" : ":limit-{{ practice_limit }}");
   var draft = {};
   try { draft = JSON.parse(localStorage.getItem(draftKey) || "{}"); } catch (e) {}
   if (draft.started) started = draft.started;
@@ -222,11 +233,11 @@
     var elapsed = Math.floor((Date.now() - started) / 1000);
     timeUsed.value = elapsed;
     var remaining = duration - elapsed;
-    var shown = simulation ? Math.max(0, remaining) : elapsed;
+    var shown = timed ? Math.max(0, remaining) : elapsed;
     var m = Math.floor(shown / 60), s = shown % 60;
     timerEl.textContent = m + ":" + (s < 10 ? "0" : "") + s;
-    timerEl.classList.toggle("timer-low", simulation && remaining < 300);
-    if (simulation && remaining <= 0) {
+    timerEl.classList.toggle("timer-low", timed && remaining < 300);
+    if (timed && remaining <= 0) {
       clearInterval(clock);
       clearDraft();
       window.dispatchEvent(new Event("ielts-exam-submit"));
@@ -270,20 +281,23 @@
     refreshNavigator();
     var grid = document.getElementById("review-grid");
     grid.innerHTML = "";
-    var answered = 0, total = 0;
+    var answered = 0, total = 0, flagged = 0;
     document.querySelectorAll(".question").forEach(function (q) {
       total++;
       var isAnswered = q.classList.contains("answered");
+      var isFlagged = q.classList.contains("review-flagged");
       if (isAnswered) answered++;
+      if (isFlagged) flagged++;
       var link = document.createElement("a");
       link.href = "#q-" + q.dataset.number;
       link.textContent = q.dataset.number;
-      link.className = "chip" + (isAnswered ? " answered" : "");
+      link.className = "chip" + (isAnswered ? " answered" : "") + (isFlagged ? " flagged" : "");
+      link.setAttribute("aria-label", "Question " + q.dataset.number + (isAnswered ? ", answered" : ", unanswered") + (isFlagged ? ", flagged for review" : ""));
       link.addEventListener("click", function () { reviewModal.hidden = true; });
       grid.appendChild(link);
     });
     document.getElementById("review-summary").textContent =
-      answered + " of " + total + " answered.";
+      answered + " of " + total + " answered. " + flagged + " flagged for review.";
     reviewModal.hidden = false;
   });
   document.getElementById("review-close").addEventListener("click", function () {
@@ -340,4 +354,5 @@
 
 })();
 </script>
+<script src="{% static 'writing/exam-tools.js' %}"></script>
 {% endblock %}

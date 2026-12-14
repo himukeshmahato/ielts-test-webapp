@@ -227,9 +227,11 @@ class SkillAttempt(models.Model):
         related_name="skill_attempts",
     )
     skill = models.CharField(max_length=20, choices=SKILLS)
-    # Practice Test number from the content modules (1-4).
+    # Stable test identifier from the bundled and original collections.
     test_id = models.PositiveIntegerField()
     mode = models.CharField(max_length=20, choices=MODES, default=PRACTICE)
+    # A browser-generated sitting ID makes submission retries idempotent.
+    client_session_id = models.CharField(max_length=64, blank=True, default="")
     # Which parts were taken, e.g. [1, 2, 3, 4] or [2] for one part.
     parts = models.JSONField(default=list, blank=True)
     # Listening/Reading: {"1": "TRUE", "2": "B", ...} by question number.
@@ -245,6 +247,14 @@ class SkillAttempt(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "skill", "test_id", "client_session_id"],
+                condition=~models.Q(client_session_id=""),
+                name="unique_skill_client_session",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.get_skill_display()} Test {self.test_id} ({self.created_at:%Y-%m-%d})"

@@ -1,126 +1,121 @@
 {% extends "writing/base.html" %}
-{% block title %}{{ meta.label }} result - IELTS{% endblock %}
+{% load static %}
+{% block title %}{{ meta.label }} review - IELTS{% endblock %}
 
 {% block content %}
-<h1>{{ meta.label }} · {{ test.title }}</h1>
-<p class="subtitle">{{ attempt.mode|title }} mode ·
-  {{ attempt.created_at|date:"d M Y, H:i" }} ·
-  Time used {{ attempt.time_used_display }}</p>
+<h1>{% if attempt.skill == 'speaking' %}Speaking review{% else %}{{ meta.label }} result{% endif %}</h1>
+<p class="subtitle">{{ test.title }} · {{ attempt.mode|title }} · {{ attempt.created_at|date:"d M Y, H:i" }} · Time used {{ attempt.time_used_display }}</p>
 
-<section class="card result-head">
-  <div class="band-gauge" style="--gauge: {{ gauge_percent }}; --skill: {{ meta.color }}"
-       role="img" aria-label="Band {{ attempt.band|default:'not scored' }}">
-    <span class="gauge-band">{% if attempt.band %}{{ attempt.band|floatformat:1 }}{% else %}-{% endif %}</span>
-    <span class="gauge-label">Band score</span>
+{% if attempt.skill == 'speaking' %}
+<section class="card">
+  <h2>Your saved sitting</h2>
+  <p class="speaking-result-notice">Replay your answers, correct the transcript and review your language feedback. Audio stays in the browser where you recorded it. Your submitted transcripts and feedback are saved to your account.</p>
+  <div class="review-stats">
+    <div class="review-stat"><strong>{{ speaking_summary.answered }}/{{ speaking_summary.questions }}</strong><span>Answers with a transcript</span></div>
+    <div class="review-stat"><strong>{{ speaking_summary.recordings }}</strong><span>Recorded answers</span></div>
+    <div class="review-stat"><strong>{{ speaking_summary.words }}</strong><span>Transcript words</span></div>
+    <div class="review-stat"><strong>{{ speaking_summary.recorded_seconds }}s</strong><span>Recorded duration</span></div>
   </div>
-  <div class="result-facts">
-    {% if attempt.score_raw is not None %}
-      <p><strong>{{ attempt.score_raw }}/{{ attempt.score_total }}</strong> correct
-      {% if scaled %}(part test, scaled to /40 for the band estimate){% endif %}</p>
-    {% endif %}
-    <p>Band scores here are practice estimates based on the standard
-    conversion tables; real test boundaries vary slightly.</p>
-    <div class="band-strip" aria-hidden="true">
-      {% for band in "2.5 3 3.5 4 4.5 5 5.5 6 6.5 7 7.5 8 8.5 9"|cut:"" %}{% endfor %}
-      <span>2.5</span><span>3.5</span><span>4.5</span><span>5.5</span>
-      <span>6.5</span><span>7.5</span><span>8.5</span><span>9</span>
-    </div>
-    <p>
-      <a class="button" href="{% url 'library' %}?skill={{ attempt.skill }}{% if test.book %}&amp;book={{ test.book }}{% endif %}">Back to library</a>
-      {% if attempt.skill == 'speaking' %}
-        <a class="button button-ghost" href="{% url 'speaking_test' attempt.test_id %}">Retake</a>
-      {% else %}
-        <a class="button button-ghost" href="{% url 'skill_test' attempt.skill attempt.test_id %}">Retake</a>
-      {% endif %}
-    </p>
+  <p class="muted">Language feedback uses the transcript. Pronunciation and a full IELTS Speaking band are not assessed by this transcript review.</p>
+  <div class="result-actions">
+    <a class="button" href="#speaking-answers">Review answers</a>
+    <a class="button button-ghost" href="{% url 'speaking_test' attempt.test_id %}?mode={{ attempt.mode }}&amp;parts={{ attempt.parts|join:',' }}&amp;fresh=1">Start a new sitting</a>
+    <a href="{% url 'history' %}?skill=speaking">Speaking history</a>
+    <a href="{% url 'library' %}?skill=speaking{% if test.book %}&amp;book={{ test.book }}{% endif %}">Choose another test</a>
   </div>
 </section>
+
+{% if feedback %}
+<section class="card" aria-labelledby="feedback-title">
+  <h2 id="feedback-title">Transcript coaching</h2>
+  {% if feedback.summary %}<p>{{ feedback.summary }}</p>{% endif %}
+  <div class="criteria-grid">
+    {% for row in criteria_rows %}<div class="criterion" style="border-top:4px solid {{ meta.color }}">
+      <span class="stat-value">{% if row.band is not None %}{{ row.band|floatformat:1 }}{% else %}—{% endif %}</span>
+      <span class="stat-label">{{ row.label }}</span>
+      <p>{{ row.reason }}</p>
+    </div>{% endfor %}
+  </div>
+  {% if feedback.transcript_estimate is not None %}<p><strong>Transcript coaching estimate:</strong> {{ feedback.transcript_estimate|floatformat:1 }}. This is a language-practice estimate, not an overall IELTS Speaking band.</p>{% endif %}
+  {% if feedback.pronunciation_note %}<p class="muted">{{ feedback.pronunciation_note }}</p>{% endif %}
+  {% if feedback.strengths %}<h3>Strengths</h3><ul>{% for item in feedback.strengths %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+  {% if feedback.priority_fixes %}<h3>Work on these next</h3><ol>{% for item in feedback.priority_fixes %}<li>{{ item }}</li>{% endfor %}</ol>{% endif %}
+  {% if feedback.vocabulary_suggestions %}<h3>Vocabulary suggestions</h3><ul>{% for item in feedback.vocabulary_suggestions %}<li>Instead of “{{ item.instead_of }}”, try “{{ item.try }}” — {{ item.example }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% else %}
+<section class="card"><h2>Feedback when you are ready</h2><p>Check your transcripts below, then choose <strong>Update transcript and get feedback</strong>. If needed, select an AI provider in <a href="{% url 'settings' %}">Settings</a> first. You can return to this sitting through History.</p></section>
+{% endif %}
+
+<section class="card" id="speaking-answers">
+  <h2>Your answers and recordings</h2>
+  <p class="muted">Transcription can miss words. Edit only what you actually said if you want feedback on this sitting. Download recordings you want to keep; clearing browser storage removes local audio.</p>
+  <form method="post" action="{% url 'speaking_feedback' attempt.pk %}" id="speaking-feedback-form">
+    {% csrf_token %}
+    {% for row in speaking_answers %}
+      {% ifchanged row.part %}<h3 class="speaking-part-title">Part {{ row.part }}</h3>{% endifchanged %}
+      <article class="speaking-response" data-recording-key="{{ row.key }}">
+        <h3>{% if row.part != 2 %}{{ row.number }}. {% endif %}{{ row.prompt }}</h3>
+        {% if row.part == 2 %}<ul>{% for bullet in test.part2.bullets %}<li>{{ bullet }}</li>{% endfor %}</ul><p>{{ test.part2.closing }}</p>{% endif %}
+        {% if row.recording %}
+          <p class="recording-status" data-recording-status role="status">Checking this browser for your recording…</p>
+          <audio controls preload="none" hidden aria-label="Recording for Part {{ row.part }}, question {{ row.number }}"></audio>
+          <button type="button" class="button button-small button-ghost" data-recording-download hidden>Download recording</button>
+        {% else %}<p class="recording-status">No recording was submitted for this answer.</p>{% endif %}
+        <label for="transcript-{{ row.key }}">Your transcript <small>({{ row.words }} saved words)</small></label>
+        <textarea id="transcript-{{ row.key }}" name="part{{ row.part }}_answer" rows="{% if row.part == 2 %}8{% else %}4{% endif %}" maxlength="20000" placeholder="Type or correct the words you spoke.">{{ row.answer }}</textarea>
+      </article>
+    {% endfor %}
+    {% if speaking_notes %}<details><summary>Your preparation notes</summary><p class="script-line">{{ speaking_notes|linebreaksbr }}</p></details>{% endif %}
+    <p><button type="submit" class="button" data-feedback-submit>Update transcript and get feedback</button></p>
+  </form>
+</section>
+{{ speaking_recordings|json_script:"speaking-recordings" }}
+{% else %}
+<section class="card result-head">
+  <div class="band-gauge" style="--gauge: {{ gauge_percent }}; --skill: {{ meta.color }}" role="img" aria-label="Estimated band {{ attempt.band }}">
+    <span class="gauge-band">{% if attempt.band is not None %}{{ attempt.band|floatformat:1 }}{% else %}—{% endif %}</span><span class="gauge-label">Practice estimate</span>
+  </div>
+  <div class="result-facts">
+    <h2>{{ attempt.score_raw }}/{{ attempt.score_total }} correct</h2>
+    {% if scaled %}<p>This selected-part score is scaled to 40 questions for the band estimate. A short practice set gives a limited estimate.</p>{% endif %}
+    <p>Band estimates use approximate conversion tables. Real test boundaries can vary.</p>
+    <p>{{ analysis.blank }} unanswered · {{ analysis.missed }} to review</p>
+    <div class="result-actions"><a class="button" href="{% url 'library' %}?skill={{ attempt.skill }}{% if test.book %}&amp;book={{ test.book }}{% endif %}">Choose next test</a><a class="button button-ghost" href="{% url 'skill_test' attempt.skill attempt.test_id %}?parts={{ attempt.parts|join:',' }}">Practise again</a><a href="{% url 'history' %}?skill={{ attempt.skill }}">Your history</a></div>
+  </div>
+</section>
+
+{% if analysis %}
+<section class="card">
+  <h2>Where to focus next</h2>
+  <p class="muted">Accuracy for the questions in this sitting. A small question group does not establish your overall skill level.</p>
+  <div class="analysis-columns">
+    <div><h3>By question type</h3>{% for group in analysis.by_type %}<div class="analysis-row"><div class="analysis-label"><span>{{ group.label }}</span><strong>{{ group.correct }}/{{ group.total }} · {{ group.percent }}%</strong></div><progress max="100" value="{{ group.percent }}" aria-label="{{ group.label }} accuracy {{ group.percent }} percent"></progress>{% if group.blank %}<small>{{ group.blank }} unanswered</small>{% endif %}</div>{% endfor %}</div>
+    <div><h3>By part</h3>{% for group in analysis.by_part %}<div class="analysis-row"><div class="analysis-label"><span>{{ group.label }}</span><strong>{{ group.correct }}/{{ group.total }}</strong></div><progress max="100" value="{{ group.percent }}" aria-label="{{ group.label }} accuracy {{ group.percent }} percent"></progress></div>{% endfor %}</div>
+  </div>
+  {% if analysis.weakest %}<div class="analysis-tip"><h3>Next practice: {{ analysis.weakest.label }}</h3><p>{{ analysis.tip }}</p></div>{% else %}<p>Every answer was correct. Try another test to check your accuracy with unfamiliar questions.</p>{% endif %}
+</section>
+{% endif %}
 
 {% if review %}
 <section class="card">
-  <h2>Answer key</h2>
-  <div class="table-wrap">
-  <table class="review-table">
-    <thead>
-      <tr><th>#</th><th>Question</th><th>Your answer</th>
-          <th>Correct answer</th><th>Explanation</th></tr>
-    </thead>
-    <tbody>
-      {% for row in review %}
-      <tr class="{% if row.correct %}row-correct{% else %}row-wrong{% endif %}">
-        <td>{{ row.number }}</td>
-        <td>{{ row.text }}</td>
-        <td>{{ row.given|default:"(blank)" }} {% if row.correct %}✓{% else %}✗{% endif %}</td>
-        <td><strong>{{ row.expected }}</strong></td>
-        <td>{{ row.explanation }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  </div>
+  <h2>Answer review</h2>
+  <div class="review-controls"><label>Show answers <select id="review-answer-filter"><option value="all">All questions</option><option value="missed">Missed questions only</option><option value="blank">Unanswered only</option><option value="correct">Correct only</option></select></label><span id="review-filter-count" role="status">{{ analysis.total }} questions</span><button type="button" class="button button-small button-ghost" id="download-answer-review">Download answer review</button></div>
+  <div class="table-wrap"><table class="review-table"><thead><tr><th>#</th><th>Question</th><th>Your answer</th><th>Accepted answer</th><th>Explanation</th></tr></thead>
+    <tbody>{% for row in review %}<tr class="{% if row.correct %}row-correct{% else %}row-wrong{% endif %}" data-review-row data-correct="{{ row.correct|yesno:'true,false' }}" data-blank="{{ row.given|yesno:'false,true' }}">
+      <td>{{ row.number }}<small>Part {{ row.part }}</small></td><td>{{ row.text }}<small>{{ row.type_label }}</small></td><td>{{ row.given|default:"(blank)" }} {% if row.correct %}✓{% else %}✗{% endif %}</td><td><strong>{{ row.expected }}</strong></td><td>{{ row.explanation }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
 </section>
+{{ review|json_script:"answer-review-data" }}
 {% endif %}
 
 {% if transcript %}
-<section class="card">
-  <h2>Listening transcript</h2>
-  {% for part in transcript %}
-    <h3>{{ part.title }}</h3>
-    {% for line in part.script %}
-      <p class="script-line"><strong>{{ line.speaker }}:</strong> {{ line.text }}</p>
-    {% endfor %}
-  {% endfor %}
-</section>
+<section class="card"><h2>Listening transcript</h2>{% for part in transcript %}<details><summary>{{ part.title }}</summary>{% for line in part.script %}<p class="script-line"><strong>{{ line.speaker }}:</strong> {{ line.text }}</p>{% endfor %}</details>{% endfor %}</section>
 {% endif %}
-
-{% if criteria_rows %}
-<section class="card">
-  <h2>Examiner feedback</h2>
-  {% if feedback.summary %}<p>{{ feedback.summary }}</p>{% endif %}
-  <div class="criteria-grid">
-    {% for row in criteria_rows %}
-    <div class="criterion" style="border-top: 4px solid {{ meta.color }}">
-      <span class="stat-value">{% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</span>
-      <span class="stat-label">{{ row.label }}</span>
-      <p>{{ row.reason }}</p>
-    </div>
-    {% endfor %}
-  </div>
-  {% if feedback.transcript_estimate is not None %}<p><strong>Transcript-only coaching estimate:</strong> {{ feedback.transcript_estimate|floatformat:1 }} (not an overall IELTS Speaking band).</p>{% endif %}
-  {% if feedback.pronunciation_note %}
-    <p class="muted">{{ feedback.pronunciation_note }}</p>
-  {% endif %}
-  {% if feedback.strengths %}
-    <h3>Strengths</h3>
-    <ul>{% for item in feedback.strengths %}<li>{{ item }}</li>{% endfor %}</ul>
-  {% endif %}
-  {% if feedback.priority_fixes %}
-    <h3>Fix these first</h3>
-    <ol>{% for item in feedback.priority_fixes %}<li>{{ item }}</li>{% endfor %}</ol>
-  {% endif %}
-  {% if feedback.vocabulary_suggestions %}
-    <h3>Vocabulary upgrades</h3>
-    <ul>
-      {% for item in feedback.vocabulary_suggestions %}
-      <li>Instead of “{{ item.instead_of }}”, try “{{ item.try }}”
-          - {{ item.example }}</li>
-      {% endfor %}
-    </ul>
-  {% endif %}
-</section>
-
-<section class="card">
-  <h2>Your answers</h2>
-  <h3>Part 1</h3>
-  {% for answer in attempt.answers.part1 %}
-    <p class="script-line">{{ answer|default:"(no answer)" }}</p>
-  {% endfor %}
-  <h3>Part 2</h3>
-  <p class="script-line">{{ attempt.answers.part2|default:"(no answer)" }}</p>
-  <h3>Part 3</h3>
-  {% for answer in attempt.answers.part3 %}
-    <p class="script-line">{{ answer|default:"(no answer)" }}</p>
-  {% endfor %}
-</section>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<link rel="stylesheet" href="{% static 'writing/practice-results.css' %}">
+{% if attempt.skill == 'speaking' %}<script src="{% static 'writing/speaking-recorder.js' %}"></script><script src="{% static 'writing/speaking-results.js' %}"></script>{% else %}<script src="{% static 'writing/practice-results.js' %}"></script>{% endif %}
 {% endblock %}

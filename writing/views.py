@@ -715,28 +715,8 @@ def band9(request, pk, task_number):
 
 @login_required
 def history(request):
-    attempts = Attempt.objects.filter(user=request.user).exclude(
-        status=Attempt.DRAFT)
-
-    # Filters come from the form at the top of the history page.
-    mode = request.GET.get("mode", "")
-    task = request.GET.get("task", "")
-    status = request.GET.get("status", "")
-    search = request.GET.get("q", "").strip()
-    if mode in (Attempt.MOCK, Attempt.PRACTICE):
-        attempts = attempts.filter(mode=mode)
-    if task in ("1", "2", "both"):
-        attempts = attempts.filter(task_number=task)
-    if status in (Attempt.SUBMITTED, Attempt.MARKED):
-        attempts = attempts.filter(status=status)
-    if search:
-        attempts = attempts.filter(
-            Q(prompt_title__icontains=search) | Q(prompt_text__icontains=search))
-
-    return render(request, "writing/history.html", {
-        "attempts": attempts,
-        "filters": {"mode": mode, "task": task, "status": status, "q": search},
-    })
+    from .practice_history import history as all_skill_history
+    return all_skill_history(request)
 
 
 @login_required

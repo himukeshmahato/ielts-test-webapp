@@ -166,6 +166,7 @@ SPEAKING_CRITERIA = [
 
 
 def _speaking_prompt(test, transcripts):
+    selected = transcripts.get("_parts") or [1, 2, 3]
     part1 = "\n".join(
         f"Q: {q}\nA: {a or '(no answer)'}"
         for q, a in zip(test["part1"], transcripts.get("part1", []))
@@ -174,10 +175,15 @@ def _speaking_prompt(test, transcripts):
         f"Q: {q}\nA: {a or '(no answer)'}"
         for q, a in zip(test["part3"], transcripts.get("part3", []))
     )
-    return f"""You are an experienced IELTS Speaking examiner. Evaluate the candidate's answers below (transcribed speech) strictly using the official IELTS Speaking band descriptors. Be honest: most candidates score between 5.5 and 7.5. Do not inflate the band.
+    if 1 not in selected:
+        part1 = "Not selected for this practice sitting. Do not penalise its absence."
+    if 3 not in selected:
+        part3 = "Not selected for this practice sitting. Do not penalise its absence."
+    part2 = (transcripts.get("part2") or "(no answer)") if 2 in selected else "Not selected for this practice sitting. Do not penalise its absence."
+    return f"""You are an IELTS Speaking language coach. Evaluate the candidate's transcribed answers using the IELTS Speaking descriptors where text supplies evidence. Base every assessment on evidence, without a preset expected band. Only parts {', '.join(map(str, selected))} were selected. Do not penalise unselected parts.
 
-Four criteria, each 25%, scored independently in whole or half bands:
-- Fluency and Coherence: length of turn, hesitation/repetition, logical organisation, use of discourse markers. Band 7 speaks at length without noticeable effort, some hesitation; band 6 willing to speak at length but coherence sometimes lost; band 5 usually maintains flow but with repetition/self-correction and slow speech.
+Give provisional language coaching for three criteria; audio was not assessed:
+- Fluency and Coherence: assess logical organisation, relevance, development and discourse markers only. Do not infer speaking speed, vocal hesitation, pauses or effort from text.
 - Lexical Resource: range and precision of vocabulary, paraphrase, collocation, idiom. Band 7 flexible vocabulary with some less common/idiomatic items; band 6 adequate range with some inappropriate choices; band 5 limited flexibility, noticeable errors.
 - Grammatical Range and Accuracy: variety of structures and error control. Band 7 range of complex structures, frequent error-free sentences; band 6 mix of simple/complex with limited flexibility and errors; band 5 basic forms fairly controlled, complex attempts often faulty.
 - Pronunciation: not assessable from a transcript. Return null for its band. Do not estimate it from spelling, word choice or grammar. The three other criteria are provisional transcript-based coaching only; never claim a valid overall IELTS Speaking band.
@@ -186,7 +192,7 @@ Part 1 (introduction and interview):
 {part1}
 
 Part 2 (long turn): {test["part2"]["topic"]}
-Candidate said: {transcripts.get("part2") or "(no answer)"}
+Candidate said: {part2}
 
 Part 3 (discussion):
 {part3}

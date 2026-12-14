@@ -1,82 +1,43 @@
 {% extends "writing/base.html" %}
-{% block title %}History - IELTS Writing{% endblock %}
-
+{% block title %}Practice history - IELTS{% endblock %}
 {% block content %}
-<h1>History</h1>
-<p class="subtitle">All your submitted attempts. Click one to see the full feedback.</p>
-
+<h1>Your practice history</h1>
+<p class="subtitle">Review saved answers, feedback and speaking recordings across all four skills.</p>
+<div class="skill-overview">
+  {% for item in skill_counts %}<a class="skill-overview-card" href="{% url 'history' %}?skill={{ item.name }}"><span class="stat-value">{{ item.count }}</span><span class="stat-label">{{ item.label }} attempts</span></a>{% endfor %}
+</div>
 <section class="card">
   <form method="get" class="filter-form">
-    <label>
-      Type
-      <select name="mode">
-        <option value="" {% if not filters.mode %}selected{% endif %}>All</option>
-        <option value="mock" {% if filters.mode == "mock" %}selected{% endif %}>Full mock</option>
-        <option value="practice" {% if filters.mode == "practice" %}selected{% endif %}>Practice</option>
-      </select>
-    </label>
-    <label>
-      Task
-      <select name="task">
-        <option value="" {% if not filters.task %}selected{% endif %}>All</option>
-        <option value="1" {% if filters.task == "1" %}selected{% endif %}>Task 1</option>
-        <option value="2" {% if filters.task == "2" %}selected{% endif %}>Task 2</option>
-        <option value="both" {% if filters.task == "both" %}selected{% endif %}>Task 1 + 2</option>
-      </select>
-    </label>
-    <label>
-      Status
-      <select name="status">
-        <option value="" {% if not filters.status %}selected{% endif %}>All</option>
-        <option value="marked" {% if filters.status == "marked" %}selected{% endif %}>Marked</option>
-        <option value="submitted" {% if filters.status == "submitted" %}selected{% endif %}>Not marked</option>
-      </select>
-    </label>
-    <label class="filter-search">
-      Search
-      <input type="search" name="q" value="{{ filters.q }}" placeholder="Question title...">
-    </label>
-    <button type="submit" class="button">Filter</button>
-    {% if filters.mode or filters.task or filters.status or filters.q %}
-      <a class="button button-secondary" href="{% url 'history' %}">Clear</a>
-    {% endif %}
+    <label>Skill<select name="skill"><option value="all">All four skills</option>{% for item in skill_counts %}<option value="{{ item.name }}" {% if filters.skill == item.name %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></label>
+    <label>Book<select name="book"><option value="">All collections</option>{% for book in books %}<option value="{{ book }}" {% if filters.book == book %}selected{% endif %}>Practice Book {{ book|stringformat:'02d' }}</option>{% endfor %}</select></label>
+    <label>Mode<select name="mode"><option value="">All modes</option><option value="practice" {% if filters.mode == 'practice' %}selected{% endif %}>Practice</option><option value="simulation" {% if filters.mode == 'simulation' %}selected{% endif %}>Simulation / timed Writing</option><option value="mock" {% if filters.mode == 'mock' %}selected{% endif %}>Writing mocks only</option></select></label>
+    <label>Writing task<select name="task"><option value="">Any task / skill</option><option value="1" {% if filters.task == '1' %}selected{% endif %}>Task 1 only</option><option value="2" {% if filters.task == '2' %}selected{% endif %}>Task 2 only</option><option value="both" {% if filters.task == 'both' %}selected{% endif %}>Both Writing tasks</option></select></label>
+    <label>Status<select name="status"><option value="">All saved attempts</option><option value="marked" {% if filters.status == 'marked' %}selected{% endif %}>Scored / feedback ready</option><option value="submitted" {% if filters.status == 'submitted' %}selected{% endif %}>Saved without feedback</option></select></label>
+    <label class="filter-search">Search<input type="search" name="q" value="{{ filters.q }}" placeholder="Test or question title"></label>
+    <button type="submit" class="button">Apply filters</button>
+    <a href="{% url 'history' %}" class="button button-ghost">Clear</a>
   </form>
 </section>
-
 <section class="card">
-  {% if attempts %}
-  <div class="table-wrap">
-    <table class="table">
-    <thead>
-      <tr>
-        <th>Date</th><th>Question</th><th>Type</th><th>Task</th>
-        <th>Words</th><th>Band</th><th>Status</th><th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for attempt in attempts %}
-      <tr>
-        <td>{{ attempt.created_at|date:"d M Y" }}</td>
-        <td><a href="{% url 'result' attempt.pk %}">{{ attempt.prompt_title }}</a></td>
-        <td>{{ attempt.get_test_type_display }}</td>
-        <td>{{ attempt.task_label }}</td>
-        <td>{{ attempt.total_words }}</td>
-        <td>{% if attempt.overall_band %}{{ attempt.overall_band|floatformat:1 }}{% else %}-{% endif %}</td>
-        <td>{{ attempt.get_status_display }}</td>
-        <td>
-          <form method="post" action="{% url 'delete_attempt' attempt.pk %}"
-                onsubmit="return confirm('Delete this attempt?');">
-            {% csrf_token %}
-            <button type="submit" class="button-link danger">Delete</button>
-          </form>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-    </div>
-  {% else %}
-  <p>Nothing matches. Try clearing the filters, or write something new.</p>
-  {% endif %}
+  <h2>{{ total_attempts }} saved attempt{{ total_attempts|pluralize }}</h2>
+  {% if history_rows %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Date</th><th>Skill and test</th><th>Mode / parts</th><th>Time</th><th>Result</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for row in history_rows %}<tr>
+      <td>{{ row.created_at|date:"d M Y" }}<br><small>{{ row.created_at|date:"H:i" }}</small></td>
+      <td><strong>{{ row.label }}</strong><br><a href="{{ row.url }}">{{ row.title }}</a>{% if row.words is not None %}<br><small>{{ row.words }} words</small>{% endif %}</td>
+      <td>{{ row.mode }}<br><small>{{ row.detail }}</small></td>
+      <td>{{ row.time }}</td>
+      <td>{% if row.raw %}<strong>{{ row.raw }}</strong><br>{% endif %}{% if row.band is not None %}Estimate {{ row.band|floatformat:1 }}{% elif row.skill == 'speaking' %}Transcript review{% else %}—{% endif %}</td>
+      <td>{{ row.status }}</td>
+      <td><a href="{{ row.url }}">Review</a>{% if row.delete_url %}<form method="post" action="{{ row.delete_url }}" onsubmit="return confirm('Delete this writing attempt?');">{% csrf_token %}<button type="submit" class="button-link danger">Delete</button></form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if page_obj.paginator.num_pages > 1 %}<nav class="quick-start" aria-label="History pages">
+    {% if page_obj.has_previous %}<a class="button button-ghost" href="?{{ pagination_query }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a class="button button-ghost" href="?{{ pagination_query }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+  </nav>{% endif %}
+  {% else %}<p>No attempts match these filters. Choose a practice test to get started.</p><a class="button" href="{% url 'library' %}">Open practice books</a>{% endif %}
 </section>
 {% endblock %}

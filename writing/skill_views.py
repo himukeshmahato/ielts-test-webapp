@@ -11,11 +11,11 @@ import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from . import marking, questions, skills, original_bank
+from . import marking, questions, skills, original_bank, speaking_studio, result_analytics
 from .models import Attempt, FullTest, SkillAttempt, UserSettings
 from .views import _marking_chain
 
@@ -56,7 +56,7 @@ def _test_band(user, skill, test_id):
 
 def _parse_parts(request, skill):
     """Selected part numbers from ?parts=1,3 (default: all parts)."""
-    total = 3 if skill == "reading" else 4
+    total = 3 if skill in ("reading", "speaking") else 4
     raw = request.GET.get("parts") or request.POST.get("parts") or ""
     parts = []
     for piece in raw.split(","):
@@ -141,7 +141,7 @@ def library(request):
                 topic = content["parts"][0]["title"]
             else:
                 url = f"/library/speaking/{test_id}/"
-                detail = "3 parts · about 14 minutes"
+                detail = "3 parts · 13-minute simulation"
                 topic = content.get("part1_topic", "Interview, cue card and discussion")
             cards.append({
                 "skill": skill, "label": meta["label"], "color": meta["color"],
@@ -186,6 +186,17 @@ def skill_test(request, skill, test_id):
         mode = "simulation"
         parts = list(range(1, 4 if skill == "reading" else 5))
 
+    groups = test["passages"] if skill == "reading" else test["parts"]
+    standard_minutes = (meta["minutes"] if len(parts) == len(groups)
+                        else max(5, round(meta["minutes"] * len(parts) / len(groups))))
+    try:
+        practice_limit = int((request.POST if request.method == "POST" else request.GET).get("time_limit_minutes", 0))
+    except (ValueError, TypeError):
+        practice_limit = 0
+    if practice_limit not in ((0, 10, 20, 30, 60) if skill == "reading" else (0, 10, 20, 30)):
+        practice_limit = 0
+    duration_minutes = standard_minutes if mode == "simulation" else practice_limit
+
     if request.method == "POST":
         given = {}
         for key, value in request.POST.items():
@@ -207,7 +218,6 @@ def skill_test(request, skill, test_id):
             return _next_full_step(full)
         return redirect("skill_result", pk=attempt.pk)
 
-    groups = test["passages"] if skill == "reading" else test["parts"]
     sections = []
     number = 0
     for index, group in enumerate(groups, start=1):
@@ -258,8 +268,8 @@ def skill_test(request, skill, test_id):
         "mode": mode,
         "parts": parts,
         "full": full,
-        "duration_minutes": meta["minutes"] if len(parts) == len(groups)
-        else max(5, round(meta["minutes"] * len(parts) / len(groups))),
+        "duration_minutes": duration_minutes,
+        "practice_limit": practice_limit,
         "practice_answers_json": json.dumps(practice_answers).replace("<", "\\u003c"),
         "script_json": json.dumps({
             str(section["index"]): section["script"]
@@ -284,6 +294,7 @@ def skill_result(request, pk):
         _raw, _total, _band, review = skills.mark_answers(
             attempt.skill, test, attempt.parts or None, attempt.answers)
         context["review"] = review
+        context["analysis"] = result_analytics.summarize(review)
         context["scaled"] = (attempt.score_total or 40) != 40
         if attempt.skill == "listening":
             context["transcript"] = [
@@ -299,6 +310,7 @@ def skill_result(request, pk):
             for key, label in skills.SPEAKING_CRITERIA
         ]
         context["feedback"] = feedback
+        context.update(speaking_studio.result_context(attempt, test))
     # Gauge: band 0-9 as a percentage of the circle.
     context["gauge_percent"] = round((attempt.band or 0) / 9 * 100)
     return render(request, "writing/skill_result.html", context)
@@ -308,49 +320,45 @@ def skill_result(request, pk):
 
 @login_required
 def speaking_test(request, test_id):
-    """Speaking test: record answers, transcribe, AI-evaluate."""
+    """Guided Speaking sitting with durable transcript and clip metadata."""
     test = skills.get_test("speaking", test_id)
     if test is None:
         raise Http404("Test not found")
     full = _full_test(request)
     if full is not None and full.test_id != test_id:
         raise Http404("This speaking test does not belong to the full test")
+    mode = "simulation" if full else _parse_mode(request)
+    parts = [1, 2, 3] if mode == "simulation" else _parse_parts(request, "speaking")
 
     if request.method == "POST":
-        transcripts = {
-            "part1": request.POST.getlist("part1_answer"),
-            "part2": request.POST.get("part2_answer", "").strip(),
-            "part3": request.POST.getlist("part3_answer"),
-        }
+        try:
+            sid, transcripts = speaking_studio.clean_submission(request, test, mode, parts, full)
+        except ValueError as exc:
+            return HttpResponseBadRequest(str(exc) + " Use your browser's Back button to return to your saved draft.")
+        transcripts["_parts"] = parts
         try:
             time_used = int(request.POST.get("time_used_seconds", 0))
         except ValueError:
             time_used = 0
-        attempt = SkillAttempt.objects.create(
-            user=request.user, skill="speaking", test_id=test_id,
-            mode="simulation" if full else _parse_mode(request), parts=[1, 2, 3],
-            answers=transcripts, time_used_seconds=max(0, time_used),
-        )
-        providers = _marking_chain(request)
-        try:
-            feedback = skills.evaluate_speaking(test, transcripts, providers)
-            attempt.feedback = feedback
-            attempt.band = feedback["overall_band"]
-            attempt.save(update_fields=["feedback", "band"])
-        except marking.MarkingError as exc:
-            if str(exc) == "no_api_key":
-                messages.warning(
-                    request,
-                    "Your speaking answers are saved, but AI evaluation "
-                    "is off because no AI provider is available. Add "
-                    "your own provider in Settings, then try again.",
-                )
-            else:
-                messages.error(
-                    request,
-                    f"Your speaking answers are saved, but evaluation "
-                    f"failed: {exc}",
-                )
+        values = {"mode": mode, "parts": parts, "answers": transcripts,
+                  "time_used_seconds": min(21600, max(0, time_used))}
+        if sid:
+            attempt, created = SkillAttempt.objects.get_or_create(
+                user=request.user, skill="speaking", test_id=test_id,
+                client_session_id=sid, defaults=values)
+        else:
+            attempt = SkillAttempt.objects.create(user=request.user, skill="speaking",
+                                                   test_id=test_id, **values)
+            created = True
+        if not created:
+            previous = attempt.answers.get("_session", {})
+            if (attempt.mode != mode or attempt.parts != parts
+                    or previous.get("full_id") != (full.pk if full else None)):
+                return HttpResponse(
+                    "This sitting was already saved with different practice settings. "
+                    "Return to the Speaking page and start a new sitting.", status=409)
+        if created:
+            _evaluate_speaking_attempt(request, attempt, test)
         _link_full(full, "speaking", attempt)
         if full is not None:
             return _next_full_step(full)
@@ -358,10 +366,58 @@ def speaking_test(request, test_id):
 
     return render(request, "writing/speaking.html", {
         "test": test,
-        "mode": "simulation" if full else _parse_mode(request),
+        "mode": mode, "parts": parts,
         "meta": skills.SKILL_META["speaking"],
         "full": full,
+        "speaking_config": {
+            "testId": test_id, "title": test["title"], "userKey": str(request.user.pk),
+            "mode": mode, "parts": parts,
+            "part1": test["part1"], "part2": test["part2"], "part3": test["part3"],
+            "sessionKey": speaking_studio.session_key(request.user.pk, test_id, mode, parts, full.pk if full else None),
+            "fullId": full.pk if full else None,
+            "durationSeconds": speaking_studio.practice_duration(request, mode),
+            "fresh": request.GET.get("fresh") == "1",
+        },
     })
+
+
+def _evaluate_speaking_attempt(request, attempt, test):
+    texts = [*attempt.answers.get("part1", []), attempt.answers.get("part2", ""),
+             *attempt.answers.get("part3", [])]
+    if not any(str(text).strip() for text in texts):
+        messages.info(request, "Your sitting is saved. Add or correct the transcript below when you want language feedback. Recordings remain in this browser.")
+        return
+    try:
+        attempt.feedback = skills.evaluate_speaking(test, attempt.answers, _marking_chain(request))
+        attempt.band = None
+        attempt.save(update_fields=["feedback", "band"])
+    except marking.MarkingError as exc:
+        if str(exc) == "no_api_key":
+            messages.warning(request, "Your answers are saved. Add an AI provider in Settings, then use Update transcript and get feedback on this result.")
+        else:
+            messages.error(request, f"Your answers are saved, but feedback was unavailable: {exc}. You can retry below.")
+
+
+@login_required
+@require_POST
+def speaking_feedback(request, pk):
+    attempt = get_object_or_404(SkillAttempt, pk=pk, user=request.user, skill="speaking")
+    test = skills.get_test("speaking", attempt.test_id)
+    if test is None:
+        raise Http404("Test not found")
+    try:
+        _sid, transcripts = speaking_studio.clean_submission(
+            request, test, attempt.mode, attempt.parts or [1, 2, 3])
+    except ValueError as exc:
+        return HttpResponseBadRequest(str(exc))
+    for key in ("part1", "part2", "part3"):
+        attempt.answers[key] = transcripts[key]
+    attempt.answers["_parts"] = attempt.parts or [1, 2, 3]
+    attempt.feedback = None
+    attempt.band = None
+    attempt.save(update_fields=["answers", "feedback", "band"])
+    _evaluate_speaking_attempt(request, attempt, test)
+    return redirect("skill_result", pk=attempt.pk)
 
 
 # ---------------------------------------------------------------- full test

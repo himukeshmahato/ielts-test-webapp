@@ -13,8 +13,9 @@
     <span id="autosave-status" class="muted">Autosave on</span>
   </div>
 </div>
+{% include 'writing/exam_tools.html' with tools_kind='writing' %}
 
-<form id="exam-form" method="post" action="">
+<form id="exam-form" method="post" action="" data-exam-workspace-key="ielts-workspace-v1:{{ user.pk }}:writing:{{ draft_key }}">
   {% csrf_token %}
   {% if full %}<input type="hidden" name="full" value="{{ full.pk }}">{% endif %}
   <input type="hidden" name="attempt_id" id="attempt-id" value="">
@@ -37,7 +38,7 @@
     <div class="exam-grid">
       <div class="card question-card">
         <h2>Task {{ task.number }}: {{ task.title }}</h2>
-        <div class="prompt">{{ task.prompt|linebreaks }}</div>
+        <div class="prompt" data-highlight-source="writing:{{ task.number }}" data-highlight-paragraphs>{{ task.prompt|linebreaks }}</div>
         {% if task.diagram_html %}
           <div class="diagram">{{ task.diagram_html|safe }}</div>
         {% endif %}
@@ -80,5 +81,7 @@
 {% endblock %}
 
 {% block scripts %}
+<link rel="stylesheet" href="{% static 'writing/exam-tools.css' %}">
 <script src="{% static 'writing/exam.js' %}"></script>
+<script src="{% static 'writing/exam-tools.js' %}"></script>
 {% endblock %}

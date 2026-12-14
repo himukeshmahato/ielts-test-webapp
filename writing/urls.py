@@ -51,6 +51,8 @@ urlpatterns = [
          name="skill_test"),
     path("skill-result/<int:pk>/", skill_views.skill_result,
          name="skill_result"),
+    path("skill-result/<int:pk>/speaking-feedback/", skill_views.speaking_feedback,
+         name="speaking_feedback"),
     path("full-test/<int:test_id>/start/", skill_views.full_test_start,
          name="full_test_start"),
     path("full-test/<int:pk>/", skill_views.full_test_result,

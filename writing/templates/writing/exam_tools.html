@@ -1,0 +1,53 @@
+{# Shared display tools. Load exam-tools.css and exam-tools.js once on the page. #}
+<section class="exam-tools" data-exam-tools
+         data-preferences-key="ielts-exam-display-v1:{{ user.pk }}"
+         data-tools-kind="{{ tools_kind }}" aria-label="Exam tools">
+  <div class="exam-tools-row">
+    <label class="exam-font-label" for="exam-font-size">Text size
+      <select id="exam-font-size" data-exam-font>
+        <option value="small">Small</option>
+        <option value="normal" selected>Normal</option>
+        <option value="large">Large</option>
+      </select>
+    </label>
+    <button type="button" class="exam-tool-button" data-exam-fullscreen
+            aria-pressed="false">Full screen</button>
+    <button type="button" class="exam-tool-button" data-exam-focus
+            aria-pressed="false">Focus mode</button>
+    {% if tools_kind == 'reading' or tools_kind == 'listening' %}
+      <button type="button" class="exam-tool-button" data-next-flag disabled>
+        Next flagged <span data-flag-count>(0)</span>
+      </button>
+      <button type="button" class="exam-tool-button" data-clear-flags disabled>Clear flags</button>
+    {% endif %}
+    {% if tools_kind == 'writing' %}
+      <button type="button" class="exam-tool-button" data-tools-notes
+              aria-expanded="false" aria-controls="exam-planning-notes">Planning notes</button>
+    {% endif %}
+    {% if tools_kind == 'listening' %}
+      <label class="exam-volume-label" for="exam-listening-volume">Listening volume
+        <input type="range" id="exam-listening-volume" min="0" max="1" step="0.1" value="1" aria-label="Listening volume">
+      </label>
+    {% endif %}
+  </div>
+  {% if tools_kind == 'reading' or tools_kind == 'listening' or tools_kind == 'writing' %}
+    <div class="exam-tools-row exam-highlight-tools">
+      <button type="button" class="exam-tool-button" data-highlight-selection disabled>Highlight selection</button>
+      <button type="button" class="exam-tool-button" data-clear-highlights disabled>Clear highlights</button>
+      <span class="exam-tools-hint">Select text within one {% if tools_kind == 'listening' %}question{% elif tools_kind == 'writing' %}prompt paragraph{% else %}passage paragraph or question{% endif %}. Click a highlight to remove it.</span>
+    </div>
+  {% endif %}
+  <p class="exam-tools-status" data-exam-tools-status role="status" hidden></p>
+</section>
+{% if tools_kind == 'writing' %}
+<aside id="exam-planning-notes" class="notepad exam-planning-notes" hidden aria-label="Writing planning notes">
+  <div class="notepad-head">
+    <strong>Planning notes</strong>
+    <button type="button" class="exam-tool-button" data-tools-notes-close>Close</button>
+  </div>
+  <label for="exam-notes-text">Your outline <span class="muted">(not marked)</span></label>
+  <textarea id="exam-notes-text" data-tools-notes-text rows="10" maxlength="20000"
+            placeholder="Main ideas, comparisons, examples…"></textarea>
+  <p class="exam-tools-hint">Saved in this browser for this task.</p>
+</aside>
+{% endif %}

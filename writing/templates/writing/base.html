@@ -126,7 +126,7 @@
     "use strict";
     var skill=document.getElementById("test-form"),writing=document.getElementById("exam-form");
     var main=document.querySelector("main.page");
-    if((skill||writing)&&main){
+    if((skill||writing)&&main&&!document.querySelector('[data-exam-tools]')){
       var toolbar=document.createElement("div");
       toolbar.className="card exam-extra-tools";
       toolbar.innerHTML='<button type="button" class="button button-ghost" data-extra="fullscreen">Full screen</button><label>Text size <select data-extra="font"><option value="normal">Normal</option><option value="large">Large</option><option value="xl">Extra large</option></select></label><button type="button" class="button button-ghost" data-extra="highlight">Highlight selected text</button><button type="button" class="button button-ghost" data-extra="clear">Clear highlights</button><span data-extra="status" role="status" class="muted"></span>';
@@ -179,7 +179,7 @@
       }
     }
     var table=document.querySelector(".review-table");
-    if(table){
+    if(table&&!document.getElementById('review-answer-filter')){
       var body=table.tBodies[0],rows=body?Array.from(body.rows):[];
       if(rows.length){
         var filter=document.createElement("div");filter.className="exam-extra-tools";filter.innerHTML='<label>Show answers <select><option value="all">All questions</option><option value="wrong">Incorrect only</option><option value="blank">Unanswered only</option><option value="correct">Correct only</option></select></label><span role="status" class="muted"></span>';
