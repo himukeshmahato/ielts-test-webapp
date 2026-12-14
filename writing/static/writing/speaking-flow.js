@@ -43,29 +43,46 @@
     return Math.max(0, Math.min(available,
       Math.max(5, Math.floor((available - 6 * (left - 1)) / left))));
   }
+  function percentile(values, fraction) {
+    var sorted = (values || []).filter(function (x) { return Number.isFinite(x) && x >= 0; }).sort(function (a, b) { return a - b; });
+    return sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] : 0;
+  }
   function calibrateLevels(quiet, speaking) {
-    var background = (quiet || []).filter(Number.isFinite).slice().sort(function (a, b) { return a - b; });
-    var baseline = background.length ? background[Math.floor(background.length / 2)] : 0;
-    // Recorder levels are RMS × 3. A short quiet sample sets a conservative
-    // speech gate without interpreting ambient sound as a completed answer.
-    var threshold = Math.max(0.027, Math.min(0.135, baseline * 2.8 + 0.012));
-    var voiced = (speaking || []).filter(function (level) { return level > threshold * 1.1; }).length;
-    return {threshold: threshold, baseline: baseline, passed: background.length >= 3 && baseline < 0.105 && voiced >= 4};
+    // Levels are RMS x 3. Derive the threshold from the actual quiet and
+    // speaking samples instead of imposing a floor that excludes soft voices.
+    var background = (quiet || []).filter(Number.isFinite);
+    var baseline = percentile(background, 0.5), noise = percentile(background, 0.85);
+    var speech = percentile(speaking, 0.8);
+    var spread = Math.max(0, speech - noise);
+    var threshold = Math.max(0.0045, noise + Math.max(0.003, spread * 0.16));
+    var voiced = (speaking || []).filter(function (x) { return x >= threshold; }).length;
+    return {threshold: threshold, baseline: baseline, noise: noise, speech: speech,
+      passed: background.length >= 3 && voiced >= 3 && spread >= 0.006};
   }
   function voiceActivity(previous, level, now, threshold, silenceSeconds) {
-    var activity = Object.assign({lastSample: now, lastVoice: now, run: 0, voiced: 0, hasSpeech: false}, previous || {});
-    var delta = Math.max(0, Math.min(200, now - activity.lastSample));
+    var activity = Object.assign({lastSample: now, lastVoice: now, run: 0, voiced: 0, hasSpeech: false, onset: 0}, previous || {});
+    var delta = Math.max(0, Math.min(180, now - activity.lastSample));
     activity.lastSample = now;
-    if (level >= threshold) {
-      activity.run += delta; activity.voiced += delta;
-      if (activity.run >= 150) {
+    var valid = Number.isFinite(level) && level >= 0;
+    var gate = Math.max(0.004, Number(threshold) || 0.012);
+    // A small hysteresis lets quieter syllables through after a voice onset.
+    // Require sustained activity before updating the silence clock; a click
+    // or brief background sound must not reset the countdown.
+    var above = valid && level >= (activity.run >= 160 ? gate * 0.78 : gate);
+    if (above) {
+      activity.run += delta;
+      if (activity.run >= 160) {
         activity.lastVoice = now;
-        if (activity.voiced >= 450) activity.hasSpeech = true;
+        activity.voiced += delta;
+        if (activity.voiced >= 240) activity.hasSpeech = true;
       }
-    } else activity.run = 0;
+    } else {
+      activity.run = 0;
+    }
     var quietFor = Math.max(0, now - activity.lastVoice);
-    activity.remainingSeconds = Math.max(0, Math.ceil((silenceSeconds * 1000 - quietFor) / 1000));
-    activity.complete = activity.hasSpeech && activity.run < 150 && quietFor >= silenceSeconds * 1000;
+    var silenceMs = Math.max(2, Number(silenceSeconds) || 3) * 1000;
+    activity.remainingSeconds = Math.max(0, Math.ceil((silenceMs - quietFor) / 1000));
+    activity.complete = activity.hasSpeech && valid && activity.run < 160 && quietFor >= silenceMs;
     return activity;
   }
   function safeText(value, max) { return typeof value === 'string' ? value.slice(0, max) : ''; }
@@ -101,7 +118,7 @@
       partRemaining: remaining, elapsed: Math.max(0, Math.min(86400, Number(raw.elapsed) || 0)),
       durationSeconds: config.mode === 'simulation' ? 780 : ([0, 600, 780].includes(Number(raw.durationSeconds)) ? Number(raw.durationSeconds) : 0),
       notes: safeText(raw.notes, 5000), typed: Boolean(raw.typed),
-      handsFree: raw.handsFree === true, silenceSeconds: [5, 7, 10].includes(Number(raw.silenceSeconds)) ? Number(raw.silenceSeconds) : 5,
+      handsFree: raw.handsFree === true, silenceSeconds: [3, 5, 7, 10].includes(Number(raw.silenceSeconds)) ? Number(raw.silenceSeconds) : 3,
       volume: Number.isFinite(Number(raw.volume)) ? Math.max(0, Math.min(1, Number(raw.volume))) : 1,
       pauses: Math.max(0, Math.floor(Number(raw.pauses)) || 0), updatedAt: Number(raw.updatedAt) || 0};
   }
@@ -113,7 +130,7 @@
       durations: durations, completed: [], flagged: [], current: 0, phase: 'setup', resumePhase: 'prompt',
       phaseRemaining: 0, phaseElapsed: 0, partRemaining: {1: 270, 2: 180, 3: 300},
       elapsed: 0, durationSeconds: config.mode === 'simulation' ? 780 : ([0, 600, 780].includes(Number(config.durationSeconds)) ? Number(config.durationSeconds) : 0),
-      notes: '', typed: false, handsFree: false, silenceSeconds: 5, volume: 1, pauses: 0, updatedAt: 0};
+      notes: '', typed: false, handsFree: true, silenceSeconds: 3, volume: 1, pauses: 0, updatedAt: 0};
   }
   function answerArrays(config, answers) {
     return {
