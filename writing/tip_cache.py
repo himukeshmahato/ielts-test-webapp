@@ -25,7 +25,7 @@ def _key_index(skill):
 
 
 def _key_article(url):
-    return "source-v2:article:" + source.article_id(url)
+    return "source-v3:article:" + source.article_id(url)
 
 
 def _claim(row):
@@ -129,9 +129,10 @@ def get_excerpt(entry):
             and payload.get("title") == entry["title"]
             and "excerpt" in payload):
         return {"state": "cached", "excerpt": payload["excerpt"],
-                "excerpt_truncated": bool(payload.get("excerpt_truncated"))}
+                "excerpt_truncated": bool(payload.get("excerpt_truncated")),
+                "structure": payload.get("structure", {})}
     if not _claim(row):
-        return {"state": "retry", "retry_after": 5}
+        return _legacy_excerpt(entry) or {"state": "retry", "retry_after": 5}
     try:
         parsed = source.parse_article(source.fetch_html(url), url, entry["title"])
         result = {"url": url, "title": entry["title"], **parsed}
@@ -140,4 +141,15 @@ def get_excerpt(entry):
     except Exception as exc:
         log.warning("Source tip excerpt unavailable for %s: %s: %s", source.article_id(url), type(exc).__name__, str(exc)[:200])
         _defer(row)
-        return {"state": "unavailable"}
+        return _legacy_excerpt(entry) or {"state": "unavailable"}
+
+
+def _legacy_excerpt(entry):
+    row = TipSourceCache.objects.filter(key="source-v2:article:" + source.article_id(entry["url"]),
+                                       fetched_at__isnull=False).first()
+    if row and isinstance(row.payload, dict):
+        payload = row.payload
+        if payload.get("url") == entry["url"] and payload.get("title") == entry["title"] and payload.get("excerpt"):
+            return {"state": "cached", "excerpt": payload["excerpt"],
+                    "excerpt_truncated": bool(payload.get("excerpt_truncated")), "structure": {}}
+    return None
