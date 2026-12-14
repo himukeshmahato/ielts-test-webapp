@@ -18,7 +18,7 @@ DATA = json.loads(r'''{
       "items": [],
       "open": {
         "prompt": "The line graph shows the percentage of households with broadband access in three regions between 2010 and 2025. Rewrite this in one sentence.",
-        "example": "The line graph compares broadband access among households in three regions from 2010 to 2025.",
+        "example": "The line graph compares the proportions of households with broadband access in three regions from 2010 to 2025.",
         "checklist": [
           "Retain the chart type and three regions",
           "Keep the household percentage meaning",
@@ -433,8 +433,8 @@ DATA = json.loads(r'''{
     ],
     "w-t1-body": [
       {
-        "prompt": "Write a detail paragraph comparing the two largest categories.",
-        "example": "Food accounted for the largest share of household spending in both years, declining from 35% to 30%. Housing, the second-largest category initially, rose from 25% to 29%, leaving only a one-percentage-point gap between the two in 2025.",
+        "prompt": "Write a detail paragraph comparing food and housing expenditure. Other spending is grouped separately.",
+        "example": "Food accounted for a larger share of household spending than housing in both years, although its proportion declined from 35% to 30%. Housing expenditure rose from 25% to 29%, leaving only a one-percentage-point gap in 2025.",
         "checklist": [
           "Report both categories and their changes",
           "Use percentage points for the gap",
