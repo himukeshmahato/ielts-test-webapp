@@ -467,7 +467,7 @@
     state.silenceSeconds = [3, 5, 7, 10].includes(Number(silence.value)) ? Number(silence.value) : 3;
     state.volume = Number(volume.value);
     if (!useSaved && el('time-limit')) state.durationSeconds = Number(el('time-limit').value);
-    if (simulation) state.durationSeconds = 780;
+    if (simulation) state.durationSeconds = Flow.simulationDuration(config);
     await ensureRecorder();
     var oldPhase = state.phase;
     if (useSaved && (['review', 'submitted'].includes(oldPhase) || (state.durationSeconds > 0 && state.elapsed >= state.durationSeconds))) { await showReview(); return; }
@@ -665,7 +665,7 @@
     el('review-list').replaceChildren();
     var spoken = rows.filter(function (q) { return clips.has(q.key); }).length;
     var withText = rows.filter(function (q) { return state.answers[q.key].trim(); }).length;
-    el('review-summary').textContent = state.completed.length + ' of ' + rows.length + ' responses finished · ' + spoken + ' recordings available · ' + Flow.formatTime(state.elapsed) + ' used.';
+    el('review-summary').textContent = 'Parts ' + state.parts.join(' + ') + ' · ' + state.completed.length + ' of ' + rows.length + ' responses finished · ' + spoken + ' recordings available · ' + Flow.formatTime(state.elapsed) + ' used.';
     el('continue').hidden = state.completed.length === rows.length || (state.durationSeconds > 0 && state.elapsed >= state.durationSeconds);
     el('submit-note').textContent = withText ? 'Check that your transcripts match what you said. Your audio files stay on this device.' : 'There is no transcript yet. You can save the sitting and add transcripts later; AI language feedback needs text.';
     for (var i = 0; i < rows.length; i += 1) {
