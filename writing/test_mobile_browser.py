@@ -188,16 +188,65 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
             if i < 4:
                 quiz.get_by_role("button", name="Next →").click()
         self.assertIn("Practice result:", quiz.locator(".th-quiz-complete").inner_text())
-        self.go("/training/?skill=Writing")
+        self.go("/training/?skill=Writing&view=lessons")
         p.locator("#th-status-filter").select_option("started")
         self.assertEqual(p.locator("[data-lesson]:visible").count(), 1)
         self.assertEqual(p.locator("[data-lesson]:visible").get_attribute("data-lesson"), "w-t1-paraphrase")
         self.go("/training/")
         self.assertGreaterEqual(p.locator("#th-recent a").count(), 2)
         for width in (320, 390, 1280):
-            for path in ("/training/", "/training/?skill=Writing",
+            for path in ("/training/", "/training/?skill=Writing&view=lessons",
                          "/training/?module=w-t1-features&exercise=2",
                          "/training/?module=s-part2&exercise=3",
                          "/training/?module=g-agree"):
                 self.assert_width(path, width)
         self.assertEqual(self.errors, [])
+
+
+    def test_writing_workshop_individual_practice(self):
+        self.go("/training/?skill=Writing")
+        p=self.page
+        self.assertIn("/training/writing/",p.url)
+        self.assertEqual(p.locator("[data-skill-card]").count(),11)
+        p.locator('[data-skill-card="a-introduction"] a').click()
+        self.assertEqual(p.locator("[data-exercise]").count(),97)
+        p.locator("#ww-kind").select_option("line")
+        self.assertEqual(p.locator("[data-exercise]:visible").count(),20)
+        p.locator("#ww-search").fill("Library visits")
+        self.assertEqual(p.locator("[data-exercise]:visible").count(),1)
+        p.locator('[data-exercise="b1011"]').click()
+        p.wait_for_selector("#ww-answer")
+        self.assertEqual(p.locator("#ww-clock").inner_text(),"06:00")
+        p.locator("#ww-answer").fill("The graph shows annual visits.")
+        p.wait_for_function("document.querySelector('#ww-clock').textContent !== '06:00'")
+        self.assertEqual(p.locator("#ww-words").inner_text(),"5 words")
+        p.route("**/training/writing/review/",lambda route: route.fulfill(status=200,json={"review":{
+            "summary":"Include the time period and the groups.","checks":[{"criterion":"Correct visual and measurement","status":"partly","reason":"Name the line graph."}],
+            "corrections":[{"original":"annual visits","replacement":"annual visits to public libraries","reason":"Specify the measure."}],
+            "improved_answer":"The line graph presents annual library visits in three districts from 2004 to 2024.","next_step":"Keep the time period."}}))
+        p.locator("#ww-feedback").click()
+        p.wait_for_selector("#ww-ai")
+        self.assertEqual(p.locator("#ww-ai-annotated mark").inner_text(),"annual visits")
+        self.assertTrue(p.locator("#ww-model").is_visible())
+        for checkbox in p.locator("[data-review-check]").all():
+            checkbox.check()
+        p.locator("#ww-complete").click()
+        self.assertIn("Reviewed and saved",p.locator("#ww-review-status").inner_text())
+        p.locator(".ww-bottom-nav a.button").click()
+        p.wait_for_selector("#ww-answer")
+        self.assertEqual(p.locator("#ww-answer").input_value(),"")
+        self.go("/training/writing/?skill=a-introduction&exercise=b1011")
+        self.assertEqual(p.locator("#ww-answer").input_value(),"The graph shows annual visits.")
+        self.assertTrue(p.locator("#ww-model").is_visible())
+        self.assertTrue(p.locator("#ww-ai").is_visible())
+        self.go("/training/writing/?skill=a-introduction")
+        p.locator("#ww-status").select_option("done")
+        self.assertEqual(p.locator("[data-exercise]:visible").count(),1)
+        for width in (320,390,1280):
+            for path in ("/training/writing/","/training/writing/?task=2",
+                         "/training/writing/?skill=a-overview",
+                         "/training/writing/?skill=a-details&exercise=b1011",
+                         "/training/writing/?skill=e-introduction&exercise=e01",
+                         "/training/writing/?skill=a-map&exercise=b1022"):
+                self.assert_width(path,width)
+        self.assertEqual(self.errors,[])
