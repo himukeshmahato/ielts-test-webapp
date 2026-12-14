@@ -20,20 +20,16 @@ def category(value):
     return ALIASES.get(normalize(value), "All")
 
 
-def catalog(articles, modules=None):
-    # Keep the prior argument for compatibility with the training view,
-    # but never mix independently authored exercises into this directory.
+def catalog(articles):
+    # Entries must originate in the database's source discovery index.
     entries = []
     seen = set()
     for source in articles:
         if source["url"] in seen:
             continue
         seen.add(source["url"])
-        article = {key: source[key] for key in
-                   ("id", "skill", "title", "url", "excerpt", "excerpt_truncated", "published")
-                   if key in source}
-        article["tags"] = list(dict.fromkeys([source["skill"], *source.get("tags", [])]))
-        entries.append(article)
+        entries.append({key: source[key] for key in
+                        ("id", "skill", "title", "url", "tags")})
     return entries
 
 
@@ -53,7 +49,7 @@ def select(entries, skill="All", query=""):
             (skill == "All" or skill in entry["tags"]) and query_matches(entry, query)]
 
 
-def build_context(articles, modules=None, requested_skill="", requested_query=""):
+def build_context(articles, requested_skill="", requested_query=""):
     entries = catalog(articles)
     skill = category(requested_skill)
     query = str(requested_query or "").strip()[:160]
@@ -67,4 +63,4 @@ def build_context(articles, modules=None, requested_skill="", requested_query=""
                for name in ("All", *CATEGORIES)]
     return {"groups": groups, "skill": skill, "query": query,
             "choices": choices, "total": len(entries), "shown": len(matches),
-            "source_total": len(entries), "study_total": 0}
+            "source_total": len(entries)}
