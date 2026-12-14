@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 
 from . import marking, questions, skills, original_bank
 from .diagrams import render_diagram
+from .progress import dashboard_progress
 from .forms import AIProviderForm, ProfileForm, RegisterForm
 from .middleware import pin_matches
 from .models import AIProvider, Attempt, FullTest, UserSettings
@@ -224,7 +225,8 @@ def dashboard(request):
         "exam_date": user_settings.exam_date,
         "exam_days_left": exam_days_left,
         "recent": submitted[:5],
-        "chart_svg": _progress_chart(list(reversed(bands[:12])), user_settings.target_band),
+        "progress": dashboard_progress(request.user, user_settings.target_band,
+                                       request.GET.get("progress_skill", "writing")),
         "ai_ready": _ai_ready(request.user),
         "streak": streak,
         "this_week": this_week,
@@ -254,39 +256,6 @@ def _skill_overview(user):
     done = [row["band"] for row in rows if row["band"] is not None]
     overall = round((sum(done) / len(done)) * 2) / 2 if len(done) == 4 else None
     return {"rows": rows, "overall": overall}
-
-
-def _progress_chart(bands, target_band):
-    """Tiny inline SVG line chart of recent bands, oldest to newest."""
-    if len(bands) < 2:
-        return ""
-    width, height, pad = 560, 180, 28
-    low, high = 4.0, 9.0  # fixed scale so progress is honest
-
-    def x(i):
-        return pad + (width - 2 * pad) * i / (len(bands) - 1)
-
-    def y(band):
-        return height - pad - (height - 2 * pad) * (band - low) / (high - low)
-
-    points = " ".join(f"{x(i):.0f},{y(b):.0f}" for i, b in enumerate(bands))
-    dots = "".join(
-        f'<circle cx="{x(i):.0f}" cy="{y(b):.0f}" r="4" fill="#2563eb"/>'
-        f'<text x="{x(i):.0f}" y="{y(b) - 10:.0f}" text-anchor="middle" '
-        f'font-size="11" fill="currentColor">{b:g}</text>'
-        for i, b in enumerate(bands)
-    )
-    target_y = y(target_band)
-    return (
-        f'<svg viewBox="0 0 {width} {height}" style="max-width:100%;height:auto" '
-        f'role="img" aria-label="Band score progress">'
-        f'<line x1="{pad}" y1="{target_y:.0f}" x2="{width - pad}" y2="{target_y:.0f}" '
-        f'stroke="#e07a2f" stroke-dasharray="5 4"/>'
-        f'<text x="{width - pad}" y="{target_y - 6:.0f}" text-anchor="end" '
-        f'font-size="11" fill="#e07a2f">Target {target_band:g}</text>'
-        f'<polyline points="{points}" fill="none" stroke="#2563eb" stroke-width="2.5"/>'
-        f"{dots}</svg>"
-    )
 
 
 # ---------------------------------------------------------------- exam pages
