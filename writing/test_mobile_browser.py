@@ -5,17 +5,22 @@ Uses a local test account, SQLite and synthetic audio; never production data.
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.contrib.staticfiles.testing import StaticLiveServerTestCase
-from django.test import override_settings
+from django.test import LiveServerTestCase, override_settings
+from unittest import skipUnless
 from django.utils import timezone
 from datetime import timedelta
-from playwright.sync_api import sync_playwright
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
 
 from .models import Attempt, SkillAttempt, TipSourceCache
 
 
+@skipUnless(sync_playwright is not None and Path("tests/fixtures/vad-microphone.wav").exists(),
+            "Requires Playwright and generated test microphone WAV")
 @override_settings(APP_PIN="")
-class MobileSpeakingBrowserTests(StaticLiveServerTestCase):
+class MobileSpeakingBrowserTests(LiveServerTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
