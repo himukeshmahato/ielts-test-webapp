@@ -21,7 +21,7 @@ CATEGORY_PATHS = {
 CATEGORIES = tuple(CATEGORY_PATHS) + ("Vocabulary",)
 USER_AGENT = "IELTSPracticeStudioSourceReader/1.0"
 MAX_BYTES = 3_000_000
-TIMEOUT = 4
+TIMEOUT = 8
 _robots = None
 _robots_expiry = 0
 
@@ -132,7 +132,7 @@ def fetch_html(url, rules=None):
     try:
         return fetch_raw(url)
     except HTTPError as exc:
-        raise SourceUnavailable("Publisher request unavailable.") from exc
+        raise SourceUnavailable(f"Publisher HTTP {exc.code}.") from exc
 
 
 def soup_for(html):
@@ -181,7 +181,12 @@ def discover(skill, rules, max_pages=2):
         if page_url in visited:
             break
         visited.add(page_url)
-        html = fetch_html(page_url, rules)
+        try:
+            html = fetch_html(page_url, rules)
+        except SourceUnavailable:
+            if found:
+                break
+            raise
         for entry in parse_listing(html, page_url):
             if skill in entry["tags"]:
                 found[entry["url"]] = entry
@@ -193,44 +198,79 @@ def discover(skill, rules, max_pages=2):
     return list(found.values())
 
 
+# Publisher's current detail template has been verified against live pages.
+# Never use a global Drupal body selector: it also matches footer blocks.
 BODY_SELECTORS = (
-    '[itemprop="articleBody"]', '.field--name-body', '.field-name-body',
-    '.field--type-text-with-summary', '.field--type-text-long',
-    '.article-body', '.article-content', '.post-content', '.blog-content',
-    '.node__content .field--name-body', '.node-content .field-name-body',
-    '.detail-content', '.content-detail', '.tip-content',
+    ".ta-content", '[itemprop="articleBody"]', ".article-body",
+    ".article-content", ".post-content", ".blog-content",
+    ".field--name-body", ".field-name-body", ".field--type-text-with-summary",
+    ".field--type-text-long", ".detail-content", ".content-detail", ".tip-content",
+)
+ARTICLE_SELECTORS = ("article.tip-article-detail", "article", '[itemtype$="/Article"]')
+REMOVE_SELECTORS = (
+    "script, style, noscript, iframe, nav, footer, form, aside, .ta-meta, "
+    ".advertisement, .ads, .share, .social-share, .share-lesson, .related-posts, "
+    ".comments, .author, .article-meta, .site-footer, .region-footer, "
+    ".homepage-v2025-footer, .modal, .recommend-box, [hidden], [aria-hidden=true]"
 )
 
 
+def title_key(text):
+    return re.sub(r"[^\w]+", " ", clean(text).casefold()).strip()
+
+
 def parse_article(html, url, expected_title):
-    """Return only an actual short quotation, or fail closed on unknown markup."""
+    """Extract a small verbatim quotation from a verified publisher article."""
     soup = soup_for(html)
-    # Confirm this is the linked article, not a sign-in or error page.
-    matches = [h for h in soup.select("h1,h2,h3,h4")
-               if clean(h.get_text(" ", strip=True)).casefold() == clean(expected_title).casefold()]
-    meta_title = soup.find("meta", attrs={"property": "og:title"})
-    if not matches and (not meta_title or clean(meta_title.get("content")).casefold()
-                        != clean(expected_title).casefold()):
-        raise SourceUnavailable("Article heading could not be verified.")
-    title = clean(matches[0].get_text(" ", strip=True)) if matches else clean(meta_title.get("content"))
-    budget = max(0, min(20, 25 - len(title.split())))
-    if not budget:
-        return {"excerpt": "", "excerpt_truncated": False}
-    body = next((soup.select_one(selector) for selector in BODY_SELECTORS
-                 if soup.select_one(selector) is not None), None)
-    if body is None and matches:
-        body = matches[0].find_parent("article")
-    if body is None:
-        raise SourceUnavailable("Publisher article body could not be identified.")
-    for node in body.select(".advertisement, .ads, .share, .social-share, .related-posts, .comments, .author, .article-meta"):
-        node.decompose()
-    for p in body.select("p, li"):
-        text = clean(p.get_text(" ", strip=True))
-        # Short boilerplate such as author/date is excluded. Only one
-        # actual contiguous quotation is retained, never the full body.
-        if len(text.split()) < 5 or re.match(r"^(share|read more|sign up|log in|copyright|subscribe)\b", text, re.I):
+    expected = title_key(expected_title)
+    # Prefer the exact publisher detail wrapper; fall back only to an article
+    # that contains the expected heading. Ignore unrelated global fields.
+    for selector in ARTICLE_SELECTORS:
+        for article in soup.select(selector):
+            headings = article.select("h1,h2,h3,h4")
+            heading = next((h for h in headings
+                            if title_key(h.get_text(" ", strip=True)) == expected), None)
+            if heading is None:
+                continue
+            body = next((node for sel in BODY_SELECTORS
+                         if (node := article.select_one(sel)) is not None), None)
+            if body is None and selector == "article.tip-article-detail":
+                continue
+            if body is None:
+                body = article
+            return extract_excerpt(body, expected_title, heading)
+    # Older templates may expose an explicit articleBody outside an article.
+    # Require matching metadata and use only that explicitly marked body.
+    meta = soup.find("meta", attrs={"property": "og:title"})
+    body = soup.select_one('[itemprop="articleBody"]')
+    if meta and body and title_key(meta.get("content")) == expected:
+        return extract_excerpt(body, expected_title)
+    raise SourceUnavailable("Matching publisher article content container not found.")
+
+
+def extract_excerpt(body, title, heading=None):
+    # Use no more than a brief quotation, never the full publisher article.
+    budget = max(1, min(20, 25 - len(title.split())))
+    if heading is not None and heading in body.descendants:
+        heading.decompose()
+    # BeautifulSoup nodes nested inside removed elements can already be gone.
+    for node in body.select(REMOVE_SELECTORS):
+        if node.parent is not None:
+            node.decompose()
+    for node in body.select("p, li, h4, h5, h6"):
+        text = clean(node.get_text(" ", strip=True))
+        if len(text.split()) < 5 or re.match(
+            r"^(share|read more|sign up|log in|copyright|subscribe)\b", text, re.I
+        ):
             continue
         words = text.split()
         return {"excerpt": " ".join(words[:budget]),
                 "excerpt_truncated": len(words) > budget}
-    raise SourceUnavailable("No suitable original article excerpt was detected.")
+    # Some real article bodies contain prose in plain divs rather than p tags.
+    # Only use this fallback inside an explicit content container.
+    if body.name != "article":
+        words = clean(body.get_text(" ", strip=True)).split()
+        if len(words) >= 5:
+            return {"excerpt": " ".join(words[:budget]),
+                    "excerpt_truncated": len(words) > budget}
+    raise SourceUnavailable("No suitable original article text in verified body.")
