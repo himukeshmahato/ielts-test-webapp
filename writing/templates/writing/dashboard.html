@@ -27,12 +27,12 @@
     {% for row in skill_overview.rows %}
       <a class="skill-overview-card" href="{% url 'library' %}?skill={{ row.skill }}"
          style="border-top: 4px solid {{ row.color }}">
-        <span class="stat-value">{% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</span>
+        <span class="stat-value">{% if row.band is not None %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</span>
         <span class="stat-label">{{ row.label }} (latest)</span>
       </a>
     {% endfor %}
     <div class="skill-overview-card overall">
-      <span class="stat-value">{% if skill_overview.overall %}{{ skill_overview.overall|floatformat:1 }}{% else %}-{% endif %}</span>
+      <span class="stat-value">{% if skill_overview.overall is not None %}{{ skill_overview.overall|floatformat:1 }}{% else %}-{% endif %}</span>
       <span class="stat-label">Overall estimate</span>
     </div>
   </div>
@@ -42,15 +42,15 @@
 
 <section class="cards">
   <div class="card stat">
-    <span class="stat-value">{% if stats.latest %}{{ stats.latest|floatformat:1 }}{% else %}-{% endif %}</span>
+    <span class="stat-value">{% if stats.latest is not None %}{{ stats.latest|floatformat:1 }}{% else %}-{% endif %}</span>
     <span class="stat-label">Latest band</span>
   </div>
   <div class="card stat">
-    <span class="stat-value">{% if stats.average %}{{ stats.average|floatformat:1 }}{% else %}-{% endif %}</span>
+    <span class="stat-value">{% if stats.average is not None %}{{ stats.average|floatformat:1 }}{% else %}-{% endif %}</span>
     <span class="stat-label">Average band</span>
   </div>
   <div class="card stat">
-    <span class="stat-value">{% if stats.best %}{{ stats.best|floatformat:1 }}{% else %}-{% endif %}</span>
+    <span class="stat-value">{% if stats.best is not None %}{{ stats.best|floatformat:1 }}{% else %}-{% endif %}</span>
     <span class="stat-label">Best band</span>
   </div>
   <div class="card stat">
@@ -92,12 +92,71 @@
   </div>
 </section>
 
-{% if chart_svg %}
-<section class="card">
-  <h2>Progress</h2>
-  {{ chart_svg|safe }}
+<section class="card band-progress-card" id="progress" aria-labelledby="progress-heading">
+  <div class="band-progress-head">
+    <div>
+      <h2 id="progress-heading">Band score progress</h2>
+      <p class="muted">Last 12 scored attempts per skill · oldest to newest</p>
+    </div>
+    <a href="{% url 'history' %}?skill={{ progress.skill }}">View history</a>
+  </div>
+  <nav class="band-progress-tabs" aria-label="Progress skill">
+    {% for skill in progress.skills %}
+    <a href="{% url 'dashboard' %}?progress_skill={{ skill.key }}#progress"{% if progress.skill == skill.key %} aria-current="page" class="active"{% endif %}>{{ skill.label }}</a>
+    {% endfor %}
+  </nav>
+  {% if progress.count %}
+  <div class="band-progress-stats">
+    <div><span>Latest estimate</span><strong>{{ progress.latest }}</strong></div>
+    <div><span>Best shown</span><strong>{{ progress.best }}</strong></div>
+    <div><span>Change over shown attempts</span><strong>{{ progress.change|default_if_none:"—" }}</strong></div>
+    <div><span>Attempts shown</span><strong>{{ progress.count }}</strong></div>
+  </div>
+  <div class="band-progress-legend">
+    <span><i class="band-progress-key"></i>{{ progress.label }} band estimate</span>
+    {% if progress.target is not None %}<span><i class="band-progress-key target"></i>Target: {{ progress.target }}</span>{% endif %}
+  </div>
+  <div class="band-progress-scroll" tabindex="0" role="region" aria-label="Scrollable {{ progress.label }} progress chart">
+    <svg class="band-progress-svg" viewBox="0 0 760 306" role="img" aria-labelledby="band-chart-title band-chart-desc" xmlns="http://www.w3.org/2000/svg">
+      <title id="band-chart-title">{{ progress.label }} band score progress</title>
+      <desc id="band-chart-desc">{{ progress.count }} scored attempts in chronological order, on a scale from zero to nine. Exact values are available below the graph.</desc>
+      <text x="48" y="17" class="band-chart-axis-title">Band</text>
+      {% for tick in progress.ticks %}
+      <line x1="48" x2="726" y1="{{ tick.y }}" y2="{{ tick.y }}" class="band-chart-grid"/>
+      <text x="34" y="{{ tick.y }}" dy="0.34em" text-anchor="end" class="band-chart-axis">{{ tick.label }}</text>
+      {% endfor %}
+      <path d="M48 38 V254 H726" class="band-chart-baseline" fill="none"/>
+      {% if progress.target is not None %}<line x1="48" x2="726" y1="{{ progress.target_y }}" y2="{{ progress.target_y }}" class="band-chart-target"/>{% endif %}
+      {% if progress.count > 1 %}<polyline points="{{ progress.polyline }}" class="band-chart-line" fill="none"/>{% endif %}
+      {% for point in progress.points %}
+      <g>
+        <title>Attempt {{ point.number }} · {{ point.date }} · Band {{ point.band }}</title>
+        <circle cx="{{ point.x }}" cy="{{ point.y }}" r="5" class="band-chart-dot"/>
+        <text x="{{ point.x }}" y="{{ point.label_y }}" text-anchor="middle" class="band-chart-value">{{ point.band }}</text>
+        <text x="{{ point.x }}" y="275" text-anchor="middle" class="band-chart-axis">{{ point.number }}</text>
+      </g>
+      {% endfor %}
+      <text x="387" y="299" text-anchor="middle" class="band-chart-axis-title">Recent scored attempts</text>
+    </svg>
+  </div>
+  <p class="band-progress-note">Scores are practice estimates, including selected parts or individual Writing tasks where applicable, not official IELTS results.</p>
+  <details class="band-progress-data">
+    <summary>View exact scores and dates</summary>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Attempt</th><th scope="col">Date</th><th scope="col">Practice type</th><th scope="col">Band</th></tr></thead>
+        <tbody>{% for point in progress.points %}<tr><td>{{ point.number }}</td><td>{{ point.date }}</td><td>{{ point.detail }}</td><td>{{ point.band }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+  {% else %}
+  <div class="band-progress-empty">
+    <h3>No scored {{ progress.label }} attempts yet</h3>
+    <p>The graph will show your first band estimate as soon as one is available.</p>
+    <a class="button button-secondary" href="{% url 'library' %}?skill={{ progress.skill }}">Practise {{ progress.label }}</a>
+  </div>
+  {% endif %}
 </section>
-{% endif %}
 
 {% if weakest %}
 <section class="card">
@@ -109,7 +168,7 @@
       {% for row in criteria_rows %}
       <tr{% if row.key == weakest.key %} class="weakest-row"{% endif %}>
         <td>{{ row.label }}</td>
-        <td>{% if row.average %}{{ row.average|floatformat:1 }}{% else %}-{% endif %}</td>
+        <td>{% if row.average is not None %}{{ row.average|floatformat:1 }}{% else %}-{% endif %}</td>
         <td>{% if row.key == weakest.key %}<span class="tag">Focus here</span>{% endif %}</td>
       </tr>
       {% endfor %}
@@ -148,7 +207,7 @@
           <td><a href="{% url 'result' attempt.pk %}">{{ attempt.prompt_title }}</a></td>
           <td>{{ attempt.get_test_type_display }} {{ attempt.task_label }}</td>
           <td>{{ attempt.total_words }}</td>
-          <td>{% if attempt.overall_band %}{{ attempt.overall_band|floatformat:1 }}{% else %}-{% endif %}</td>
+          <td>{% if attempt.overall_band is not None %}{{ attempt.overall_band|floatformat:1 }}{% else %}-{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
