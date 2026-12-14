@@ -5,6 +5,7 @@ This is test-only audio; no real user's speech or account data is used.
 import array
 import math
 import pathlib
+import random
 import subprocess
 import tempfile
 import wave
@@ -35,17 +36,35 @@ def silence(seconds):
     return array.array("h", [0]) * round(seconds * RATE)
 
 
-def main():
-    first = speech("I usually study at home because it is quiet and comfortable.")
-    second = speech("However, I sometimes visit the library to read useful books.")
-    samples = silence(1.4) + first + silence(.65) + second + silence(5)
-    DEST.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(DEST), "wb") as writer:
+def write_fixture(path, samples):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as writer:
         writer.setnchannels(1)
         writer.setsampwidth(2)
         writer.setframerate(RATE)
         writer.writeframes(samples.tobytes())
-    print("Synthetic microphone fixture:", len(samples)/RATE, "seconds")
+
+
+def mix_room_noise(samples):
+    rng = random.Random(174)
+    low = 0.0
+    noisy = array.array("h")
+    for i, sample in enumerate(samples):
+        t = i / RATE
+        low = .94 * low + .06 * rng.uniform(-1, 1)
+        fan = 550 * math.sin(2 * math.pi * 120 * t) + 200 * math.sin(2 * math.pi * 240 * t)
+        air = 1050 * low + 220 * rng.uniform(-1, 1)
+        noisy.append(max(-32768, min(32767, round(sample + fan + air))))
+    return noisy
+
+
+def main():
+    first = speech("I usually study at home because it is quiet and comfortable.")
+    second = speech("However, I sometimes visit the library to read useful books.")
+    samples = silence(1.4) + first + silence(.65) + second + silence(5)
+    write_fixture(DEST, samples)
+    write_fixture(DEST.with_name("vad-microphone-noisy.wav"), mix_room_noise(samples))
+    print("Clean and continuous room-noise microphone fixtures:", len(samples)/RATE, "seconds")
 
 
 if __name__ == "__main__":
