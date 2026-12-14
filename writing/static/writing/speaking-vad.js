@@ -154,12 +154,12 @@
       push:function(voice){
         if(done)return {complete:true,hasSpeech:true,quietMs:quiet,remaining:0,voice:false};
         window.push(!!voice);if(window.length>25)window.shift();
-        resumed.push(!!voice);if(resumed.length>5)resumed.shift();
+        resumed.push(!!voice);if(resumed.length>10)resumed.shift();
         var votes=resumed.filter(Boolean).length;
         if(!seen&&window.filter(Boolean).length>=12){
           seen=true;quiet=0;pending=0;
         }else if(seen){
-          if(votes>=3){quiet=0;pending=0;}
+          if(votes>=5){quiet=0;pending=0;}
           else {
             quiet+=FRAME_MS;
             // A lone click or brief noise spike must not keep delaying the
@@ -171,7 +171,7 @@
           }
         }
         return {complete:done,hasSpeech:seen,quietMs:quiet,
-          remaining:Math.max(0,Math.ceil((limit-quiet)/1000)),voice:votes>=3||!!voice};
+          remaining:Math.max(0,Math.ceil((limit-quiet)/1000)),voice:votes>=5||!!voice};
       },
       reset:function(){window=[];resumed=[];seen=false;quiet=0;pending=0;done=false;}
     };
