@@ -190,12 +190,16 @@
   {% if attempt.mode == "practice" and attempt.status != "draft" and attempt.task_number != "both" %}
   <a class="button button-secondary" href="{% url 'writing_retest' attempt.pk %}">Retest</a>
   {% endif %}
+  {% if attempt.mode != "practice" or attempt.task_number == "both" %}
   <button type="button" class="button button-secondary" onclick="window.print()">
     Print / Save PDF
   </button>
+  {% endif %}
   <a class="button button-secondary" href="{% url 'mock_list' %}">Another mock</a>
   <a class="button button-secondary" href="{% url 'practice_list' %}">Practice a task</a>
+  {% if attempt.mode != "practice" or attempt.task_number == "both" %}
   <a class="button button-secondary" href="{% url 'history' %}">History</a>
+  {% endif %}
 </div>
 {% endblock %}
 
