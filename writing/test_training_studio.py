@@ -43,7 +43,7 @@ class TrainingWorkspaceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'data-skill-card=', count=6)
         self.assertContains(response, 'id="th-resume-link"')
-        response = self.client.get(self.url, {"skill": "Writing"})
+        response = self.client.get(self.url, {"skill": "Writing", "view": "lessons"})
         self.assertContains(response, "Task 1 foundations")
         self.assertContains(response, "Task 2 essay foundations")
         self.assertContains(response, "Paraphrase the question")
