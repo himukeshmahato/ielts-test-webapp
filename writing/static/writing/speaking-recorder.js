@@ -208,15 +208,25 @@
       recognition.lang = run.settings.language || 'en-GB';
       recognition.continuous = true; recognition.interimResults = true;
       recognition.onstart = function () { if (!run.finished && run.recognition === recognition) transcript(run, 'listening'); };
-      recognition.onspeechstart = function () { if (!run.finished && !run.stopRequested && run.recognition === recognition) emit('onSpeech', {questionKey: run.questionKey}); };
+      var lastInterim = '';
+      function signal(kind) {
+        if (!run.finished && !run.stopRequested && run.recognition === recognition) {
+          emit('onSpeech', {questionKey: run.questionKey, kind: kind});
+        }
+      }
+      recognition.onspeechstart = function () { signal('start'); };
+      recognition.onspeechend = function () { signal('end'); };
       recognition.onresult = function (event) {
         if (run.finished || run.recognition !== recognition) return;
         for (var i = event.resultIndex; i < event.results.length; i += 1) {
           var result = event.results[i], text = result[0] && result[0].transcript ? result[0].transcript.trim() : '';
-          if (text && !run.stopRequested && !result.isFinal) emit('onSpeech', {questionKey: run.questionKey});
+          if (text && result.isFinal && !run.finalSegments.has(i)) signal('final');
           if (result.isFinal) { run.finalSegments.set(i, text); run.interimSegments.delete(i); }
           else if (!run.finalSegments.has(i)) run.interimSegments.set(i, text);
         }
+        var interim = Array.from(run.interimSegments.values()).join(' ').trim();
+        if (interim && interim !== lastInterim) signal('words');
+        lastInterim = interim;
         transcript(run, run.stopRequested ? 'finishing' : 'listening');
       };
       recognition.onerror = function (event) {
