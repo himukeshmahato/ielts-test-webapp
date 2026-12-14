@@ -6,6 +6,7 @@ from . import skill_views, soc_dashboard, views
 urlpatterns = [
     # Public pages
     path("", views.landing, name="landing"),
+    path("healthz", views.healthz, name="healthz"),
     path("register/", views.register, name="register"),
     path("login/", auth_views.LoginView.as_view(
         template_name="writing/login.html"), name="login"),

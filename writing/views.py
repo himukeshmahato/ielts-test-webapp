@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -27,6 +27,13 @@ def count_words(text):
 
 
 # ------------------------------------------------------------------- public
+
+def healthz(request):
+    """Tiny public health check. The keep-alive ping hits this
+    every 10 minutes so the free Render service does not sleep,
+    and uptime checks can tell the site is really up."""
+    return HttpResponse("ok", content_type="text/plain")
+
 
 def landing(request):
     """Front page for visitors. Logged-in users go straight to work."""
