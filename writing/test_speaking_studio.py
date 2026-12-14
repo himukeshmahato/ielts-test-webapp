@@ -147,18 +147,33 @@ class SpeakingStudioTests(TestCase):
                 response = self.client.get(self.url, {"time_limit_seconds": requested})
                 self.assertEqual(response.context["speaking_config"]["durationSeconds"], expected)
 
-    def test_simulation_forces_all_parts_and_thirteen_minutes_on_get_and_post(self):
-        response = self.client.get(self.url, {"mode": "simulation", "parts": "2", "time_limit_seconds": "0"})
-        self.assertEqual(response.context["parts"], [1, 2, 3])
-        self.assertEqual(response.context["speaking_config"]["durationSeconds"], 780)
-        attempt, _ = self.submit(mode="simulation", parts="2", time_limit_seconds="600",
-                                  part1_answer=["My interview answer."],
-                                  part2_answer="My long turn.", part3_answer=["My discussion answer."])
-        self.assertEqual(attempt.mode, "simulation")
-        self.assertEqual(attempt.parts, [1, 2, 3])
-        self.assertEqual(attempt.answers["_session"]["duration_limit"], 780)
-        self.assertEqual(attempt.answers["part1"][0], "My interview answer.")
-        self.assertEqual(attempt.answers["part3"][0], "My discussion answer.")
+    def test_all_seven_selections_in_both_modes(self):
+        cases = [([1], 270), ([2], 180), ([3], 300), ([1, 2], 450),
+                 ([1, 3], 570), ([2, 3], 480), ([1, 2, 3], 780)]
+        for mode in ("practice", "simulation"):
+            for parts, duration in cases:
+                with self.subTest(mode=mode, parts=parts):
+                    selection = ",".join(map(str, parts))
+                    response = self.client.get(self.url, {"mode": mode, "parts": selection})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.context["parts"], parts)
+                    self.assertEqual(response.context["speaking_config"]["durationSeconds"],
+                                     duration if mode == "simulation" else 0)
+                    self.assertEqual(len(response.context["part_choices"]), 7)
+                    self.assertContains(response, 'id="speaking-part-choice"')
+                    self.assertContains(response, f'id="speaking-parts-field" value="{selection}"')
+                    attempt, _ = self.submit(
+                        mode=mode, parts=selection, session_id="qa-" + mode + "-" + selection.replace(",", "-"),
+                        part1_answer=["Interview answer."], part2_answer="Long turn answer.",
+                        part3_answer=["Discussion answer."])
+                    self.assertEqual(attempt.parts, parts)
+                    self.assertEqual(attempt.answers["_session"]["duration_limit"],
+                                     duration if mode == "simulation" else 0)
+                    self.assertEqual(bool(attempt.answers["part1"][0]), 1 in parts)
+                    self.assertEqual(bool(attempt.answers["part2"]), 2 in parts)
+                    self.assertEqual(bool(attempt.answers["part3"][0]), 3 in parts)
+                    result = self.client.get(reverse("skill_result", args=[attempt.pk]))
+                    self.assertEqual({row["part"] for row in result.context["speaking_answers"]}, set(parts))
 
     def test_full_test_forces_simulation_and_links_the_actual_sitting(self):
         full = FullTest.objects.create(user=self.user, test_id=1011)
