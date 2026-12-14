@@ -21,24 +21,6 @@ from .models import Attempt, SkillAttempt, TipSourceCache
             "Requires Playwright and generated test microphone WAV")
 @override_settings(APP_PIN="")
 class MobileSpeakingBrowserTests(LiveServerTestCase):
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.pw = sync_playwright().start()
-        fixture = Path("tests/fixtures/vad-microphone.wav").resolve()
-        cls.browser = cls.pw.chromium.launch(headless=True, args=[
-            "--use-fake-device-for-media-stream",
-            "--use-fake-ui-for-media-stream",
-            "--use-file-for-fake-audio-capture=" + str(fixture),
-            "--autoplay-policy=no-user-gesture-required",
-        ])
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.pw.stop()
-        super().tearDownClass()
-
     def setUp(self):
         user = get_user_model().objects.create_user(username="mobile-regression", password="fixture-only-password")
         self.client.force_login(user)
@@ -48,15 +30,25 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
         for name in ("listening", "reading", "writing", "speaking", "grammar"):
             TipSourceCache.objects.create(key="source-v1:index:" + name, payload={"entries": []},
                                           fetched_at=timezone.now(), next_fetch_at=timezone.now()+timedelta(hours=1))
+        # Start Playwright after synchronous Django fixtures have been created.
+        # Close its event loop before Django flushes the test database.
+        self.pw = sync_playwright().start()
+        self.addCleanup(self.pw.stop)
+        fixture = Path("tests/fixtures/vad-microphone.wav").resolve()
+        self.browser = self.pw.chromium.launch(headless=True, args=[
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+            "--use-file-for-fake-audio-capture=" + str(fixture),
+            "--autoplay-policy=no-user-gesture-required",
+        ])
+        self.addCleanup(self.browser.close)
         self.context = self.browser.new_context(viewport={"width":390,"height":844}, permissions=["microphone"])
+        self.addCleanup(self.context.close)
         self.context.add_cookies([{"name":"sessionid","value":self.client.cookies["sessionid"].value,
                                    "url":self.live_server_url}])
         self.page = self.context.new_page()
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
-
-    def tearDown(self):
-        self.context.close()
 
     def go(self, path):
         result = self.page.goto(self.live_server_url + path, wait_until="domcontentloaded", timeout=30000)
