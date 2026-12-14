@@ -124,6 +124,8 @@ def training(request):
         return redirect("listening_workshop")
     if skill == "Reading" and not module and request.GET.get("view") != "lessons":
         return redirect("reading_workshop")
+    if skill == "Speaking" and not module and request.GET.get("view") != "lessons":
+        return redirect("speaking_workshop")
     exercise = 1
     if module:
         skill = module["skill"]
