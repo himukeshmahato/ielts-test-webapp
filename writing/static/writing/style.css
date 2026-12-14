@@ -44,7 +44,8 @@ body {
   border-bottom: 1px solid var(--border);
   box-shadow: 0 1px 6px rgba(31, 41, 55, 0.08);
   position: relative;
-  z-index: 20;
+  /* Keep navigation above exam sticky controls (35–50), below modals (60). */
+  z-index: 55;
 }
 
 .brand {

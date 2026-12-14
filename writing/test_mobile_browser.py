@@ -40,6 +40,15 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
             TipSourceCache.objects.create(key="source-v4:article:" + article_id(URL),
                 payload={"url": URL, "title": TITLE, "format": "sanitized-article-v1",
                          **parse_full_article(ARTICLE, URL, TITLE)}, fetched_at=timezone.now())
+        if self._testMethodName == "test_writing_navigation_overlays_exam_toolbar":
+            from . import questions
+            question = questions.get_practice_question("mock1011-task1")
+            self.retest_id = Attempt.objects.create(
+                user=user, mode=Attempt.PRACTICE, status=Attempt.SUBMITTED,
+                test_type=Attempt.ACADEMIC, task_number="1",
+                prompt_title=question["title"],
+                prompt_text=questions.prompt_for_ai(question),
+            ).pk
         # Start Playwright after synchronous Django fixtures have been created.
         # Close its event loop before Django flushes the test database.
         self.pw = sync_playwright().start()
@@ -97,6 +106,38 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
         self.assertTrue(self.page.get_by_role("link",name="Reading tips",exact=True).is_visible())
         self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"),392)
         self.assertEqual(self.errors,[])
+
+    def test_writing_navigation_overlays_exam_toolbar(self):
+        # Playwright's visibility check alone does not detect an occluded link.
+        # Hit-test the real screen coordinates where the toolbar overlaps it.
+        p = self.page
+        for path in (f"/result/{self.retest_id}/retest/", "/practice/mock1011-task1/"):
+            for width in (1280, 1440):
+                with self.subTest(path=path, width=width):
+                    p.set_viewport_size({"width": width, "height": 844})
+                    self.go(path)
+                    p.locator(".studio-nav-menu summary").filter(has_text="Tips & Tricks").click()
+                    hit_test = p.evaluate("""() => {
+                        const dropdown = document.querySelector('.studio-nav-menu[open] .studio-nav-dropdown');
+                        const toolbar = document.querySelector('.exam-tools').getBoundingClientRect();
+                        const links = [...dropdown.querySelectorAll('a')];
+                        return {
+                            covered: links.filter(link => {
+                                const r = link.getBoundingClientRect();
+                                return !link.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+                            }).map(link => link.textContent.trim()),
+                            overlaps: links.some(link => {
+                                const r = link.getBoundingClientRect();
+                                return r.left < toolbar.right && r.right > toolbar.left &&
+                                    r.top < toolbar.bottom && r.bottom > toolbar.top;
+                            })
+                        };
+                    }""")
+                    self.assertEqual(hit_test["covered"], [], str(hit_test))
+                    if width == 1280:
+                        self.assertTrue(hit_test["overlaps"], "Regression test must exercise an actual overlap")
+                    self.assertTrue(p.get_by_role("link", name="Writing tips", exact=True).is_visible())
+        self.assertEqual(self.errors, [])
 
     def test_real_audio_vad_auto_advances(self):
         self.exercise_audio_auto_advance()
