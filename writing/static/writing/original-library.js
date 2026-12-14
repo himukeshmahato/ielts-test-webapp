@@ -28,19 +28,11 @@
       document.getElementById('start-modal-title').textContent = button.dataset.title;
       form.querySelector('input[value="practice"]').checked = true;
       box.replaceChildren();
-      if (skill === 'speaking') {
-        var selection = document.createElement('select');
-        selection.id = 'speaking-library-parts';
-        selection.setAttribute('aria-label', 'Choose speaking parts');
-        [['1','Part 1 only — Interview'],['2','Part 2 only — Cue card'],['3','Part 3 only — Discussion'],['1,2','Parts 1 + 2'],['1,3','Parts 1 + 3'],['2,3','Parts 2 + 3'],['1,2,3','All three parts']].forEach(function(choice){
-          var option = document.createElement('option'); option.value = choice[0]; option.textContent = choice[1];
-          selection.append(option);
-        });
-        selection.value = '1,2,3'; box.append(selection);
-      } else for (var i = 1; i <= Number(button.dataset.parts); i++) {
+      var labels = ['Part 1 — Interview', 'Part 2 — Cue card', 'Part 3 — Discussion'];
+      for (var i = 1; i <= Number(button.dataset.parts); i++) {
         var label = document.createElement('label'); label.className = 'check-row';
         var input = document.createElement('input'); input.type = 'checkbox'; input.value = i; input.checked = true;
-        label.append(input, document.createTextNode(' Part ' + i)); box.append(label);
+        label.append(input, document.createTextNode(skill === 'speaking' ? labels[i - 1] : 'Part ' + i)); box.append(label);
       }
       timeSelect.replaceChildren(); timeSelect.name = skill === 'speaking' ? 'time_limit_seconds' : 'time_limit_minutes';
       var choices = skill === 'speaking' ? [0, 600, 780] : skill === 'reading' ? [0, 10, 20, 30, 60] : [0, 10, 20, 30];
@@ -67,9 +59,9 @@
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
   });
+  box.addEventListener('change', function () { document.getElementById('parts-error').hidden = !!box.querySelector('input:checked'); });
   form.addEventListener('submit', function (event) {
-    var selection = box.querySelector('select');
-    var checked = selection ? selection.value.split(',').filter(Boolean) : Array.from(box.querySelectorAll('input:checked')).map(function (el) { return el.value; });
+    var checked = Array.from(box.querySelectorAll('input:checked')).map(function (el) { return el.value; });
     if (!checked.length) { event.preventDefault(); document.getElementById('parts-error').hidden = false; return; }
     var old = form.querySelector('input[name="parts"]'); if (old) old.remove();
     var hidden = document.createElement('input'); hidden.type = 'hidden'; hidden.name = 'parts'; hidden.value = checked.join(','); form.append(hidden);
