@@ -17,8 +17,9 @@ CATEGORY_PATHS = {
     "Writing": "/writing-tips",
     "Speaking": "/speaking-tips",
     "Grammar": "/ielts-grammar",
+    "Vocabulary": "/ielts-vocabulary",
 }
-CATEGORIES = tuple(CATEGORY_PATHS) + ("Vocabulary",)
+CATEGORIES = tuple(CATEGORY_PATHS)
 USER_AGENT = "IELTSPracticeStudioSourceReader/1.0"
 MAX_BYTES = 3_000_000
 TIMEOUT = 8
@@ -238,14 +239,28 @@ def parse_article(html, url, expected_title):
                 continue
             if body is None:
                 body = article
-            return extract_excerpt(body, expected_title, heading)
+            return extract_preview(body, expected_title, heading)
     # Older templates may expose an explicit articleBody outside an article.
     # Require matching metadata and use only that explicitly marked body.
     meta = soup.find("meta", attrs={"property": "og:title"})
     body = soup.select_one('[itemprop="articleBody"]')
     if meta and body and title_key(meta.get("content")) == expected:
-        return extract_excerpt(body, expected_title)
+        return extract_preview(body, expected_title)
     raise SourceUnavailable("Matching publisher article content container not found.")
+
+
+def extract_preview(body, title, heading=None):
+    """Record the presence of source tables and illustrations without copying them."""
+    for node in body.select(REMOVE_SELECTORS):
+        if node.parent is not None:
+            node.decompose()
+    table_count = len(body.select("table"))
+    figure_count = len(body.select("img"))
+    section_count = len(body.select("h2, h3, h4, h5, h6"))
+    result = extract_excerpt(body, title, heading)
+    return {**result, "structure": {"tables": table_count,
+                                   "images": figure_count,
+                                   "headings": section_count}}
 
 
 def extract_excerpt(body, title, heading=None):
