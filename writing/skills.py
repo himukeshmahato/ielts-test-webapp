@@ -10,7 +10,7 @@ All questions, passages and scripts were written for this app.
 
 import re
 
-from . import marking
+from . import marking, original_bank
 
 try:
     from .reading_tests_a import READING_TESTS_A
@@ -45,10 +45,12 @@ SKILL_META = {
 
 # Full tests pair Practice Tests 1-4 across all four skills; the
 # Writing part uses the writing mock with the same number.
-FULL_TEST_IDS = [1, 2, 3, 4]
+FULL_TEST_IDS = [1, 2, 3, 4, *original_bank.TEST_IDS]
 
 
 def get_test(skill, test_id):
+    if original_bank.coordinates(test_id):
+        return original_bank.get_test(skill, test_id)
     for test in SKILL_META[skill]["tests"]:
         if test["id"] == test_id:
             return test
@@ -134,6 +136,10 @@ def mark_answers(skill, test, parts, given_answers):
     for question in questions:
         given = str(given_answers.get(str(question["number"]), "")).strip()
         correct = answer_is_correct(given, question["answer"])
+        # Original completion questions carry their own word limit. Do
+        # not silently give credit to an otherwise correct overlong answer.
+        if question.get("max_words") and len(given.split()) > question["max_words"]:
+            correct = False
         raw += 1 if correct else 0
         review.append({
             "number": question["number"],

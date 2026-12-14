@@ -1,7 +1,9 @@
 {% extends "writing/base.html" %}
+{% load static %}
 {% block title %}{{ meta.label }} {{ test.title }} - IELTS{% endblock %}
 
 {% block content %}
+{% if test.original %}<p class="original-backlink"><a href="{% url 'library' %}?book={{ test.book }}">← Practice Book {{ test.book|stringformat:'02d' }}</a></p>{% endif %}
 <div class="test-chrome" style="--skill: {{ meta.color }}">
   <span class="test-chrome-title">{{ meta.label }} · {{ test.title }}
     <span class="mode-badge">{{ mode|title }} mode</span></span>
@@ -32,12 +34,18 @@
       </select>
     </label>
   </div>
-  <p class="muted" id="audio-status">Original practice scripts are read by your browser's synthetic voices (not Cambridge recordings). In simulation, parts play in order once. Use headphones.</p>
-  <p><a href="{% url 'books' %}">For Cambridge's original recordings, open My Cambridge books with your authorized audio.</a></p>
+  <div class="listening-voices">
+    <label>Speaker 1 voice<select id="voice-one" aria-label="Voice for first speaker"><option>Loading English voices…</option></select></label>
+    <label>Speaker 2 voice<select id="voice-two" aria-label="Voice for second speaker"><option>Loading English voices…</option></select></label>
+    <button type="button" class="button button-ghost" id="voice-preview">Preview both voices</button>
+  </div>
+  <p class="muted" id="voice-status" aria-live="polite">Checking voices on this device…</p>
+  <p id="audio-speaker" class="audio-speaker" aria-live="polite"></p>
+  <p class="muted" id="audio-status" role="status">Press Play when ready. Original dialogue uses synthetic speech. In simulation, the countdown begins with playback and parts run once in order.</p>
 </div>
 {% endif %}
 
-<form method="post" id="test-form">
+<form method="post" id="test-form" data-audio-key="ielts-audio-v1:{{ user.pk }}:{{ test.id }}:{{ mode }}:{{ parts|join:',' }}{% if full %}:{{ full.pk }}{% endif %}" data-mode="{{ mode }}">
   {% csrf_token %}
   <input type="hidden" name="mode" value="{{ mode }}">
   <input type="hidden" name="parts" value="{{ parts|join:',' }}">
@@ -53,6 +61,7 @@
     </h2>
     {% if section.context %}<p class="subtitle">{{ section.context }}</p>{% endif %}
 
+    {% if section.diagram_svg %}<figure class="listening-map">{{ section.diagram_svg|safe }}{% if section.diagram_description %}<figcaption>{{ section.diagram_description }}</figcaption>{% endif %}</figure>{% endif %}
     <div class="{% if skill == 'reading' %}split-pane{% endif %}">
       {% if skill == 'reading' %}
       <article class="passage card">
@@ -89,8 +98,8 @@
             <select name="q_{{ question.number }}" class="answer-select"
                     aria-label="Answer for question {{ question.number }}">
               <option value="">Choose...</option>
-              {% for option in question.options %}
-                <option value="{% if question.type == 'matching_headings' %}{{ option|truncatewords:1|cut:'.' }}{% elif question.type == 'matching' %}{{ option|first }}{% else %}{{ option }}{% endif %}">{{ option }}</option>
+              {% for option in question.select_options %}
+                <option value="{{ option.value }}">{{ option.label }}</option>
               {% endfor %}
             </select>
           {% else %}
@@ -111,6 +120,7 @@
         {% endfor %}
       </div>
     </div>
+    {% if skill == 'listening' and mode == 'practice' %}<details class="card practice-transcript"><summary>Read the transcript for this part</summary>{% for line in section.script %}<p><strong>{{ line.speaker }}:</strong> {{ line.text }}</p>{% endfor %}</details>{% endif %}
   </section>
   {% endfor %}
 
@@ -160,16 +170,21 @@
 {% endblock %}
 
 {% block scripts %}
+<link rel="stylesheet" href="{% static 'writing/original-practice.css' %}">
+{% if skill == 'listening' %}<script id="listening-scripts" type="application/json">{{ script_json|safe }}</script><script src="{% static 'writing/original-listening.js' %}"></script>{% endif %}
 <script>
 (function () {
   var form = document.getElementById("test-form");
   var duration = {{ duration_minutes }} * 60;
   var simulation = "{{ mode }}" === "simulation";
-  var started = Date.now();
+  var started = {% if skill == 'listening' %}simulation ? null : {% endif %}Date.now();
   var draftKey = "ielts-skill-v2:{{ user.pk }}:{{ skill }}:{{ test.id }}:{{ mode }}:{{ parts|join:',' }}{% if full %}:{{ full.pk }}{% endif %}";
   var draft = {};
   try { draft = JSON.parse(localStorage.getItem(draftKey) || "{}"); } catch (e) {}
   if (draft.started) started = draft.started;
+  window.addEventListener("ielts-listening-started", function () {
+    if (!started) { started = Date.now(); saveDraft(); tick(); }
+  });
   form.querySelectorAll("input[name^='q_'], select[name^='q_']").forEach(function(field){
     var value = (draft.answers || {})[field.name];
     if (value !== undefined) {
@@ -203,6 +218,7 @@
   });
 
   function tick() {
+    if (!started) { timerEl.textContent = "Ready · press Play"; return; }
     var elapsed = Math.floor((Date.now() - started) / 1000);
     timeUsed.value = elapsed;
     var remaining = duration - elapsed;
@@ -213,6 +229,7 @@
     if (simulation && remaining <= 0) {
       clearInterval(clock);
       clearDraft();
+      window.dispatchEvent(new Event("ielts-exam-submit"));
       form.submit();
     }
   }
@@ -274,6 +291,7 @@
   });
   document.getElementById("review-submit").addEventListener("click", function () {
     clearDraft();
+    window.dispatchEvent(new Event("ielts-exam-submit"));
     form.submit();
   });
 
@@ -310,6 +328,7 @@
       var correct = info.answer.split("/").some(function (option) {
         return normalise(given) === normalise(option);
       });
+      if (info.max_words && given.trim().split(/\s+/).length > info.max_words) correct = false;
       var result = document.getElementById("check-" + number);
       result.textContent = (correct ? "Correct. " : "Answer: " + info.answer + ". ")
         + (info.explanation || "");
@@ -318,81 +337,7 @@
   });
   {% endif %}
 
-  {% if skill == 'listening' %}
-  // Listening audio: the browser reads the script aloud (TTS).
-  // Different pitch per speaker makes dialogues easier to follow.
-  var scripts = {{ script_json|safe }};
-  var status = document.getElementById("audio-status");
-  var speaking = false;
-  var partSelect = document.getElementById("audio-part");
-  var playedParts = new Set();
-  if (simulation) {
-    document.getElementById("audio-pause").disabled = true;
-    document.getElementById("audio-speed").disabled = true;
-    partSelect.disabled = true;
-  }
 
-  function pickVoice() {
-    var voices = window.speechSynthesis.getVoices()
-      .filter(function (v) { return v.lang && v.lang.indexOf("en") === 0; });
-    return voices[0] || null;
-  }
-  function playPart(part) {
-    if (!("speechSynthesis" in window)) {
-      status.textContent = "Speech playback is unavailable in this browser."; return;
-    }
-    if (simulation && playedParts.has(String(part))) return;
-    if (simulation) playedParts.add(String(part));
-    window.speechSynthesis.cancel();
-    var lines = scripts[String(part)] || [];
-    var speed = parseFloat(document.getElementById("audio-speed").value);
-    var voice = pickVoice();
-    lines.forEach(function (line, index) {
-      var utterance = new SpeechSynthesisUtterance(line.text);
-      utterance.rate = speed;
-      if (voice) utterance.voice = voice;
-      utterance.pitch = /woman|female|girl/i.test(line.speaker) ? 1.25 : 0.85;
-      if (index === lines.length - 1) {
-        utterance.onend = function () {
-          speaking = false;
-          status.textContent = "Part " + part + " finished.";
-          if (simulation && partSelect.selectedIndex + 1 < partSelect.options.length) {
-            partSelect.selectedIndex += 1;
-            playPart(partSelect.value);
-          }
-        };
-      }
-      window.speechSynthesis.speak(utterance);
-    });
-    speaking = true;
-    status.textContent = "Playing Part " + part + "...";
-  }
-  document.getElementById("audio-play").addEventListener("click", function () {
-    if (!("speechSynthesis" in window)) { status.textContent = "Speech playback unavailable."; return; }
-    if (simulation && speaking) return;
-    if (simulation && playedParts.has(partSelect.value)) return;
-    if (window.speechSynthesis.paused) {
-      window.speechSynthesis.resume();
-      status.textContent = "Playing...";
-      return;
-    }
-    playPart(document.getElementById("audio-part").value);
-  });
-  document.getElementById("audio-pause").addEventListener("click", function () {
-    if ("speechSynthesis" in window && window.speechSynthesis.speaking) {
-      window.speechSynthesis.pause();
-      status.textContent = "Paused.";
-    }
-  });
-  document.getElementById("audio-part").addEventListener("change", function () {
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    speaking = false;
-    status.textContent = "Press Play for Part " + this.value + ".";
-  });
-  window.addEventListener("beforeunload", function () {
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  });
-  {% endif %}
 })();
 </script>
 {% endblock %}

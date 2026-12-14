@@ -15,7 +15,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from . import marking, questions, skills
+from . import marking, questions, skills, original_bank
 from .models import Attempt, FullTest, SkillAttempt, UserSettings
 from .views import _marking_chain
 
@@ -44,7 +44,7 @@ def _test_band(user, skill, test_id):
     if skill == "writing":
         attempt = (Attempt.objects.filter(
             user=user, mode=Attempt.MOCK, status=Attempt.MARKED,
-            prompt_title__startswith=f"Mock Test {test_id}:",
+            prompt_title__startswith=(original_bank.title(test_id) or f"Mock Test {test_id}") + ":",
             overall_band__isnull=False)
             .order_by("-overall_band").first())
         return attempt.overall_band if attempt else None
@@ -106,57 +106,63 @@ def _next_full_step(full):
 
 @login_required
 def library(request):
-    """Exam library: Practice Test collections with a card per skill."""
+    """Select a ready-to-use practice book and one of its four tests."""
     skill_filter = request.GET.get("skill", "all")
     if skill_filter not in ("all", *SKILL_ORDER):
         skill_filter = "all"
+    try:
+        selected_book = int(request.GET.get("book", 1))
+    except (TypeError, ValueError):
+        selected_book = 1
+    if selected_book not in range(1, 21):
+        selected_book = 1
+    legacy = request.GET.get("collection") == "legacy"
+    test_ids = [1, 2, 3, 4] if legacy else [1000 + selected_book * 10 + n for n in range(1, 5)]
     search = (request.GET.get("q") or "").strip().lower()
-
     collections = []
-    for test_id in skills.FULL_TEST_IDS:
+    for test_id in test_ids:
         cards = []
         for skill in SKILL_ORDER:
             meta = skills.SKILL_META[skill]
-            if skill == "writing":
-                exists = questions.get_mock(test_id) is not None
-                url = f"/mock/{test_id}/"
-                detail = "Task 1 + Task 2 · 60 min"
-            else:
-                exists = skills.get_test(skill, test_id) is not None
-                url = f"/library/{skill}/{test_id}/"
-                detail = f"{meta['minutes']} min"
-            if not exists:
+            content = questions.get_mock(test_id) if skill == "writing" else skills.get_test(skill, test_id)
+            if content is None:
                 continue
+            if skill == "writing":
+                url = f"/mock/{test_id}/"
+                detail = "2 tasks · 60 minutes"
+                topic = content["task1"]["title"]
+            elif skill == "reading":
+                url = f"/library/{skill}/{test_id}/"
+                detail = "3 passages · 40 questions · 60 minutes"
+                topic = content["passages"][0]["title"]
+            elif skill == "listening":
+                url = f"/library/{skill}/{test_id}/"
+                detail = "4 parts · 40 questions · 30 minutes"
+                topic = content["parts"][0]["title"]
+            else:
+                url = f"/library/speaking/{test_id}/"
+                detail = "3 parts · about 14 minutes"
+                topic = content.get("part1_topic", "Interview, cue card and discussion")
             cards.append({
-                "skill": skill,
-                "label": meta["label"],
-                "color": meta["color"],
-                "url": url,
-                "detail": detail,
+                "skill": skill, "label": meta["label"], "color": meta["color"],
+                "url": url, "detail": detail, "topic": topic,
                 "band": _test_band(request.user, skill, test_id),
-                "parts": 3 if skill == "reading" else 4,
+                "parts": 3 if skill in ("reading", "speaking") else 4,
+                "task1_url": f"/practice/mock{test_id}-task1/",
+                "task2_url": f"/practice/mock{test_id}-task2/",
             })
-        title = f"Practice Test {test_id}"
-        if search and search not in title.lower():
+        test_title = original_bank.title(test_id) or f"Original Practice Test {test_id}"
+        searchable = " ".join([test_title, *(c["topic"] for c in cards)]).lower()
+        if search and search not in searchable:
             continue
         if skill_filter != "all":
             cards = [c for c in cards if c["skill"] == skill_filter]
-            if not cards:
-                continue
-        collections.append({"id": test_id, "title": title, "cards": cards})
-
-    # Extra writing mocks beyond the four collections stay reachable.
-    extra_writing = [
-        {"id": mock["id"], "title": mock["title"],
-         "band": _test_band(request.user, "writing", mock["id"])}
-        for mock in questions.MOCKS if mock["id"] not in skills.FULL_TEST_IDS
-    ]
+        collections.append({"id": test_id, "title": test_title, "cards": cards})
     return render(request, "writing/library.html", {
-        "collections": collections,
-        "extra_writing": extra_writing,
-        "skill_filter": skill_filter,
-        "search": request.GET.get("q", ""),
-        "skill_meta": skills.SKILL_META,
+        "collections": collections, "skill_filter": skill_filter,
+        "search": request.GET.get("q", ""), "selected_book": selected_book,
+        "books": [{"number": n, "label": f"Practice Book {n:02d}"} for n in range(1, 21)],
+        "legacy": legacy, "skill_order": SKILL_ORDER,
     })
 
 
@@ -174,6 +180,11 @@ def skill_test(request, skill, test_id):
     mode = _parse_mode(request)
     parts = _parse_parts(request, skill)
     full = _full_test(request)
+    if full is not None:
+        if full.test_id != test_id:
+            raise Http404("This skill does not belong to the selected full test")
+        mode = "simulation"
+        parts = list(range(1, 4 if skill == "reading" else 5))
 
     if request.method == "POST":
         given = {}
@@ -207,6 +218,14 @@ def skill_test(request, skill, test_id):
             if question["type"] == "mcq":
                 entry["options_pairs"] = list(
                     zip("ABCD", question["options"]))
+            elif question["type"] in ("matching_headings", "matching_info", "matching"):
+                entry["select_options"] = [{
+                    "label": option,
+                    "value": (option.split()[0].rstrip(".")
+                              if question["type"] == "matching_headings"
+                              else option[0] if question["type"] == "matching"
+                              else option),
+                } for option in question["options"]]
             section_questions.append(entry)
         if index in parts:
             sections.append({
@@ -216,6 +235,8 @@ def skill_test(request, skill, test_id):
                 "paragraphs": group.get("paragraphs", []),
                 "script": group.get("script", []),
                 "questions": section_questions,
+                "diagram_svg": group.get("diagram_svg", ""),
+                "diagram_description": group.get("diagram_description", ""),
             })
 
     # Practice mode may reveal answers in the page; simulation may not.
@@ -226,6 +247,7 @@ def skill_test(request, skill, test_id):
                 practice_answers[str(question["number"])] = {
                     "answer": question["answer"],
                     "explanation": question.get("explanation", ""),
+                    "max_words": question.get("max_words"),
                 }
 
     return render(request, "writing/skill_test.html", {
@@ -291,6 +313,8 @@ def speaking_test(request, test_id):
     if test is None:
         raise Http404("Test not found")
     full = _full_test(request)
+    if full is not None and full.test_id != test_id:
+        raise Http404("This speaking test does not belong to the full test")
 
     if request.method == "POST":
         transcripts = {
@@ -304,7 +328,7 @@ def speaking_test(request, test_id):
             time_used = 0
         attempt = SkillAttempt.objects.create(
             user=request.user, skill="speaking", test_id=test_id,
-            mode=_parse_mode(request), parts=[1, 2, 3],
+            mode="simulation" if full else _parse_mode(request), parts=[1, 2, 3],
             answers=transcripts, time_used_seconds=max(0, time_used),
         )
         providers = _marking_chain(request)
@@ -334,6 +358,7 @@ def speaking_test(request, test_id):
 
     return render(request, "writing/speaking.html", {
         "test": test,
+        "mode": "simulation" if full else _parse_mode(request),
         "meta": skills.SKILL_META["speaking"],
         "full": full,
     })
@@ -358,7 +383,7 @@ def full_test_result(request, pk):
     if full.writing is None:
         attempt = (Attempt.objects.filter(
             user=request.user, mode=Attempt.MOCK, status=Attempt.MARKED,
-            prompt_title__startswith=f"Mock Test {full.test_id}:",
+            prompt_title__startswith=(original_bank.title(full.test_id) or f"Mock Test {full.test_id}") + ":",
             created_at__gte=full.created_at)
             .order_by("-created_at").first())
         if attempt is not None:
@@ -376,6 +401,8 @@ def full_test_result(request, pk):
     } for skill in SKILL_ORDER]
     return render(request, "writing/full_test.html", {
         "full": full,
+        "test_title": original_bank.title(full.test_id) or f"Full Test {full.test_id}",
+        "book_number": (original_bank.coordinates(full.test_id) or (None, None))[0],
         "rows": rows,
         "complete": all(row["done"] for row in rows),
         "scored": all(band is not None for band in bands.values()),

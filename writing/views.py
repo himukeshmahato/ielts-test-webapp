@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import marking, questions, skills
+from . import marking, questions, skills, original_bank
 from .diagrams import render_diagram
 from .forms import AIProviderForm, ProfileForm, RegisterForm
 from .middleware import pin_matches
@@ -39,10 +39,7 @@ def landing(request):
     """Front page for visitors. Logged-in users go straight to work."""
     if request.user.is_authenticated:
         return redirect("dashboard")
-    return render(request, "writing/landing.html", {
-        "mock_count": len(questions.MOCKS),
-        "practice_count": len(questions.practice_questions()),
-    })
+    return render(request, "writing/landing.html")
 
 
 def register(request):
@@ -141,11 +138,17 @@ def _achievements(attempts, marked, streak, total_words):
     bands = [a.overall_band for a in marked if a.overall_band is not None]
     # Distinct mock tests attempted, from titles like "Mock Test 7 ...".
     mock_numbers = set()
+    original_numbers = set()
     for attempt in attempts:
         if attempt.mode == Attempt.MOCK:
             match = re.match(r"Mock Test (\d+)", attempt.prompt_title or "")
             if match:
                 mock_numbers.add(int(match.group(1)))
+            original = re.match(r"Practice Book (\d{2}) · Test ([1-4]):", attempt.prompt_title or "")
+            if original:
+                test_id = 1000 + int(original.group(1)) * 10 + int(original.group(2))
+                if test_id in original_bank.TEST_IDS:
+                    original_numbers.add(test_id)
     total_mocks = len(questions.MOCKS)
 
     def badge(name, description, earned, progress=""):
@@ -162,6 +165,8 @@ def _achievements(attempts, marked, streak, total_words):
         badge("Mock marathon", f"Attempt all {total_mocks} mock tests",
               len(mock_numbers) >= total_mocks,
               f"{len(mock_numbers)}/{total_mocks}"),
+        badge("Practice book explorer", "Complete Writing in all 80 original tests",
+              len(original_numbers) == 80, f"{len(original_numbers)}/80"),
         badge("Band 6.5+", "Score band 6.5 or higher",
               bool(bands) and max(bands) >= 6.5),
         badge("Band 7.0+", "Score band 7.0 or higher",
@@ -294,6 +299,9 @@ def mock_list(request):
 @login_required
 def practice_list(request):
     all_questions = questions.practice_questions()
+    selected_book = request.GET.get("book", "")
+    if selected_book.isdigit():
+        all_questions = [q for q in all_questions if q.get("book") == int(selected_book)]
     groups = [
         ("Academic Task 1 (diagrams)",
          [q for q in all_questions if q["task_number"] == 1 and q["test_type"] == "academic"]),
@@ -324,7 +332,9 @@ def exam_mock(request, mock_id):
     full = None
     full_id = request.POST.get("full") or request.GET.get("full")
     if full_id and str(full_id).isdigit():
-        full = FullTest.objects.filter(pk=full_id, user=request.user, test_id=mock_id).first()
+        full = FullTest.objects.filter(pk=full_id, user=request.user).first()
+        if full is not None and full.test_id != mock_id:
+            raise Http404("This writing test does not belong to the full test")
     if request.method == "POST":
         return _handle_submit(
             request,
@@ -349,7 +359,7 @@ def exam_mock(request, mock_id):
             "task_number": "both",
             "prompt_title": f"{mock['title']}: {mock['task1']['title']} / {mock['task2']['title']}",
             "prompt_text": (
-                f"TASK 1\n{mock['task1']['prompt']}\n\nTASK 2\n{mock['task2']['prompt']}"
+                f"TASK 1\n{questions.prompt_for_ai(mock['task1'])}\n\nTASK 2\n{questions.prompt_for_ai(mock['task2'])}"
             ),
         },
     })
@@ -381,7 +391,7 @@ def exam_practice(request, question_id):
             "test_type": question["test_type"],
             "task_number": str(number),
             "prompt_title": question["title"],
-            "prompt_text": question["prompt"],
+            "prompt_text": questions.prompt_for_ai(question),
         },
     })
 

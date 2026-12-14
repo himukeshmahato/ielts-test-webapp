@@ -1,34 +1,32 @@
 {% extends "writing/base.html" %}
-{% block title %}IELTS Writing Practice - Mock Tests with AI Feedback{% endblock %}
+{% block title %}IELTS Practice - Original Tests for All Four Skills{% endblock %}
 
 {% block content %}
 <section class="hero">
-  <h1>Write. Get marked. Improve your band.</h1>
+  <h1>Your next practice test is ready.</h1>
   <p class="hero-text">
-    Practise IELTS Writing the real way: timed Task 1 and Task 2,
-    full 60-minute mock tests with diagrams, and detailed AI examiner
-    feedback on every essay - band score, criterion breakdown, sentence
-    corrections and vocabulary upgrades.
+    Build your IELTS skills with original reading passages, listening
+    conversations, clear writing diagrams and speaking prompts.
+    Choose a Practice Book and begin with the questions already included.
   </p>
   <div class="quick-start hero-actions">
     <a class="button button-big" href="{% url 'register' %}">Create free account</a>
     <a class="button button-secondary button-big" href="{% url 'login' %}">Log in</a>
   </div>
-  <p class="muted">{{ mock_count }} full mock tests &middot;
-    {{ practice_count }} practice questions &middot; Academic and
-    General Training</p>
+  <p class="muted">20 Practice Books &middot; 80 complete sets &middot;
+    Listening, Academic Reading, Writing and Speaking</p>
 </section>
 
 <section class="cards">
   <div class="card feature">
-    <h2>Real exam conditions</h2>
-    <p>60-minute mocks with task tabs, a countdown timer, word counts
-    and autosave, so a crash never loses your essay.</p>
+    <h2>Practise your way</h2>
+    <p>Study one skill, work on selected parts or take all four skills
+    in order. Timed simulations and untimed practice are included.</p>
   </div>
   <div class="card feature">
-    <h2>Examiner-style marking</h2>
-    <p>Band scores for all four criteria, an examiner checklist,
-    sentence-by-sentence corrections and vocabulary upgrades.</p>
+    <h2>Understand your answers</h2>
+    <p>Check reading and listening answers with explanations. Get writing
+    feedback through your configured AI provider.</p>
   </div>
   <div class="card feature">
     <h2>Track your progress</h2>
@@ -41,9 +39,9 @@
   <h2>How it works</h2>
   <ol class="steps">
     <li><strong>Create an account</strong> - it takes under a minute.</li>
-    <li><strong>Pick a mock test</strong> or practise a single task.</li>
-    <li><strong>Write under time pressure</strong>, just like the real test.</li>
-    <li><strong>Submit and get marked</strong> with detailed feedback.</li>
+    <li><strong>Choose a Practice Book</strong> and one of its four tests.</li>
+    <li><strong>Choose a skill</strong> or start a complete timed sitting.</li>
+    <li><strong>Submit and review</strong> your saved answers and feedback.</li>
   </ol>
   <a class="button" href="{% url 'register' %}">Start practising</a>
 </section>

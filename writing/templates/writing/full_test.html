@@ -1,8 +1,8 @@
 {% extends "writing/base.html" %}
-{% block title %}Full Test {{ full.test_id }} result - IELTS{% endblock %}
+{% block title %}{{ test_title }} result - IELTS{% endblock %}
 
 {% block content %}
-<h1>Full Test {{ full.test_id }}</h1>
+<h1>{{ test_title }}</h1>
 <p class="subtitle">Started {{ full.created_at|date:"d M Y, H:i" }} ·
 Listening, Reading, Writing and Speaking in exam order.</p>
 
@@ -21,7 +21,7 @@ Listening, Reading, Writing and Speaking in exam order.</p>
       <p>This full test is not finished yet. Continue with the next
       skill below; your finished skills are saved.</p>
     {% endif %}
-    <p><a class="button" href="{% url 'library' %}">Back to library</a></p>
+    <p><a class="button" href="{% url 'library' %}{% if book_number %}?book={{ book_number }}{% endif %}">Back to library</a></p>
   </div>
 </section>
 

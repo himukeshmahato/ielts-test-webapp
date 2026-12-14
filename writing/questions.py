@@ -990,6 +990,9 @@ EXTRA_TASK2 = [
 
 
 def get_mock(mock_id):
+    from . import original_bank
+    if original_bank.coordinates(mock_id):
+        return original_bank.get_test("writing", mock_id)
     for mock in MOCKS:
         if mock["id"] == mock_id:
             return mock
@@ -1002,8 +1005,9 @@ def practice_questions():
     Reuses the mock questions (so the diagrams get more use) and adds
     the extra Task 2 essays at the end.
     """
+    from .original_bank import writing_catalogue
     questions = []
-    for mock in MOCKS:
+    for mock in [*writing_catalogue(), *MOCKS]:
         for number in (1, 2):
             task = mock[f"task{number}"]
             questions.append({
@@ -1014,6 +1018,8 @@ def practice_questions():
                 "prompt": task["prompt"],
                 "diagram": task["diagram"],
                 "source": mock["title"],
+                "book": mock.get("book"),
+                "reference_facts": task.get("reference_facts", ""),
             })
     for i, extra in enumerate(EXTRA_TASK2, start=1):
         questions.append({
@@ -1029,6 +1035,17 @@ def practice_questions():
 
 
 def get_practice_question(question_id):
+    # Read the same persisted version used by the full writing test.
+    import re
+    match = re.fullmatch(r"mock(\d+)-task([12])", question_id)
+    if match:
+        from . import original_bank
+        test_id, number = map(int, match.groups())
+        if original_bank.coordinates(test_id):
+            mock = get_mock(test_id)
+            return {**mock[f"task{number}"], "id": question_id,
+                    "test_type": mock["test_type"], "task_number": number,
+                    "source": mock["title"], "book": mock["book"]}
     for question in practice_questions():
         if question["id"] == question_id:
             return question
@@ -1089,18 +1106,23 @@ def diagram_data_text(diagram):
         for i, step in enumerate(diagram.get("steps", []), start=1):
             lines.append(f"{i}. {step}")
     elif kind == "maps":
+        lines.append("North is at the top; x increases eastwards and y southwards.")
         for panel in diagram.get("panels", []):
-            labels = [
-                item["label"] for item in panel.get("items", [])
-                if item.get("label")
-            ]
-            lines.append(f"- {panel['label']}: {', '.join(labels)}")
+            lines.append(f"- {panel['label']}:")
+            for item in panel.get("items", []):
+                if item.get("label"):
+                    position = ", ".join(f"{k}={item[k]}" for k in
+                                         ("shape", "x", "y", "w", "h", "x1", "y1", "x2", "y2") if k in item)
+                    lines.append(f"  {item['label']} ({position})")
     return "\n".join(lines)
 
 
 def prompt_for_ai(task):
     """Question text plus exact diagram data, for marking/Band 9."""
     data = diagram_data_text(task.get("diagram"))
+    facts = task.get("reference_facts")
+    if facts:
+        data += "\nReference facts: " + ("; ".join(facts) if isinstance(facts, list) else str(facts))
     if not data:
         return task["prompt"]
     return (

@@ -41,7 +41,8 @@ urlpatterns = [
 
     # Exam library: Listening / Reading / Speaking + full tests
     path("library/", skill_views.library, name="library"),
-    path("books/", book_views.books, name="books"),
+    path("books/", skill_views.library, name="books"),
+    path("private-files/", book_views.books, name="private_books"),
     path("books/read-writing-images/", book_views.read_writing_images, name="read_writing_images"),
     path("books/<int:book>/<int:test_id>/<str:skill>/", book_views.book_exam, name="book_exam"),
     path("library/speaking/<int:test_id>/", skill_views.speaking_test,

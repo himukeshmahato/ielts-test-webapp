@@ -21,7 +21,7 @@ def _svg(width, height, title, body):
     return (
         f'<svg viewBox="0 0 {width} {height}" role="img" '
         f'aria-label="{_esc(title)}" xmlns="http://www.w3.org/2000/svg" '
-        f'style="max-width:100%;height:auto;background:#fff">'
+        f'style="max-width:100%;height:auto;background:#fff;font-family:Arial,sans-serif">'
         f'<text x="{width / 2}" y="24" text-anchor="middle" font-size="15" '
         f'font-weight="600" fill="{INK}">{_esc(title)}</text>'
         f"{body}</svg>"
@@ -79,17 +79,18 @@ def _nice_max(values):
 
 
 def line_chart(title, x_labels, series, y_label):
-    width, height = 640, 400
+    width, height = 640, 400 + len(series) * 20
     all_values = [v for s in series for v in s["values"]]
     y_max = _nice_max(all_values)
-    frame, (left, right, top, bottom) = _axes(width, height, y_max, y_label)
+    frame, (left, right, top, bottom) = _axes(width, 400, y_max, y_label)
     body = [frame]
 
     n = len(x_labels)
     xs = [left + (right - left) * i / max(n - 1, 1) for i in range(n)]
-    for x, label in zip(xs, x_labels):
+    for index, (x, label) in enumerate(zip(xs, x_labels)):
+        anchor = "start" if index == 0 else ("end" if index == n - 1 else "middle")
         body.append(
-            f'<text x="{x:.1f}" y="{bottom + 18}" text-anchor="middle" '
+            f'<text x="{x:.1f}" y="{bottom + 18}" text-anchor="{anchor}" '
             f'font-size="11" fill="{INK}">{_esc(label)}</text>'
         )
 
@@ -109,15 +110,15 @@ def line_chart(title, x_labels, series, y_label):
             cx, cy = point.split(",")
             body.append(f'<circle cx="{cx}" cy="{cy}" r="3.5" fill="{colour}"/>')
 
-    body.append(_legend(legend_items, left + 8, top + 16))
+    body.append(_legend(legend_items, left, 400))
     return _svg(width, height, title, "".join(body))
 
 
 def bar_chart(title, categories, series, y_label):
-    width, height = 640, 400
+    width, height = 640, 400 + len(series) * 20
     all_values = [v for s in series for v in s["values"]]
     y_max = _nice_max(all_values)
-    frame, (left, right, top, bottom) = _axes(width, height, y_max, y_label)
+    frame, (left, right, top, bottom) = _axes(width, 400, y_max, y_label)
     body = [frame]
 
     group_width = (right - left) / len(categories)
@@ -138,17 +139,17 @@ def bar_chart(title, categories, series, y_label):
             )
 
     legend_items = [(s["name"], COLORS[i % len(COLORS)]) for i, s in enumerate(series)]
-    body.append(_legend(legend_items, left + 8, top + 16))
+    body.append(_legend(legend_items, left, 400))
     return _svg(width, height, title, "".join(body))
 
 
 def pie_charts(title, pies):
     """Two pie charts side by side sharing one legend (classic IELTS style)."""
-    width, height = 640, 400
+    width, height = 640, 370 + len(pies[0]["slices"]) * 20
     body = []
     # legend labels come from the first pie; both pies use the same slices
     labels = [s["name"] for s in pies[0]["slices"]]
-    centres = [(170, 205), (420, 205)]
+    centres = [(170, 190), (470, 190)]
     radius = 105
 
     for (cx, cy), pie in zip(centres, pies):
@@ -169,15 +170,17 @@ def pie_charts(title, pies):
                     f'A {radius} {radius} 0 {large} 1 {x2:.1f} {y2:.1f} Z" '
                     f'fill="{colour}" stroke="#fff" stroke-width="1.5"/>'
                 )
-            # percentage label inside bigger slices
-            if sweep > 28:
+            # Every nonzero share has a value, including small slices.
+            if sweep > 0:
                 mid = math.radians(angle + sweep / 2)
-                lx = cx + radius * 0.62 * math.cos(mid)
-                ly = cy + radius * 0.62 * math.sin(mid)
+                label_radius = radius * (0.62 if sweep > 28 else 1.16)
+                lx = cx + label_radius * math.cos(mid)
+                ly = cy + label_radius * math.sin(mid)
                 pct = round(100 * s["value"] / total)
+                label_ink = "#fff" if sweep > 28 else INK
                 body.append(
                     f'<text x="{lx:.1f}" y="{ly + 4:.1f}" text-anchor="middle" '
-                    f'font-size="12" font-weight="600" fill="#fff">{pct}%</text>'
+                    f'font-size="12" font-weight="600" fill="{label_ink}">{pct}%</text>'
                 )
             angle += sweep
         body.append(
@@ -186,7 +189,7 @@ def pie_charts(title, pies):
         )
 
     legend_items = [(label, COLORS[i % len(COLORS)]) for i, label in enumerate(labels)]
-    body.append(_legend(legend_items, 545, 120))
+    body.append(_legend(legend_items, 64, 360))
     return _svg(width, height, title, "".join(body))
 
 
@@ -294,7 +297,8 @@ def maps_diagram(title, panels):
     """
     width, height = 640, 420
     panel_w, panel_h, top = 296, 320, 56
-    body = []
+    body = [_arrow(606, 50, 606, 32),
+            f'<text x="617" y="44" font-size="11" fill="{INK}">N</text>']
 
     for index, panel in enumerate(panels):
         ox = 16 + index * (panel_w + 16)

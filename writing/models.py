@@ -2,6 +2,37 @@ from django.conf import settings
 from django.db import models
 
 
+class OriginalPracticeTest(models.Model):
+    """A versioned, independently authored four-skill practice test.
+
+    Seeded with the app release and read by Django, never directly by
+    browser database clients. Existing attempts keep their original IDs.
+    """
+
+    test_id = models.PositiveIntegerField(primary_key=True)
+    book_number = models.PositiveSmallIntegerField()
+    test_number = models.PositiveSmallIntegerField()
+    title = models.CharField(max_length=120)
+    revision = models.PositiveIntegerField(default=1)
+    payload = models.JSONField()
+    content_hash = models.CharField(max_length=64)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["book_number", "test_number"]
+        constraints = [
+            models.UniqueConstraint(fields=["book_number", "test_number"],
+                                    name="original_book_test_unique"),
+            models.CheckConstraint(condition=models.Q(book_number__gte=1, book_number__lte=20),
+                                   name="original_book_range"),
+            models.CheckConstraint(condition=models.Q(test_number__gte=1, test_number__lte=4),
+                                   name="original_test_range"),
+        ]
+
+    def __str__(self):
+        return self.title
+
+
 class Attempt(models.Model):
     """One sitting: either a full mock (both tasks) or single-task practice.
 

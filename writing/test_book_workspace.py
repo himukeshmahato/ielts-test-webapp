@@ -14,7 +14,7 @@ class BookWorkspaceTests(TestCase):
         self.client.force_login(self.user)
 
     def test_book_library_and_four_skills(self):
-        response = self.client.get(reverse("books"))
+        response = self.client.get(reverse("private_books"))
         self.assertContains(response, "Cambridge IELTS 21")
         self.assertContains(response, "Cambridge IELTS 1")
         for skill in ("listening", "reading", "writing", "speaking"):

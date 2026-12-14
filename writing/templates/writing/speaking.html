@@ -19,6 +19,7 @@
 </section>
 
 <form method="post" id="speaking-form">
+  <input type="hidden" name="mode" value="{{ mode }}">
   {% csrf_token %}
   {% if full %}<input type="hidden" name="full" value="{{ full.pk }}">{% endif %}
   <input type="hidden" name="time_used_seconds" id="time-used" value="0">

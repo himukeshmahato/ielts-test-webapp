@@ -1,180 +1,152 @@
-# IELTS Writing Test App
+# IELTS Practice
 
-A small Django app I built for my own IELTS Writing practice. It gives me
-full mock tests with a timer like the real exam, and marks my essays with
-Google Gemini acting as the examiner.
+A personal Django app for practising Listening, Academic Reading, Academic
+Writing and Speaking. Open **Practice books** after signing in to start a
+ready-to-use test. The default library does not require a PDF, audio file,
+answer-key import or content-generation API.
 
-I am preparing for IELTS while studying Computer Engineering, so I wanted
-something simple that I can open, write under time pressure, and get
-feedback on straight away. That is basically what this is.
+## Original practice library
 
-## What it does
+The collection has **20 Practice Books with four complete tests each**.
+Stable identifiers keep attempts attached to the correct test.
 
-- **8 mock tests** - 6 Academic, 2 General Training. Each one is Task 1 +
-  Task 2 in 60 minutes, with task tabs, word counts and autosave.
-- **Diagrams drawn in code** - line graph, bar chart, pie charts, table,
-  process diagram and before/after maps, all rendered as SVG from data in
-  `writing/questions.py`. No image files needed.
-- **Practice mode** - single Task 1 (20 min) or Task 2 (40 min) from the
-  question bank, if I do not have a full hour.
-- **AI marking** - on submit, the AI marks each task like an examiner
-  using the official IELTS Writing band descriptors (updated May 2023):
-  overall band, feedback for each of the four categories (what the band
-  means, evidence from my answer, what limits the band, and how to move
-  up), strengths, priority fixes, a checklist, sentence corrections and
-  vocabulary upgrades. For mocks, Task 2 counts double, same as the
-  real test.
-- **Band 9 answer button** - on the result page, one press rewrites my
-  own answer at Band 9 level (keeping my ideas) with notes on what was
-  upgraded. It is saved, so viewing it again does not call the AI again.
-- **Dashboard and history** - latest / average / best band, a small
-  progress chart, target band setting, and every past attempt saved.
-- **Optional PIN lock** - if `APP_PIN` is set, the app asks for a PIN once
-  per session. Useful because the Render URL is public and I do not want
-  strangers using my Gemini quota.
+| Skill | Content in the 80-test collection |
+| --- | --- |
+| Listening | 320 parts and 3,200 questions, keys and explanations. Parts 1 and 3 use two-person dialogue; Part 2 includes a labelled map; Part 4 is a short lecture. |
+| Reading | 240 passages and 3,200 questions, keys and paragraph-based explanations. Tests have 13, 13 and 14 questions across three passages. |
+| Writing | 80 Task 1 diagrams and 80 Task 2 prompts: 14 line graphs, 14 bar charts, 13 pie-chart tasks, 13 tables, 13 processes and 13 pairs of maps. |
+| Speaking | 80 three-part tests, each with nine interview questions, one cue card and six discussion questions. |
 
-All questions are written for this app in IELTS style. They are not copied
-from Cambridge books or official papers.
+All new content is independently authored for this app. Reading and
+Listening use fictional case studies and structured scenario variations;
+these are practice materials, not published research or official papers.
+Reading has 60 topic profiles developed through four study approaches.
+Writing essay prompts and Speaking cue cards are individually authored.
+The material has not been calibrated against real examination difficulty.
 
-## Run it locally
+Choose a book, then start one skill, selected Reading/Listening parts or a
+complete Listening → Reading → Writing → Speaking sitting. Practice mode
+allows answer checks, explanations and Listening transcripts. Simulation
+hides these checks and uses a countdown. Existing attempts, account settings,
+AI providers and earlier practice tests remain available.
+
+### Listening playback
+
+Original scripts are read with the browser's **synthetic English voices**.
+Two voice selectors and a preview let the learner choose voices for the two
+speakers. With only one installed voice, the app uses two pitch settings and
+explains that limitation. If English speech is unavailable, the app displays
+setup guidance; transcripts remain available in practice mode.
+
+Practice supports replay, speed changes and part selection. Simulation plays
+parts in order, starts the timer when speech actually begins and preserves
+progress across a reload. It allows resuming an interrupted sentence but
+does not replay completed parts. Speech quality and accents depend on the
+browser and operating system. These are not recorded human voices.
+
+### Scoring, feedback and saved work
+
+Reading and Listening check answers against supplied keys, including answer
+alternatives and completion word limits. Displayed bands are approximate
+practice estimates. Scores for selected parts are scaled and labelled.
+
+Writing retains AI feedback, word counts, timer, autosave, history and the
+model-answer feature. The AI receives exact chart values, process steps and
+map reference facts alongside each prompt. A saved attempt remains available
+if the provider is unavailable. Feedback requires a configured AI provider;
+the question library does not.
+
+Speaking supports recording and transcript-based feedback. Text alone does
+not support a pronunciation score or a valid overall Speaking band. The app
+therefore does not invent those scores or a complete four-skill overall band.
+
+## Run locally
 
 ```bash
-git clone <this-repo>
-cd ielts-writing-app
-python -m venv venv
-source venv/bin/activate        # on Windows: venv\Scripts\activate
+git clone https://github.com/himukeshmahato/ielts-test-webapp.git
+cd ielts-test-webapp
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py runserver
 ```
 
-Then open http://127.0.0.1:8000
+On Windows, activate with `.venv\Scripts\activate`. Open
+<http://127.0.0.1:8000> and sign in or create an account. Without
+`DATABASE_URL`, Django uses local SQLite. No private credentials are bundled.
 
-Locally it uses SQLite, so there is nothing else to set up. AI marking
-needs a Gemini API key (free from Google AI Studio):
+## Persistent storage and deployment
+
+Render runs Django and Supabase supplies Postgres through the existing
+`DATABASE_URL`. The build command is:
 
 ```bash
-export GEMINI_API_KEY=your-key-here
-python manage.py runserver
+pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput
 ```
 
-Without the key the app still works - attempts are saved, they just do
-not get marked.
+The start command is `gunicorn config.wsgi:application`.
 
-## Deploy on Render + Supabase
+Migration `0006_original_practice_bank` creates the bank table and restricts
+it to the Django backend. On Postgres it enables row-level security and
+revokes direct access from `PUBLIC`, `anon` and `authenticated` roles.
+Migration `0007_seed_original_practice` loads all 80 complete payloads from a
+frozen compressed fixture and verifies their SHA-256 hashes. The migration
+makes no AI or external content requests. Existing account and attempt
+records are not rewritten.
 
-I host the app on Render's free tier, but Render's free Postgres database
-expires after 30 days. So the database lives on Supabase (free Postgres)
-and Render only runs the web service. The app reads the database from one
-environment variable, `DATABASE_URL`. Full notes are in
-`SUPABASE_DATABASE_SETUP.md`; short version:
+The app reads persisted content with a five-minute cache. Deterministic
+bundled builders also support an empty local development bank. Updates to a
+published bank require a new revision and data migration; do not overwrite
+the frozen v1 fixture after release.
 
-1. Create a free project on [Supabase](https://supabase.com) (Singapore
-   region is closest to Nepal). Set a database password and keep it safe.
-2. In Supabase, click **Connect** and copy the **Transaction pooler**
-   connection string (port 6543). Put your password in it.
-3. On [Render](https://render.com), create a **Web Service** from this
-   GitHub repo. The included `render.yaml` already has the build and
-   start commands:
-   - Build: `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput`
-   - Start: `gunicorn config.wsgi:application`
-4. In Render, open **Environment** and set the variables from the table
-   below. `DATABASE_URL` is the Supabase string from step 2.
-5. Deploy. Migrations run during the build, so the tables are created in
-   Supabase automatically.
+### Configuration
 
-Two free-tier things to know: Render free services sleep after inactivity
-(first load can take about a minute), and Supabase free projects pause
-after about a week without use (one click in the dashboard wakes it).
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Production Postgres connection string; omit for local SQLite. |
+| `SECRET_KEY` | Production Django secret. |
+| `DEBUG` | Set `False` in production. |
+| `ALLOWED_HOSTS` | Optional additional comma-separated host names. |
+| `APP_PIN` | Optional session PIN gate in addition to account sign-in. |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | Existing optional AI marking providers. |
+| `GROQ_MODEL`, `GEMINI_MODEL`, `OPENROUTER_MODEL` | Optional model selections for those providers. |
+| `AI_PROVIDER` | Existing provider selection; user providers are also available in Settings. |
 
-## Environment variables
+See `.env.example` and `SUPABASE_DATABASE_SETUP.md` for existing setup notes.
+Keep real secrets out of source control.
 
-| Variable | Needed | What it does |
-| --- | --- | --- |
-| `DATABASE_URL` | On Render | Supabase Postgres connection string. Leave unset locally for SQLite. |
-| `SECRET_KEY` | On Render | Long random string for Django. |
-| `DEBUG` | No | `True` locally (default), `False` on Render. |
-| `GROQ_API_KEY` | For marking | Groq key from console.groq.com. Tried first. |
-| `GEMINI_API_KEY` | For marking | Google Gemini key from AI Studio. Backup if Groq fails. |
-| `GEMINI_MODEL` | No | Defaults to `gemini-2.5-flash`. |
-| `APP_PIN` | No | If set, locks the app behind a PIN. |
+## Validation
 
-See `.env.example` for a template. Never commit real keys or the database
-password to GitHub.
-
-## Project structure
-
-```
-config/            Django project settings and URLs
-writing/
-  questions.py     mock tests + practice question bank (data only)
-  diagrams.py      turns diagram data into SVG figures
-  marking.py       Gemini examiner prompt + JSON parsing
-  models.py        Attempt and UserSettings
-  views.py         dashboard, exam, result, history, settings
-  templates/       plain Django templates
-  static/          one CSS file, one JS file (timer/autosave)
-render.yaml        Render deployment config
+```bash
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py validate_original_bank --database
+python manage.py test writing
+node --check writing/static/writing/original-listening.js
+node --check writing/static/writing/original-library.js
+node --test writing/tests_js/original_listening.test.cjs
 ```
 
-## Notes for future me
+Release tests check all 80 stored payloads against their builders, all 6,400
+objective keys, all book/skill pages, authentication and result ownership,
+selected-part saving, simulation answer visibility and the full four-skill
+submission flow. AI calls are mocked in workflow tests, so those checks do
+not assess a live provider's grading.
 
-- To add a new mock, copy one entry in `writing/questions.py` and change
-  the prompt and diagram data. Nothing else needs touching.
-- Marking quality depends on the Gemini model. If bands look too generous
-  or too strict, adjust the prompt in `writing/marking.py`.
-- Drafts autosave to the browser and to the database every 20 seconds, so
-  a crash or a sleeping Render service should not lose an essay.
+## Main files
 
+| Path | Responsibility |
+| --- | --- |
+| `writing/original_bank.py` | Stable identifiers, validation and durable content access. |
+| `writing/original_listening.py` | Original scripts, maps, questions and keys. |
+| `writing/original_reading.py`, `writing/original_reading_data.py` | Reading topics, passages, questions and keys. |
+| `writing/original_writing.py`, `writing/original_speaking.py` | Writing and Speaking tasks. |
+| `writing/data/original-bank-v1.json.gz` | Frozen database seed for the first release. |
+| `writing/diagrams.py` | Exact diagrams rendered as SVG or HTML tables. |
+| `writing/skill_views.py`, `writing/views.py` | Library, tests, marking, attempts and results. |
+| `writing/static/writing/original-listening.js` | Two-speaker synthetic playback and progress. |
 
-## Personal Cambridge book workspace
-
-Open **My Cambridge books** from the navigation. Volumes 1–21 have four
-practice slots with separate Listening, Reading, Writing and Speaking
-workspaces. The user's own PDF and matching licensed audio are opened
-locally in the browser; they are not uploaded to Render or committed to
-this repository. Page hints are available for the supplied editions of
-Books 19 and 21; enter the page manually for other editions. The
-objective answer sheet accepts a locally pasted or imported 40-answer
-key, including slash-separated alternatives and paired answers in
-either order (e.g. 21&22: B, D). Private key-pack JSON may use
-{"tests":{"21-1":{"listening":{"key":"1. example\\n..."}}}}.
-Writing uses the existing AI settings, saves attempts in the existing
-history and supports the existing Band 9 feature. Enter the original
-question and chart data as text for accurate AI assessment; the AI
-cannot see the locally displayed PDF. Speaking recordings can be
-played back/downloaded; transcript feedback does not invent a
-pronunciation or overall Speaking band. Local drafts are per browser.
-Official free sample and Cambridge One links are in the library.
-
-The existing independently authored four-skill mocks remain available.
-No new environment variables or database migration is required.
-
-A private study pack may also supply task prompts and diagram reference facts:
-`{"tests":{"21-1":{"writing":{"prompt1":"...","chart_data":"...","prompt2":"..."},"speaking":{"prompt":"..."}}}}`.
-Import once on My Cambridge books; question/answer content remains in browser
-storage. A remembered PDF is kept in browser IndexedDB (remove using the
-Forget saved PDF button). The browser may evict saved files; retain originals.
-
-
-## Organized private study pack workflow
-
-The Cambridge library now selects one volume and shows its four tests, with
-skill filters and separate simulation/practice entry points. Install a
-prepared ZIP (uncompressed ZIP entries, manifest.json schema 2, local PDF
-and JPEG assets) once through Content setup. Question papers and exact
-Writing task images open automatically; matching answer keys are prefilled
-where supplied. The prepared ZIP is a private learner artifact, never
-committed to this public repository. Additional books can be selected
-together as PDF files. Authorized audio can be imported in bulk with names
-such as b19-t1-part1.mp3 and is saved locally per test. Authorized YouTube
-videos can be saved in practice mode using the visible embedded player; no
-audio is extracted or downloaded from YouTube. The official IELTS tutorial
-and Cambridge free sample resource are linked separately, not presented as
-book-specific recordings.
-
-An optional explicit Gemini image-reading action uses GEMINI_API_KEY and
-GEMINI_MODEL already configured on Render to transcribe both original writing
-images and extract chart facts. Review its output against the original.
-Existing text AI providers and writing marking are unchanged. No new
-database migration or required environment variable.
+The optional older personal-file workspace remains at `/private-files/`,
+with existing local browser data and deep links preserved. It is separate
+from the default ready-to-use practice collection.
