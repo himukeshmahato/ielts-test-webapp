@@ -1178,3 +1178,47 @@ html[data-theme="dark"] .skill-overview-card.overall {
   color: var(--ink);
   border-color: var(--border);
 }
+
+/* Dashboard band progress: independent of exam diagrams and generic SVGs. */
+.band-progress-card { min-width: 0; }
+.band-progress-head { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:8px 18px; }
+.band-progress-head h2 { margin:0 0 4px; }
+.band-progress-head p { margin:0; font-size:.88rem; color:var(--muted); }
+.band-progress-head > a { font-size:.88rem; }
+.band-progress-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:16px 0; }
+.band-progress-tabs a { flex:1 1 100px; text-align:center; text-decoration:none; color:var(--ink); border:1px solid var(--border); border-radius:7px; padding:9px 12px; font-weight:500; font-size:.9rem; }
+.band-progress-tabs a.active { background:var(--accent); border-color:var(--accent); color:var(--card); font-weight:600; }
+.band-progress-tabs a:focus-visible,.band-progress-scroll:focus-visible,.band-progress-data summary:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+.band-progress-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid var(--border); border-radius:9px; margin:16px 0; overflow:hidden; }
+.band-progress-stats > div { min-width:0; padding:12px 14px; border-right:1px solid var(--border); }
+.band-progress-stats > div:last-child { border-right:0; }
+.band-progress-stats span { display:block; color:var(--muted); font-size:.79rem; line-height:1.4; }
+.band-progress-stats strong { display:block; font-size:1.55rem; line-height:1.35; font-variant-numeric:tabular-nums; }
+.band-progress-legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; font-size:.82rem; color:var(--muted); margin:10px 0 4px; }
+.band-progress-legend span { display:inline-flex; align-items:center; gap:7px; }
+.band-progress-key { display:inline-block; width:25px; height:0; border-top:3px solid var(--accent); }
+.band-progress-key.target { border-top:2px dashed var(--orange); }
+.band-progress-scroll { width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.band-progress-svg { display:block; width:100%; min-width:560px; max-width:none; height:auto; overflow:visible; font-family:inherit; }
+.band-chart-grid { stroke:var(--border); stroke-width:1; }
+.band-chart-baseline { stroke:var(--muted); stroke-width:1.1; }
+.band-chart-axis,.band-chart-axis-title { fill:var(--muted); font-size:12px; }
+.band-chart-axis-title { font-weight:600; }
+.band-chart-target { stroke:var(--orange); stroke-width:1.8; stroke-dasharray:7 5; }
+.band-chart-line { stroke:var(--accent); stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; }
+.band-chart-dot { fill:var(--accent); stroke:var(--card); stroke-width:2; }
+.band-chart-value { fill:var(--ink); font-size:13px; font-weight:650; paint-order:stroke; stroke:var(--card); stroke-width:4; stroke-linejoin:round; }
+.band-progress-note { color:var(--muted); font-size:.82rem; margin:8px 0 14px; }
+.band-progress-data { border-top:1px solid var(--border); padding-top:10px; }
+.band-progress-data summary { cursor:pointer; font-size:.9rem; font-weight:600; }
+.band-progress-data .table-wrap { margin-top:10px; }
+.band-progress-empty { background:var(--bg); border:1px solid var(--border); border-radius:8px; text-align:center; padding:24px 12px; }
+.band-progress-empty h3 { margin:0 0 7px; }
+.band-progress-empty p { color:var(--muted); font-size:.9rem; }
+@media(max-width:600px) {
+  .band-progress-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .band-progress-stats > div:nth-child(2) { border-right:0; }
+  .band-progress-stats > div:nth-child(-n+2) { border-bottom:1px solid var(--border); }
+  .band-progress-tabs a { flex-basis:40%; }
+  .band-progress-stats strong { font-size:1.35rem; }
+}
