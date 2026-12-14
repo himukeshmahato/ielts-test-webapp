@@ -663,6 +663,50 @@ def band9_answer(test_type, task_number, prompt_text, essay, providers=None):
                 data, answer = retry, retry_answer
         except MarkingError:
             pass  # The first version is still usable.
+
+    # Second pass: an examiner-style check of the draft. Models
+    # still slip on rankings and overviews even with exact data
+    # (for example calling the second-lowest series "the lowest"),
+    # so the draft is checked against the question and diagram
+    # data and corrected before the student ever sees it. This
+    # doubles the AI calls for one button press, but the result
+    # is saved, so it is paid once per task.
+    check_prompt = f"""You are an expert IELTS Writing examiner checking a draft Band 9 answer before a student studies it.
+
+Question (including exact diagram data where given):
+{prompt_text}
+
+Draft answer:
+\"\"\"
+{answer}
+\"\"\"
+
+Check every claim in the draft against the question and diagram data:
+- Every figure must match the diagram data exactly.
+- Every ranking claim (highest, lowest, second, overtaking, remaining in a position) must be true at the time it describes. Compare the numbers yourself; do not trust the draft.
+- The overview must match the data and must not contradict the body paragraphs.
+- Task 2: every part of the question answered, position clear and consistent.
+- No grammar, spelling or collocation errors; natural linking, no formulaic paragraph openers.
+- Length: {'190-230' if task_number == 1 else '290-340'} words.
+
+Fix anything that fails a check, keeping the parts that are already correct. If the draft already passes every check, return it unchanged.
+
+Reply with ONLY a JSON object, no markdown, in exactly this shape:
+{{
+  "band9_answer": "the checked, corrected full answer, paragraphs separated by a blank line",
+  "key_upgrades": ["short simple-English note on what was upgraded compared with the student's original answer"]
+}}
+Give 3-5 key_upgrades."""
+    try:
+        checked = _parse_feedback(_call_ai(check_prompt, providers))
+        checked_answer = str(checked.get("band9_answer", "")).strip()
+        # Only accept the checked version if it is a real answer,
+        # not a stub the model returned by mistake.
+        if len(checked_answer.split()) >= (150 if task_number == 1 else 250):
+            data, answer = checked, checked_answer
+    except MarkingError:
+        pass  # Keep the unchecked draft rather than failing.
+
     upgrades = [
         str(item).strip()
         for item in data.get("key_upgrades") or []

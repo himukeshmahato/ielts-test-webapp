@@ -191,8 +191,10 @@ class Band9RetryTests(TestCase):
         mock_call.side_effect = [
             short,
             '{"band9_answer": "%s", "key_upgrades": ["x"]}' % long_answer,
+            # Third call is the examiner check pass.
+            '{"band9_answer": "%s", "key_upgrades": ["x"]}' % long_answer,
         ]
         result = marking.band9_answer(
             "academic", 1, "Question?", "My essay.", providers=[])
         self.assertEqual(len(result["answer"].split()), 200)
-        self.assertEqual(mock_call.call_count, 2)
+        self.assertEqual(mock_call.call_count, 3)

@@ -1057,11 +1057,30 @@ def diagram_data_text(diagram):
                 for label, value in zip(labels, series["values"])
             )
             lines.append(f"- {series['name']}: {pairs}")
+        # Pre-computed rankings, so the AI does not have to work
+        # out highest/lowest itself and get the overview wrong.
+        if kind == "line" and labels:
+            for index in {0, len(labels) - 1}:
+                ranked = sorted(
+                    diagram["series"],
+                    key=lambda series: series["values"][index],
+                    reverse=True,
+                )
+                order = " > ".join(
+                    f"{series['name']} ({series['values'][index]})"
+                    for series in ranked
+                )
+                lines.append(f"Ranking at {labels[index]}: {order}")
     elif kind == "pie":
         for pie in diagram.get("pies", []):
             slices = ", ".join(
                 f"{s['name']}: {s['value']}" for s in pie["slices"])
             lines.append(f"- {pie['label']}: {slices}")
+            ranked = sorted(
+                pie["slices"], key=lambda s: s["value"], reverse=True)
+            order = " > ".join(
+                f"{s['name']} ({s['value']})" for s in ranked)
+            lines.append(f"Ranking in {pie['label']}: {order}")
     elif kind == "table":
         lines.append(" | ".join(diagram.get("headers", [])))
         for row in diagram.get("rows", []):
