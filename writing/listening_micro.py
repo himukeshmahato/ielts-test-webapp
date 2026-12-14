@@ -210,7 +210,7 @@ def extra_drills(key):
 # Curated sentence drills: target word and three plausible sound/meaning distractors.
 # These same sentences are intentionally reusable in distinct practice modes.
 SENTENCES = [
-(1,"The museum opens at nine thirty.","thirty",["thirteen","forty","three"]),
+(1,"The library closes at nine thirty.","thirty",["thirteen","forty","three"]),
 (1,"Please bring your notebook to the workshop.","notebook",["notepad","textbook","handbook"]),
 (1,"The appointment has been moved to Thursday.","Thursday",["Tuesday","Wednesday","Friday"]),
 (1,"The total fee includes all the materials.","materials",["material","meals","manuals"]),
