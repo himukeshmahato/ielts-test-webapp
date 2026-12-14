@@ -159,8 +159,10 @@ class SpeakingStudioTests(TestCase):
                     self.assertEqual(response.context["parts"], parts)
                     self.assertEqual(response.context["speaking_config"]["durationSeconds"],
                                      duration if mode == "simulation" else 0)
-                    self.assertEqual(len(response.context["part_choices"]), 7)
-                    self.assertContains(response, 'id="speaking-part-choice"')
+                    self.assertEqual(len(response.context["part_choices"]), 3)
+                    self.assertEqual([int(choice["value"]) for choice in response.context["part_choices"] if choice["selected"]], parts)
+                    self.assertContains(response, 'type="checkbox" name="parts"', count=3)
+                    self.assertNotContains(response, 'id="speaking-part-choice"')
                     self.assertContains(response, f'id="speaking-parts-field" value="{selection}"')
                     attempt, _ = self.submit(
                         mode=mode, parts=selection, session_id="qa-" + mode + "-" + selection.replace(",", "-"),
@@ -174,6 +176,19 @@ class SpeakingStudioTests(TestCase):
                     self.assertEqual(bool(attempt.answers["part3"][0]), 3 in parts)
                     result = self.client.get(reverse("skill_result", args=[attempt.pk]))
                     self.assertEqual({row["part"] for row in result.context["speaking_answers"]}, set(parts))
+
+    def test_checkbox_defaults_and_native_form_submissions(self):
+        response = self.client.get(self.url)
+        self.assertEqual([choice["selected"] for choice in response.context["part_choices"]], [True, True, True])
+        self.assertContains(response, 'type="checkbox" name="parts"', count=3)
+        for selected in ([1], [2], [3], [1, 2], [1, 3], [2, 3], [1, 2, 3]):
+            for mode in ("practice", "simulation"):
+                with self.subTest(selected=selected, mode=mode):
+                    response = self.client.get(self.url, {"select_parts": "1", "parts": selected, "mode": mode})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.context["parts"], selected)
+                    self.assertEqual([int(c["value"]) for c in response.context["part_choices"] if c["selected"]], selected)
+        self.assertEqual(self.client.get(self.url, {"select_parts": "1"}).status_code, 400)
 
     def test_full_test_forces_simulation_and_links_the_actual_sitting(self):
         full = FullTest.objects.create(user=self.user, test_id=1011)
