@@ -257,10 +257,32 @@ def extract_preview(body, title, heading=None):
     table_count = len(body.select("table"))
     figure_count = len(body.select("img"))
     section_count = len(body.select("h2, h3, h4, h5, h6"))
+    structure = {"tables": table_count, "images": figure_count,
+                 "headings": section_count}
+    # For tabular lessons, preserve a small, complete table sample rather
+    # than flattening cells into prose. Share one quote budget with the title;
+    # never store both a separate prose quotation and a full table.
+    budget = max(0, min(20, 25 - len(title.split())))
+    for table in body.select("table"):
+        rows = []
+        spent = 0
+        for tr in table.select("tr"):
+            cells = [clean(cell.get_text(" ", strip=True))
+                     for cell in tr.find_all(["th", "td"], recursive=False)]
+            if not cells or len(cells) > 6:
+                break
+            words = sum(len(cell.split()) for cell in cells)
+            if spent + words > budget or len(rows) >= 3:
+                break
+            if rows and len(cells) != len(rows[0]):
+                break
+            rows.append(cells)
+            spent += words
+        if len(rows) >= 2 and len(rows[0]) >= 2:
+            return {"excerpt": "", "excerpt_truncated": True,
+                    "table_preview": rows, "structure": structure}
     result = extract_excerpt(body, title, heading)
-    return {**result, "structure": {"tables": table_count,
-                                   "images": figure_count,
-                                   "headings": section_count}}
+    return {**result, "structure": structure}
 
 
 def extract_excerpt(body, title, heading=None):
