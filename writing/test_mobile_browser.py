@@ -377,3 +377,60 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
                          "/training/reading/?skill=flow&exercise=f01"):
                 self.assert_width(path,width)
         self.assertEqual(self.errors,[])
+
+
+    def test_speaking_workshop_record_review_and_resume(self):
+        self.go("/training/?skill=Speaking")
+        p=self.page
+        self.assertIn("/training/speaking/",p.url)
+        self.assertEqual(p.locator("[data-sw-skill]").count(),18)
+        p.locator('[data-sw-skill="p1-past"] a').click()
+        self.assertEqual(p.locator("[data-sw-exercise]").count(),8)
+        p.locator("#sw-search").fill("yesterday evening")
+        self.assertEqual(p.locator("[data-sw-exercise]:visible").count(),1)
+        p.locator('[data-sw-exercise="x01"]').click()
+        p.locator("#sw-record").click()
+        p.wait_for_function("document.querySelector('#sw-clock').dataset.active === 'true'")
+        p.wait_for_timeout(700)
+        p.locator("#sw-finish").click()
+        p.wait_for_selector("#sw-playback")
+        p.wait_for_function("document.querySelector('#sw-record-status').textContent.includes('Recording saved')")
+        self.assertTrue(p.locator("#sw-audio").get_attribute("src").startswith("blob:"))
+        self.assertIn("Saved on this device",p.locator("#sw-clip-info").inner_text())
+        p.locator("#sw-answer").fill("Yesterday evening I go for a walk.")
+        p.route("**/training/speaking/review/",lambda route: route.fulfill(status=200,json={"review":{
+            "summary":"Use a past-tense verb.","checks":[{"criterion":"Uses the target technique appropriately","status":"partly","reason":"Change go to went."}],
+            "corrections":[{"original":"I go","replacement":"I went","reason":"Finished time."}],
+            "improved_answer":"Yesterday evening I went for a walk.","next_step":"Repeat the sentence."}}))
+        p.locator("#sw-feedback").click()
+        p.wait_for_selector("#sw-ai")
+        self.assertIn("I went",p.locator("#sw-ai-corrections").inner_text())
+        for checkbox in p.locator("[data-sw-check]").all():
+            checkbox.check()
+        p.locator("#sw-complete").click()
+        self.assertIn("Reviewed and saved",p.locator("#sw-review-status").inner_text())
+        self.go("/training/speaking/?skill=p1-past")
+        p.locator("#sw-status-filter").select_option("done")
+        self.assertEqual(p.locator("[data-sw-exercise]:visible").count(),1)
+        self.go("/training/speaking/?skill=p1-past&exercise=x01")
+        p.wait_for_selector("#sw-playback")
+        self.assertEqual(p.locator("#sw-answer").input_value(),"Yesterday evening I go for a walk.")
+        self.assertTrue(p.locator("#sw-ai").is_visible())
+        self.assertTrue(p.locator("#sw-history").is_visible())
+        self.go("/training/speaking/?skill=p1-past&exercise=x02")
+        p.wait_for_function("document.querySelector('#sw-record').disabled === false")
+        self.assertEqual(p.locator("#sw-answer").input_value(),"")
+        self.assertFalse(p.locator("#sw-playback").is_visible())
+        self.go("/training/speaking/?skill=p2-long-turn&exercise=x01")
+        p.locator("#sw-prep").click()
+        p.wait_for_function("document.querySelector('#sw-prep-clock').textContent !== '60s'")
+        p.locator("#sw-notes").fill("classmate; library; maths; confidence")
+        self.go("/training/speaking/?skill=p2-long-turn&exercise=x01")
+        self.assertEqual(p.locator("#sw-notes").input_value(),"classmate; library; maths; confidence")
+        for width in (320,390,1280):
+            for path in ("/training/speaking/","/training/speaking/?part=2",
+                         "/training/speaking/?part=3","/training/speaking/?part=0",
+                         "/training/speaking/?skill=topic-3","/training/speaking/?skill=p2-long-turn&exercise=x01",
+                         "/training/speaking/?skill=pron-final-sounds&exercise=x01"):
+                self.assert_width(path,width)
+        self.assertEqual(self.errors,[])
