@@ -124,6 +124,8 @@
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     else utterance.lang = 'en-GB';
     utterance.rate = simulation ? 1 : Number(speed.value);
+    var volume = document.getElementById('exam-listening-volume');
+    utterance.volume = volume ? Math.max(0, Math.min(1, Number(volume.value))) : 1;
     utterance.pitch = selectOne.value === selectTwo.value ? (speakerIndex % 2 ? 1.15 : 0.88) : 1;
     return utterance;
   }
