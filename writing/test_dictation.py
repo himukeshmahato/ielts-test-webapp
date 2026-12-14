@@ -42,7 +42,7 @@ class DictationWorkshopTests(TestCase):
         self.assertEqual(overview.status_code, 200)
         self.assertContains(overview, 'data-skill-card="Dictation"')
         self.assertContains(overview, reverse("dictation_workshop"))
-        listening = self.client.get(reverse("training"), {"skill": "Listening"})
+        listening = self.client.get(reverse("training"), {"skill": "Listening", "view": "lessons"})
         self.assertContains(listening, "Dictation &amp; Shadowing")
 
     def test_invalid_input_is_404(self):
