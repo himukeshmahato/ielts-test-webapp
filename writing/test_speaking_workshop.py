@@ -26,7 +26,7 @@ class SpeakingMicroContentTests(SimpleTestCase):
                 self.assertTrue(x["prompt"] and x["title"])
                 self.assertEqual(get_exercise(s["key"],x["id"])["skill"],s)
                 if s["kind"]!="topic":self.assertTrue(x["sample"])
-                if s["part"]==2:self.assertEqual(len(x["bullets"]),4)
+                if s["part"]==2:self.assertGreaterEqual(len(x["bullets"]),3)
         for item in exercises("p2-long-turn"):
             self.assertGreater(len(item["sample"].split()),115)
         self.assertIsNone(get_exercise("unknown","x01"))
@@ -39,7 +39,7 @@ class SpeakingMicroContentTests(SimpleTestCase):
                 for test in range(1,5):
                     source=build_speaking_test(book,test)
                     if part==2:
-                        expected.add((source["part2"]["topic"],tuple(source["part2"]["bullets"])))
+                        expected.add((source["part2"]["topic"],tuple(source["part2"]["bullets"])+((source["part2"]["closing"],) if source["part2"].get("closing") else ())))
                     else:expected.update((q,()) for q in source[f"part{part}"])
             actual=topic_bank(part)
             self.assertEqual(len(actual),len(expected))
