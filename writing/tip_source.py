@@ -42,7 +42,7 @@ def safe_url(href, base=ORIGIN):
                 or u.username or u.password or "%" in u.path
                 or ".." in u.path.split("/") or "\\" in u.path):
             return None
-        if not re.fullmatch(r"/[A-Za-z0-9_/-]*", u.path):
+        if u.path != "/robots.txt" and not re.fullmatch(r"/[A-Za-z0-9_/-]*", u.path):
             return None
         return urlunsplit(("https", "ieltsonlinetests.com", u.path.rstrip("/") or "/", u.query, ""))
     except (ValueError, TypeError):
@@ -137,7 +137,7 @@ def fetch_html(url, rules=None):
 
 def soup_for(html):
     soup = BeautifulSoup(html, "html.parser")
-    for node in soup.select("script, style, noscript, iframe, nav, footer, header, form, aside"):
+    for node in soup.select("script, style, noscript, iframe, nav, footer, form, aside"):
         node.decompose()
     return soup
 
