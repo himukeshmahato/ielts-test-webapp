@@ -27,6 +27,15 @@
 .sp-review #prep-timer,.sp-review #prep-count{display:none}
 .sp-review .sp-step{margin:12px 0;padding:12px 0;border-bottom:1px solid #a6a6a6}
 .sp-counts{font-size:.9em;opacity:.8}
+.sp-checks{display:grid;gap:12px;margin:16px 0}
+.sp-check{border:1px solid #a6a6a6;border-radius:10px;padding:14px}
+.sp-check h3{margin:0 0 8px}
+.sp-meter{width:100%;max-width:320px;height:12px;accent-color:#16a34a}
+.sp-check label{display:block;margin-top:10px}
+.sp-auto-settings{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:10px 0}
+.sp-auto-settings select{max-width:100%}
+#sp-listening-status{font-size:.9em;min-height:36px}
+#speaking-studio button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:700px){.sp-room{grid-template-columns:1fr}.sp-examiner{padding:12px}.sp-avatar{width:62px;height:62px;font-size:22px}}
 </style>
 <div id="speaking-studio" data-mode="{{ mode }}">
@@ -44,17 +53,33 @@
 
   <section class="card" id="sp-setup">
     <h2>Get ready for your interview</h2>
-    <p>A virtual examiner will guide you through the introduction, individual long turn and discussion. Use a quiet room and a headset if possible. A timed simulation has a 14-minute limit; practice mode lets you review and repeat questions.</p>
-    <div class="sp-tools">
-      <button type="button" class="button button-ghost" id="mic-test">Test microphone</button>
-      <label>Examiner voice <select id="sp-voice"><option value="">Default English voice</option></select></label>
-      <button type="button" class="button button-ghost" id="sp-preview">Preview voice</button>
+    <p>Check your headset before entering the interview. The virtual examiner will ask a question, listen while you speak, and automatically move on when you finish. No Next button is required in hands-free mode.</p>
+    <div class="sp-checks">
+      <section class="sp-check">
+        <h3>1. Headphone sound check</h3>
+        <p>Put on your headphones and set a comfortable volume. Play the two test tones, then confirm that you can hear them.</p>
+        <button type="button" class="button button-ghost" id="headphone-test">Play headphone test</button>
+        <p id="headphone-status" class="muted" role="status">Sound check not started.</p>
+        <label><input type="checkbox" id="headphone-confirm" disabled> I heard both test tones clearly.</label>
+      </section>
+      <section class="sp-check">
+        <h3>2. Microphone sound check</h3>
+        <p>Stay quiet for the first second, then say a short sentence when prompted. The meter checks your input level.</p>
+        <button type="button" class="button button-ghost" id="mic-test" disabled>Test microphone</button>
+        <p id="mic-status" class="muted" role="status">Complete the headphone check first.</p>
+        <progress class="sp-meter" id="mic-test-meter" max="100" value="0" aria-label="Microphone test level"></progress>
+      </section>
     </div>
-    <p id="mic-status" class="muted" role="status">Microphone not tested yet.</p>
-    <p><label><input type="checkbox" id="sp-recognize"> Use browser speech recognition to fill transcripts automatically (your browser may send speech to its recognition provider).</label></p>
-    <p><label><input type="checkbox" id="sp-auto-record"> Automatically start microphone recording after each examiner question.</label></p>
+    <div class="sp-tools">
+      <label>Examiner voice <select id="sp-voice"><option value="">Default English voice</option></select></label>
+      <button type="button" class="button button-ghost" id="sp-preview">Preview examiner voice</button>
+    </div>
+    <p><label><input type="checkbox" id="sp-auto-record" checked> Hands-free interview: record and advance automatically after each answer.</label></p>
+    <p><label><input type="checkbox" id="sp-recognize" checked> Transcribe my answers using browser speech recognition (your browser may send speech to its recognition provider).</label></p>
+    <p><label>Pause before moving on <select id="sp-silence"><option value="5" selected>5 seconds (recommended)</option><option value="7">7 seconds</option><option value="10">10 seconds</option></select></label></p>
+    <p class="muted" id="sp-ready-status" role="status">Complete both checks to start hands-free. You can turn off hands-free mode to practise manually.</p>
     <p class="muted">Recordings are available for playback during this session, but are not uploaded or saved in your history. Only submitted text is evaluated by your configured AI provider. Pronunciation cannot be scored from a transcript. If speech recognition is unavailable, type or correct the transcript.</p>
-    <button type="button" class="button button-large" id="sp-start">Start interview</button>
+    <button type="button" class="button button-large" id="sp-start" disabled>Start hands-free interview</button>
   </section>
 
   <form method="post" id="speaking-form" hidden>
@@ -71,6 +96,9 @@
         <p id="sp-status" class="sp-status" role="status" aria-live="polite"></p>
         <div id="sp-answer-clock" class="sp-clock" aria-label="Answer or preparation time">0:00</div>
         <p class="muted" id="sp-clock-caption">Answer time</p>
+        <progress class="sp-meter" id="sp-live-meter" max="100" value="0" aria-label="Live microphone level"></progress>
+        <p id="sp-listening-status" class="muted" aria-live="polite"></p>
+        <div class="sp-auto-settings"><label><input type="checkbox" id="sp-advance" checked> Auto-advance</label></div>
         <button type="button" class="button button-ghost" id="sp-replay">Hear question</button>
         <button type="button" class="button button-ghost" id="sp-mute">Mute examiner</button>
       </aside>
@@ -134,6 +162,12 @@
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const speech = window.speechSynthesis;
   const supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  const handsFreeSupported = supported && !!AudioContextClass && !!speech && !!window.SpeechSynthesisUtterance;
+  let audioContext = null, headphonesPlayed = false, micPassed = false, checking = false, tonePlaying = false;
+  let noiseGate = 0.012, handsFree = false, promptGap = 0;
+  let micCheckStream = null;
+  const INPUT_OPTIONS = {audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}};
   const titles = {"1":"Part 1 — Introduction and interview","2":"Part 2 — Individual long turn","3":"Part 3 — Discussion"};
   let index = 0, started = 0, finishedAt = 0, deadline = 0, phase = "idle";
   let prepUntil = 0, answerUntil = 0, active = null, pending = false, navigating = false;
@@ -154,6 +188,7 @@
   }
   function controls(){
     const locked=navigating||pending||phase==="stopping";
+    $("sp-advance").disabled=!handsFree||reviewing;
     $("sp-prev").disabled=locked||simulation||index===0;
     $("sp-next").disabled=locked||reviewing;
     $("sp-next").textContent=index===steps.length-1?"Finish interview":"Next question";
@@ -173,7 +208,7 @@
   }
   refreshVoices();
   if(speech) speech.addEventListener("voiceschanged",refreshVoices);
-  function cancelPrompt(){promptVersion++;clearTimeout(promptTimeout);if(speech)speech.cancel();}
+  function cancelPrompt(){promptVersion++;clearTimeout(promptTimeout);clearTimeout(promptGap);if(speech)speech.cancel();}
   function say(text, done){
     cancelPrompt();
     const version=promptVersion;
@@ -185,23 +220,30 @@
     if(voice){u.voice=voice;u.lang=voice.lang;}
     u.onend=finish;u.onerror=finish;
     promptTimeout=setTimeout(()=>{if(version===promptVersion){speech.cancel();finish();}},Math.max(12000,text.length*120));
-    try{speech.speak(u);}catch(e){finish();}
+    try{if(speech.paused)speech.resume();speech.speak(u);}catch(e){finish();}
   }
   function promptText(){
     const s=step(), p=part();
     let question=s.querySelector(".sp-question").textContent.trim();
     if(p==="2") question=s.querySelector(".cue-card").innerText.trim()+". You have one minute to prepare, followed by up to two minutes to speak.";
     const intro=p!==lastPart?({"1":"Hello. Let's start with some questions about you. ","2":"Now I'd like you to talk about a topic. ","3":"Let's discuss some related ideas in more detail. "}[p]):"";
-    lastPart=p;return intro+question;
+    const transition=lastPart===p&&handsFree?(index%3===0?"Thank you. ":""):"";
+    lastPart=p;return intro+transition+question;
   }
   function answerTime(){return part()==="2"?120:part()==="1"?30:55;}
   function beginAnswer(auto){
     if(reviewing||expired)return;
-    phase="answer";prepUntil=0;answerUntil=simulation||part()==="2"?Date.now()+answerTime()*1000:0;
+    phase="answer";prepUntil=0;
+    const automatic=auto&&handsFree&&!reviewing&&supported;
+    answerUntil=!automatic&&(simulation||part()==="2")?Date.now()+answerTime()*1000:0;
     $("sp-clock-caption").textContent="Answer time";
-    state("Your turn","Record your answer or type the transcript. Move on when finished.");
+    $("sp-listening-status").textContent="";
+    state(automatic?"Get ready":"Your turn",automatic?"The examiner has finished. Your microphone will start automatically.":"Record your answer or type the transcript. Move on when finished.");
     controls();
-    if(auto&&$("sp-auto-record").checked&&supported) startRecording(step());
+    if(automatic){
+      const expected=index;
+      promptGap=setTimeout(()=>{if(index===expected&&!reviewing&&!expired&&!navigating&&phase==="answer")startRecording(step());},350);
+    }
   }
   function beginPrep(){
     if(reviewing||active||pending||phase==="prep"||expired)return;
@@ -212,6 +254,7 @@
   function ask(){
     if(reviewing||expired)return;
     phase="prompt";prepUntil=answerUntil=0;
+    $("sp-listening-status").textContent="Microphone is off while the examiner speaks.";
     state("Examiner speaking","Listen to the question, then respond.");
     controls();
     say(promptText(),()=>{
@@ -230,15 +273,74 @@
     const group=steps.filter(s=>s.dataset.part===part());
     $("sp-position").textContent="Question "+(group.indexOf(step())+1)+" of "+group.length+" · "+(index+1)+"/"+steps.length;
     phase="answer";state("Your turn","Ready when you are.");sync();controls();
-    if(speak)ask();
+    if(speak)ask();else if(handsFree)beginAnswer(true);
   }
   function stopStream(stream){if(stream)stream.getTracks().forEach(t=>t.stop());}
+  async function getAudioContext(){
+    if(!AudioContextClass)throw Error("Audio analysis unavailable");
+    if(!audioContext||audioContext.state==="closed")audioContext=new AudioContextClass();
+    if(audioContext.state==="suspended")await audioContext.resume();
+    return audioContext;
+  }
+  function makeMeter(ctx,stream){
+    const source=ctx.createMediaStreamSource(stream), analyser=ctx.createAnalyser();
+    analyser.fftSize=1024;source.connect(analyser);
+    const samples=new Float32Array(analyser.fftSize);
+    return {read(){analyser.getFloatTimeDomainData(samples);let sum=0;for(let i=0;i<samples.length;i++)sum+=samples[i]*samples[i];return Math.sqrt(sum/samples.length);},
+      close(){try{source.disconnect();analyser.disconnect();}catch(e){}}};
+  }
+  const level=rms=>Math.min(100,Math.round(rms*450));
+  function stopDetector(a){
+    if(a.detectorTimer)clearInterval(a.detectorTimer);
+    if(a.meter)a.meter.close();
+    a.detectorTimer=null;a.meter=null;
+    $("sp-live-meter").value=0;$("sp-listening-status").textContent="";
+  }
+  function monitorAnswer(a){
+    const startedAt=Date.now();
+    let lastSample=startedAt, lastVoice=startedAt, run=0, voiced=0, hasSpeech=false, quietNotice=false, prompted=false;
+    a.detectorTimer=setInterval(()=>{
+      if(active!==a||a.stopPromise||navigating||reviewing||expired)return;
+      const now=Date.now(), delta=Math.max(0,Math.min(200,now-lastSample));lastSample=now;
+      let rms;
+      try{rms=a.meter.read();}catch(e){stopDetector(a);state("Manual control","Microphone level monitoring stopped. Use Finish answer to continue.");return;}
+      $("sp-live-meter").value=level(rms);
+      if(rms>=noiseGate){
+        run+=delta;voiced+=delta;
+        if(run>=150){lastVoice=now;if(voiced>=450&&!hasSpeech){hasSpeech=true;state("Listening","Keep speaking naturally. The examiner will wait until you finish.");}}
+      }else{run=0;}
+      const silenceSeconds=Math.max(Number($("sp-silence").value)||5,part()==="2"?7:5);
+      const autoAdvance=handsFree&&$("sp-advance").checked;
+      if(!autoAdvance){
+        $("sp-listening-status").textContent="Auto-advance off. Press Finish answer when ready.";
+        return;
+      }
+      if(!hasSpeech){
+        if(now-startedAt>=10000&&!prompted){prompted=true;state("Waiting for your answer","Take your time. Please begin speaking when ready.");}
+        $("sp-listening-status").textContent="Waiting for your voice…";
+        // Never interpret initial silence as a completed answer. In practice, stop
+        // after a long silence instead of skipping; timed tests retain their limits.
+        if(!simulation&&now-startedAt>=30000){
+          answerUntil=0;stopRecording().then(()=>state("No speech detected","Please check your microphone, then record again or continue manually."));
+        }
+        return;
+      }
+      const remaining=Math.ceil((silenceSeconds*1000-(now-lastVoice))/1000);
+      if(now-lastVoice>=1000&&run<150){
+        quietNotice=true;$("sp-listening-status").textContent="Paused — moving on in "+Math.max(0,remaining)+"s. Continue speaking to stay on this question.";
+      }else if(quietNotice||run>=150){quietNotice=false;$("sp-listening-status").textContent="Voice detected — listening.";}
+      if(now-lastVoice>=silenceSeconds*1000&&run<150){
+        state("Answer complete","Thank you. Moving to the next question.");
+        move(index+1);
+      }
+    },100);
+  }
   function stopRecording(){
     const a=active;if(!a)return Promise.resolve();
     if(a.stopPromise)return a.stopPromise;
-    phase="stopping";controls();
+    phase="stopping";stopDetector(a);clearTimeout(a.recRestart);controls();
     a.stopPromise=new Promise(resolve=>{
-      let mediaDone=false,recognitionDone=!a.recognition,settled=false;
+      let mediaDone=false,recognitionDone=!a.recognition||!a.recRunning,settled=false;
       let timeout;
       function complete(){
         if(settled||!mediaDone||!recognitionDone)return;
@@ -255,7 +357,7 @@
         phase=reviewing?"review":"answer";state(reviewing?"Review":"Your turn","Recording stopped. Review or continue.");sync();controls();resolve();
       }
       a.recorder.onstop=()=>{mediaDone=true;complete();};
-      if(a.recognition){a.recognition.onend=()=>{recognitionDone=true;complete();};try{a.recognition.stop();}catch(e){recognitionDone=true;}}
+      if(a.recognition&&a.recRunning){a.recognition.onend=()=>{recognitionDone=true;complete();};try{a.recognition.stop();}catch(e){recognitionDone=true;}}
       timeout=setTimeout(()=>{mediaDone=recognitionDone=true;try{if(a.recognition)a.recognition.abort();}catch(e){}complete();},2500);
       try{if(a.recorder.state!=="inactive")a.recorder.stop();else mediaDone=true;}catch(e){mediaDone=true;}
       complete();
@@ -267,25 +369,35 @@
     pending=true;controls();state("Microphone","Requesting microphone access…");
     let stream;
     try{
-      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      stream=await navigator.mediaDevices.getUserMedia(INPUT_OPTIONS);
       if(navigating||expired||(!reviewing&&step()!==s)){stopStream(stream);return;}
       cancelPrompt();
-      const a={step:s,stream,recorder:new MediaRecorder(stream),chunks:[],recognition:null,stopPromise:null};
+      const a={step:s,stream,recorder:new MediaRecorder(stream),chunks:[],recognition:null,recRunning:false,recRestart:0,stopPromise:null,meter:null,detectorTimer:null};
       a.recorder.ondataavailable=e=>{if(e.data.size)a.chunks.push(e.data);};
-      a.recorder.onerror=()=>stopRecording();
+      a.recorder.onerror=()=>stopRecording().then(()=>state("Recording interrupted","Try recording again or type your transcript."));
       a.recorder.start();active=a;
+      if(handsFree&&!reviewing){
+        try{a.meter=makeMeter(await getAudioContext(),stream);}catch(e){$("sp-listening-status").textContent="Level detection unavailable. Use Finish answer to continue.";}
+      }
       if(Recognition&&$("sp-recognize").checked){
         const rec=new Recognition();a.recognition=rec;rec.lang="en-GB";rec.continuous=true;rec.interimResults=false;
-        let fresh="";
+        let fresh="", retries=0, fatal=false;
         rec.onresult=e=>{for(let j=e.resultIndex;j<e.results.length;j++){if(e.results[j].isFinal)fresh+=(fresh?" ":"")+e.results[j][0].transcript;}if(fresh){textBox(s).value=fresh.trim();sync();}};
-        rec.onerror=()=>{state("Recording","Audio is recording, but transcription is unavailable. Edit the transcript manually.");};
-        rec.onend=()=>{if(a.recognition===rec&&!a.stopPromise)a.recognition=null;};
-        try{rec.start();}catch(e){a.recognition=null;}
+        rec.onerror=e=>{if(e.error!=="no-speech"&&e.error!=="aborted"){fatal=true;state("Recording","Audio is recording, but transcription is unavailable. Review or edit your transcript later.");}};
+        function launchRecognition(){try{a.recRunning=true;rec.start();}catch(e){a.recRunning=false;fatal=true;}}
+        rec.onend=()=>{a.recRunning=false;if(active===a&&!a.stopPromise&&!fatal&&!navigating&&retries<3){retries++;a.recRestart=setTimeout(()=>{if(active===a&&!a.stopPromise&&!navigating)launchRecognition();},250);}};
+        launchRecognition();
       }
-      phase="recording";s.querySelector(".record-btn").textContent="Stop recording";s.querySelector(".record-btn").classList.add("sp-recording");
-      if(!reviewing&&part()==="2"&&!answerUntil)answerUntil=Date.now()+120000;
-      state("Recording","Speak naturally. Stop recording or choose the next question when ready.");
-    }catch(e){stopStream(stream);state("Microphone unavailable","Allow microphone access or type your answer.");}
+      phase="recording";s.querySelector(".record-btn").textContent=handsFree&&!reviewing?"Finish answer & continue":"Stop recording";s.querySelector(".record-btn").classList.add("sp-recording");
+      if(!reviewing&&(simulation||part()==="2")&&!answerUntil)answerUntil=Date.now()+answerTime()*1000;
+      state("Listening",handsFree&&!reviewing?"Speak when ready. The examiner will listen until you finish.":"Speak naturally. Stop recording or choose the next question when ready.");
+      if(a.meter)monitorAnswer(a);
+      else if(handsFree&&!reviewing)$("sp-listening-status").textContent="Voice detection unavailable. Finish the answer manually.";
+    }catch(e){
+      if(active&&active.stream===stream){await stopRecording();}else stopStream(stream);
+      state("Microphone unavailable","Allow microphone access, record again, or type your answer.");
+      if(simulation||part()==="2")answerUntil=Date.now()+answerTime()*1000;
+    }
     finally{pending=false;controls();}
   }
   async function move(target){
@@ -312,23 +424,82 @@
   steps.forEach((s,i)=>{
     const b=document.createElement("button");b.type="button";b.textContent=String(i+1);b.title=titles[s.dataset.part];b.addEventListener("click",()=>move(i));$("sp-jump").append(b);
     textBox(s).addEventListener("input",sync);
-    s.querySelector(".record-btn").addEventListener("click",()=>active&&active.step===s?stopRecording():startRecording(s));
+    s.querySelector(".record-btn").addEventListener("click",()=>active&&active.step===s?(handsFree&&!reviewing?move(index+1):stopRecording()):startRecording(s));
     s.querySelector("audio").addEventListener("play",()=>{steps.forEach(other=>{if(other!==s)other.querySelector("audio").pause();});});
   });
-  $("sp-start").addEventListener("click",()=>{
+  function readyControls(){
+    const wantsAuto=$("sp-auto-record").checked;
+    const heard=headphonesPlayed&&$("headphone-confirm").checked;
+    $("headphone-test").disabled=tonePlaying||checking||!AudioContextClass;
+    $("headphone-confirm").disabled=!headphonesPlayed||tonePlaying||checking;
+    $("mic-test").disabled=!supported||!heard||tonePlaying||checking||!AudioContextClass;
+    $("sp-preview").disabled=tonePlaying||checking;
+    $("sp-start").disabled=checking||tonePlaying||wantsAuto&&(!handsFreeSupported||!heard||!micPassed);
+    $("sp-start").textContent=wantsAuto?"Start hands-free interview":"Start manual interview";
+    $("sp-ready-status").textContent=wantsAuto?(heard&&micPassed?"Both checks passed. Start the interview when ready.":"Complete the headphone and microphone checks to start."):"Manual mode is available without a sound check.";
+  }
+  $("headphone-test").addEventListener("click",async()=>{
+    if(tonePlaying||checking)return;
+    tonePlaying=true;headphonesPlayed=false;micPassed=false;$("headphone-confirm").checked=false;
+    $("mic-test-meter").value=0;$("mic-status").textContent="Complete the headphone check first.";
+    readyControls();cancelPrompt();
+    $("headphone-status").textContent="Playing two gentle tones…";
+    try{
+      const ctx=await getAudioContext(), now=ctx.currentTime;
+      for(let i=0;i<2;i++){
+        const oscillator=ctx.createOscillator(), gain=ctx.createGain(), start=now+0.1+i*0.75;
+        oscillator.type="sine";oscillator.frequency.value=i?660:440;
+        gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(0.055*Number($("sp-volume").value),start+0.03);
+        gain.gain.setValueAtTime(0.055*Number($("sp-volume").value),start+0.35);gain.gain.linearRampToValueAtTime(0,start+0.42);
+        oscillator.connect(gain);
+        if(ctx.createStereoPanner){const pan=ctx.createStereoPanner();pan.pan.value=i?0.85:-0.85;gain.connect(pan);pan.connect(ctx.destination);}
+        else gain.connect(ctx.destination);
+        oscillator.start(start);oscillator.stop(start+0.45);
+      }
+      await new Promise(resolve=>setTimeout(resolve,1550));
+      headphonesPlayed=true;$("headphone-status").textContent="Test complete. Confirm that you heard both tones. The browser cannot tell whether you used headphones or speakers.";
+    }catch(e){$("headphone-status").textContent="Sound playback unavailable. Check the browser audio settings or use manual mode.";}
+    finally{tonePlaying=false;readyControls();}
+  });
+  $("headphone-confirm").addEventListener("change",()=>{micPassed=false;$("mic-status").textContent=$("headphone-confirm").checked?"Ready for the microphone test.":"Complete the headphone check first.";readyControls();});
+  $("mic-test").addEventListener("click",async()=>{
+    if(!supported||checking||tonePlaying||!$("headphone-confirm").checked)return;
+    checking=true;micPassed=false;readyControls();cancelPrompt();
+    let meter=null,timer=0;
+    try{
+      const ctx=await getAudioContext();micCheckStream=await navigator.mediaDevices.getUserMedia(INPUT_OPTIONS);
+      meter=makeMeter(ctx,micCheckStream);
+      const quiet=[], speaking=[];const begin=Date.now();
+      $("mic-status").textContent="Stay quiet for one second…";
+      await new Promise(resolve=>{
+        timer=setInterval(()=>{
+          const elapsed=Date.now()-begin, rms=meter.read();
+          $("mic-test-meter").value=level(rms);
+          if(elapsed<1000)quiet.push(rms);
+          else {speaking.push(rms);$("mic-status").textContent="Now say: I am ready for my speaking test.";}
+          if(elapsed>=4500){clearInterval(timer);resolve();}
+        },100);
+      });
+      quiet.sort((a,b)=>a-b);const baseline=quiet[Math.floor(quiet.length/2)]||0;
+      noiseGate=Math.max(0.009,Math.min(0.045,baseline*2.8+0.004));
+      micPassed=baseline<0.035&&speaking.filter(v=>v>noiseGate*1.1).length>=4;
+      $("mic-status").textContent=micPassed?"Microphone passed. Your voice is being detected.":baseline>=0.035?"Background noise is too high. Try again in a quieter place.":"No clear voice detected. Check microphone selection or move closer, then retry.";
+    }catch(e){$("mic-status").textContent="Microphone unavailable or permission denied. Check browser settings, or choose manual mode.";}
+    finally{clearInterval(timer);if(meter)meter.close();stopStream(micCheckStream);micCheckStream=null;checking=false;$("mic-test-meter").value=0;readyControls();}
+  });
+  $("sp-auto-record").addEventListener("change",readyControls);
+  $("sp-start").addEventListener("click",async()=>{
+    if(started||$("sp-start").disabled)return;
+    handsFree=$("sp-auto-record").checked&&handsFreeSupported&&micPassed&&$("headphone-confirm").checked;
+    if(handsFree){try{await getAudioContext();}catch(e){$("sp-ready-status").textContent="Audio could not start. Retry the checks or choose manual mode.";return;}}
     if(started)return;started=Date.now();deadline=started+840000;
+    $("sp-advance").checked=handsFree;$("sp-advance").disabled=!handsFree;
     $("clock-label").textContent=simulation?"Time remaining":"Elapsed time";
     $("sp-setup").hidden=true;form.hidden=false;show(0);
   });
-  $("mic-test").addEventListener("click",async()=>{
-    if(!supported){$("mic-status").textContent="Audio recording is unavailable in this browser. Typed transcripts still work.";return;}
-    $("mic-test").disabled=true;$("sp-start").disabled=true;
-    try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stopStream(stream);$("mic-status").textContent="Microphone access is ready.";}
-    catch(e){$("mic-status").textContent="Microphone access was denied or no device was found.";}
-    finally{$("mic-test").disabled=false;$("sp-start").disabled=false;}
-  });
-  if(!supported){$("sp-auto-record").disabled=true;$("mic-status").textContent="Audio recording is not supported; use typed transcripts.";}
-  if(!Recognition)$("sp-recognize").disabled=true;
+  if(!handsFreeSupported){$("sp-auto-record").checked=false;$("sp-auto-record").disabled=true;$("mic-status").textContent="Hands-free audio is unavailable in this browser. Try Chrome or Edge, or use manual mode.";}
+  if(!Recognition){$("sp-recognize").checked=false;$("sp-recognize").disabled=true;}
+  readyControls();
   $("sp-preview").addEventListener("click",()=>say("Hello. I will be your virtual speaking examiner today.",()=>{}));
   $("sp-replay").addEventListener("click",()=>{if(!active&&!reviewing&&phase!=="prep")ask();});
   $("sp-mute").addEventListener("click",()=>{muted=!muted;$("sp-mute").textContent=muted?"Unmute examiner":"Mute examiner";if(muted&&phase==="prompt"){cancelPrompt();if(part()==="2"&&!prepared)beginPrep();else beginAnswer(true);}});
@@ -345,8 +516,12 @@
     const now=Date.now(), elapsed=Math.floor((now-started)/1000);
     $("time-used").value=elapsed;$("timer").textContent=fmt(simulation?Math.ceil((deadline-now)/1000):elapsed);
     if(simulation&&now>=deadline){expired=true;cancelPrompt();if(!pending&&!navigating)openReview();return;}
-    if(prepUntil){const left=Math.ceil((prepUntil-now)/1000);$("sp-answer-clock").textContent=fmt(left);if(left<=0){$("prep-count").textContent="Time to speak";beginAnswer(true);}return;}
-    if(answerUntil){const left=Math.ceil((answerUntil-now)/1000);$("sp-answer-clock").textContent=fmt(left);if(left<=0&&!pending&&!navigating){answerUntil=0;if(simulation)move(index+1);else{stopRecording();state("Time complete","Your two-minute speaking time has ended. Continue when ready.");}}}
+    if(prepUntil){const left=Math.ceil((prepUntil-now)/1000);$("sp-answer-clock").textContent=fmt(left);if(left<=0){
+      prepUntil=0;$("prep-count").textContent="Time to speak";
+      if(handsFree){phase="prompt";state("Examiner speaking","Preparation has ended.");controls();say("Please begin speaking now.",()=>beginAnswer(true));}
+      else beginAnswer(false);
+    }return;}
+    if(answerUntil){const left=Math.ceil((answerUntil-now)/1000);$("sp-answer-clock").textContent=fmt(left);if(left<=0&&!pending&&!navigating){answerUntil=0;if(simulation||handsFree&&$("sp-advance").checked)move(index+1);else{stopRecording().then(()=>state("Time complete","Your two-minute speaking time has ended. Continue when ready."));}}}
     else $("sp-answer-clock").textContent="—";
   },250);
   let submitting=false;
@@ -360,7 +535,7 @@
     submitting=true;cancelPrompt();$("time-used").value=Math.floor(((finishedAt||Date.now())-started)/1000);
     form.submit();
   });
-  window.addEventListener("pagehide",()=>{cancelPrompt();if(active){try{if(active.recognition)active.recognition.abort();}catch(e){}stopStream(active.stream);}recordings.forEach(url=>URL.revokeObjectURL(url));});
+  window.addEventListener("pagehide",()=>{cancelPrompt();stopStream(micCheckStream);if(active){stopDetector(active);clearTimeout(active.recRestart);try{if(active.recognition)active.recognition.abort();}catch(e){}stopStream(active.stream);}if(audioContext&&audioContext.state!=="closed")audioContext.close().catch(()=>{});recordings.forEach(url=>URL.revokeObjectURL(url));});
   sync();controls();
 })();
 </script>
