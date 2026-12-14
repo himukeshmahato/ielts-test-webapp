@@ -50,6 +50,18 @@
 .th-scoreline{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}
 .th-small{font-size:.88rem}
 @media(max-width:800px){.th-layout{grid-template-columns:1fr}.th-sidebar{position:static;max-height:220px}.th-hero{align-items:flex-start}.th-filters label{display:block}.th-passage{max-height:380px}}
+.th-theory{margin:18px 0;padding:14px 0;border-top:1px solid var(--border);min-width:0}
+.th-theory h3{margin:0 0 8px}.th-theory h4{margin:18px 0 8px}
+.th-theory p{line-height:1.65}
+.th-theory-table{max-width:100%;overflow-x:auto;margin:14px 0}
+.th-theory-table table{min-width:525px;width:100%;border-collapse:collapse;table-layout:fixed;font-size:.91rem}
+.th-theory-table th,.th-theory-table td{white-space:normal;overflow-wrap:anywhere;text-align:left;vertical-align:top;padding:10px}
+.th-theory-table thead th:first-child{width:24%}
+.th-theory-table thead th:nth-child(2){width:34%}
+.th-mistake{border-left:3px solid var(--orange,#b45309);padding:2px 12px;margin-bottom:14px}
+.th-mistake p{margin:6px 0}
+.th-practice-heading{margin:20px 0 5px}
+@media(max-width:600px){.th-theory-table table{min-width:500px}.th-theory-table th,.th-theory-table td{padding:9px}}
 </style>
 <div id="training-hub">
   <section class="card th-hero">
@@ -122,8 +134,37 @@
     </aside>
     <div>
       <section class="card">
-        <p class="th-kicker">{{ module.skill }} · Focused drill</p>
+        <p class="th-kicker">{{ module.skill }} · {% if theory %}Theory and practice{% else %}Focused drill{% endif %}</p>
         <h2>{{ module.title }}</h2>
+        {% if theory %}
+        <section class="th-theory" aria-labelledby="th-theory-heading">
+          <div class="th-quiz-head"><h3 id="th-theory-heading">1. Theory and examples</h3><a href="#th-starter-quiz">Go to practice ↓</a></div>
+          <p class="th-small muted">Original study explanations · reference reading below</p>
+          <p>{{ theory.intro }}</p>
+          <div class="table-wrap th-theory-table" role="region" aria-label="Theory and example table" tabindex="0">
+            <table class="table"><thead><tr><th scope="col">{% if theory.kind == "grammar" %}Rule{% else %}Word / phrase{% endif %}</th><th scope="col">{% if theory.kind == "grammar" %}Explanation{% else %}Meaning{% endif %}</th><th scope="col">Example</th></tr></thead>
+              <tbody>{% for row in theory.rows %}<tr><th scope="row">{{ row.term }}</th><td>{{ row.meaning }}</td><td>{{ row.example }}</td></tr>{% endfor %}</tbody>
+            </table>
+          </div>
+          <h4>Common mistake</h4>
+          {% for error in theory.mistakes %}
+          <div class="th-mistake"><p><strong>Incorrect:</strong> {{ error.wrong }}</p><p><strong>Correct:</strong> {{ error.right }}</p><p class="muted">{{ error.reason }}</p></div>
+          {% endfor %}
+          <p><a href="{{ theory.source }}" target="_blank" rel="noopener noreferrer">Read the complete related lesson on IELTS Online Tests ↗</a></p>
+        </section>
+        {% endif %}
+        {% if supplied_reading %}
+        <section class="th-theory" id="supplied-reading" aria-labelledby="supplied-heading">
+          <h3 id="supplied-heading">{{ supplied_reading.title }}</h3>
+          <p class="th-small muted">Complete passage and table supplied by you · IELTS Online Tests</p>
+          <p><strong>{{ supplied_reading.intro }}</strong></p>
+          <div class="table-wrap th-theory-table" role="region" aria-label="Complete supplied vocabulary table" tabindex="0">
+            <table class="table"><thead><tr>{% for col in supplied_reading.columns %}<th scope="col">{{ col }}</th>{% endfor %}</tr></thead>
+            <tbody>{% for row in supplied_reading.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+          </div>
+          <p><a href="{{ supplied_reading.source }}" target="_blank" rel="noopener noreferrer">Original publisher page ↗</a></p>
+        </section>
+        {% endif %}
         <p><strong>Strategy:</strong> {{ module.tip }}</p>
         <p><a href="{% url 'training_tips' %}?skill={{ module.skill }}">More tips and original source articles ↗</a></p>
         {% if module.context %}<div class="th-context">{{ module.context }}</div>{% endif %}
@@ -161,6 +202,7 @@
         </figure>
         {% endif %}
         <div id="th-starter-audio"></div>
+        {% if theory %}<h3 class="th-practice-heading">2. Practise what you learned</h3>{% endif %}
         <div id="th-starter-quiz"></div>
         <div id="th-open-drill"></div>
       </section>
@@ -208,6 +250,7 @@
       <span class="th-kicker">{{ lesson.skill }}</span>
       <h3>{{ lesson.title }}</h3>
       <p>{{ lesson.tip }}</p>
+      {% if lesson.theory %}<p class="th-small muted">Theory · examples · practice</p>{% endif %}
       <p class="th-progress muted" data-lesson-progress="{{ lesson.id }}"></p>
       <a class="button button-ghost" href="{% url 'training' %}?module={{ lesson.id }}">Start lesson</a>
     </article>
