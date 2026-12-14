@@ -30,6 +30,10 @@
 .tip-body .tip-source{font-size:.76rem;line-height:1.5;color:var(--muted);margin:16px 0 0}
 .tip-body .tip-source a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 @media(max-width:600px){.tip-article summary{padding:12px}.tip-body{padding:4px 13px 15px}}
+.tip-table-preview{max-width:100%;overflow-x:auto;margin:12px 0}
+.tip-table-preview[hidden]{display:none}
+.tip-table-preview table{min-width:350px;table-layout:auto;width:100%}
+.tip-table-preview th,.tip-table-preview td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
 </style>
 <section class="tip-reader" aria-labelledby="tips-heading">
   <h1 id="tips-heading">Tips &amp; Tricks</h1>
@@ -58,6 +62,7 @@
       <div class="tip-body">
         <p class="tip-excerpt" data-source-excerpt aria-live="polite" hidden></p>
         <p class="tip-excerpt-label" data-source-status role="status"></p>
+        <div class="table-wrap tip-table-preview" data-source-table hidden role="region" aria-label="Short source table preview" tabindex="0"></div>
         <p class="tip-excerpt-label" data-source-structure hidden></p>
         <button type="button" class="button button-small button-ghost" data-source-retry hidden>Retry preview</button>
         <a class="button button-small" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Open complete article ↗</a>
@@ -95,7 +100,13 @@
         excerpt.textContent=data.excerpt||"";
         if(data.excerpt_truncated&&data.excerpt)excerpt.textContent+="…";
         excerpt.hidden=!data.excerpt;
-        status.textContent=data.excerpt?"Short source preview — the complete article is linked below.":"Read the full original article below.";
+        var tableWrap=article.querySelector("[data-source-table]"), rows=data.table_preview;
+        tableWrap.replaceChildren();tableWrap.hidden=true;
+        if(Array.isArray(rows)&&rows.length>1&&rows.every(function(row){return Array.isArray(row)&&row.length===rows[0].length;})){
+          var table=document.createElement("table"),head=document.createElement("thead"),body=document.createElement("tbody");table.className="table";
+          rows.forEach(function(cells,i){var row=document.createElement("tr");cells.forEach(function(value){var cell=document.createElement(i===0?"th":"td");if(i===0)cell.scope="col";cell.textContent=String(value);row.append(cell);});(i===0?head:body).append(row);});table.append(head,body);tableWrap.append(table);tableWrap.hidden=false;
+        }
+        status.textContent=!tableWrap.hidden?"Short original table preview — full table at source.":data.excerpt?"Short source preview — the complete article is linked below.":"Read the full original article below.";
         var meta=article.querySelector("[data-source-structure]"), s=data.structure||{}, parts=[];
         if(Number.isInteger(s.tables)&&s.tables>0)parts.push(s.tables+" table"+(s.tables===1?"":"s"));
         if(Number.isInteger(s.images)&&s.images>0)parts.push(s.images+" illustration"+(s.images===1?"":"s"));
