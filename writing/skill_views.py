@@ -328,7 +328,7 @@ def speaking_test(request, test_id):
     if full is not None and full.test_id != test_id:
         raise Http404("This speaking test does not belong to the full test")
     mode = "simulation" if full else _parse_mode(request)
-    parts = [1, 2, 3] if mode == "simulation" else _parse_parts(request, "speaking")
+    parts = [1, 2, 3] if full else _parse_parts(request, "speaking")
 
     if request.method == "POST":
         try:
@@ -364,9 +364,13 @@ def speaking_test(request, test_id):
             return _next_full_step(full)
         return redirect("skill_result", pk=attempt.pk)
 
+    duration = speaking_studio.practice_duration(request, mode, parts)
     return render(request, "writing/speaking.html", {
         "test": test,
         "mode": mode, "parts": parts,
+        "part_choices": speaking_studio.part_choices(parts),
+        "duration_seconds": duration,
+        "duration_label": f"{duration // 60}:{duration % 60:02d}",
         "meta": skills.SKILL_META["speaking"],
         "full": full,
         "speaking_config": {
@@ -375,7 +379,7 @@ def speaking_test(request, test_id):
             "part1": test["part1"], "part2": test["part2"], "part3": test["part3"],
             "sessionKey": speaking_studio.session_key(request.user.pk, test_id, mode, parts, full.pk if full else None),
             "fullId": full.pk if full else None,
-            "durationSeconds": speaking_studio.practice_duration(request, mode),
+            "durationSeconds": duration,
             "fresh": request.GET.get("fresh") == "1",
         },
     })
