@@ -2,7 +2,21 @@
    microphone request occurs here. Browser speech recognition is opt-in. */
 (function (root) {
   'use strict';
-  var databasePromise = null;
+  var databasePromise = null, levelContext = null;
+  // Reuse a context unlocked by the setup button's actual click. Creating a
+  // fresh AudioContext after each async microphone request can leave it
+  // suspended by browser autoplay rules even while MediaRecorder works.
+  function prepareLevels() {
+    var Context = root.AudioContext || root.webkitAudioContext;
+    if (!Context) return Promise.resolve(false);
+    try {
+      if (!levelContext || levelContext.state === 'closed') levelContext = new Context();
+      var context = levelContext;
+      if (context.state === 'suspended' || context.state === 'interrupted')
+        return Promise.resolve(context.resume()).then(function () { return context.state === 'running'; }).catch(function () { return false; });
+      return Promise.resolve(context.state === 'running');
+    } catch (_) { return Promise.resolve(false); }
+  }
   var DATABASE = 'ielts-speaking-recordings-v1';
   var STORE = 'clips';
   var MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
@@ -11,9 +25,10 @@
     if (databasePromise) return databasePromise;
     databasePromise = new Promise(function (resolve, reject) {
       if (!root.indexedDB) { reject(new Error('Browser recording storage is unavailable.')); return; }
-      var request, unavailable = false;
+      var request, unavailable = false, openTimeout;
+      openTimeout = root.setTimeout(function () { unavailable = true; reject(new Error('Recording storage did not open in time.')); }, 1200);
       try { request = root.indexedDB.open(DATABASE, 1); }
-      catch (error) { reject(error); return; }
+      catch (error) { root.clearTimeout(openTimeout); reject(error); return; }
       request.onupgradeneeded = function () {
         var db = request.result;
         if (!db.objectStoreNames.contains(STORE)) {
@@ -21,10 +36,10 @@
           store.createIndex('sessionKey', 'sessionKey', {unique: false});
         }
       };
-      request.onerror = function () { unavailable = true; reject(request.error || new Error('Recording storage could not open.')); };
-      request.onblocked = function () { unavailable = true; reject(new Error('Close other practice tabs and try recording storage again.')); };
+      request.onerror = function () { root.clearTimeout(openTimeout); unavailable = true; reject(request.error || new Error('Recording storage could not open.')); };
+      request.onblocked = function () { root.clearTimeout(openTimeout); unavailable = true; reject(new Error('Close other practice tabs and try recording storage again.')); };
       request.onsuccess = function () {
-        var db = request.result;
+        var db = request.result; root.clearTimeout(openTimeout);
         if (unavailable) { db.close(); return; }
         db.onversionchange = function () { db.close(); databasePromise = null; };
         resolve(db);
@@ -36,7 +51,7 @@
   function transaction(mode, operation) {
     return database().then(function (db) {
       return new Promise(function (resolve, reject) {
-        var tx, request, value;
+        var tx, request, value, timeout;
         try { tx = db.transaction(STORE, mode); request = operation(tx.objectStore(STORE)); }
         catch (error) { reject(error); return; }
         if (request) {
@@ -45,8 +60,9 @@
         }
         // A successful put request is not a durable save until its entire
         // transaction commits (e.g. a quota failure can still abort it).
-        tx.oncomplete = function () { resolve(value); };
-        tx.onabort = tx.onerror = function () { reject(tx.error || new Error('Recording storage was not saved.')); };
+        timeout = root.setTimeout(function () { try { tx.abort(); } catch (_) {} reject(new Error('Recording storage timed out.')); }, 1200);
+        tx.oncomplete = function () { root.clearTimeout(timeout); resolve(value); };
+        tx.onabort = tx.onerror = function () { root.clearTimeout(timeout); reject(tx.error || new Error('Recording storage was not saved.')); };
       });
     });
   }
@@ -79,7 +95,7 @@
     var sessionKey = String(options.sessionKey || '');
     if (!sessionKey || sessionKey.length > 250) throw new Error('A scoped recording session key is required.');
     var memory = new Map(), urls = new Map();
-    var active = null, generation = 0, released = false, state = 'idle';
+    var active = null, generation = 0, released = false, state = 'idle', calibratedDevice = '';
     var Recognition = root.SpeechRecognition || root.webkitSpeechRecognition;
 
     function emit(name, value) {
@@ -119,37 +135,46 @@
     }
     function meter(run) {
       var Context = root.AudioContext || root.webkitAudioContext;
-      if (!Context || !root.requestAnimationFrame) return;
+      if (!Context) return;
       try {
-        var context = new Context();
-        var analyser = context.createAnalyser(); analyser.fftSize = 512;
+        if (!levelContext || levelContext.state === 'closed') levelContext = new Context();
+        var context = levelContext;
+        var analyser = context.createAnalyser(); analyser.fftSize = 1024;
         var input = context.createMediaStreamSource(run.stream); input.connect(analyser);
-        var samples = new Uint8Array(analyser.fftSize);
-        run.meter = {context: context, analyser: analyser, input: input, frame: null};
-        if (context.state === 'suspended') context.resume().catch(function () {});
-        var lastDraw = 0;
-        function draw(timestamp) {
-          if (!run.meter || run.finished || active !== run) return;
-          if (timestamp - lastDraw >= 80) {
-            lastDraw = timestamp; analyser.getByteTimeDomainData(samples);
-            var sum = 0;
-            for (var i = 0; i < samples.length; i += 1) { var n = (samples[i] - 128) / 128; sum += n * n; }
-            emit('onLevel', Math.min(1, Math.sqrt(sum / samples.length) * 3));
+        var floats = new Float32Array(analyser.fftSize), bytes = new Uint8Array(analyser.fftSize);
+        run.meter = {context: context, analyser: analyser, input: input, timer: null};
+        prepareLevels();
+        var missed = 0;
+        function draw() {
+          if (!run.meter || run.finished || run.stopRequested || active !== run) return;
+          if (context.state && context.state !== 'running') {
+            if (++missed === 10) emit('onLevelStatus', {available: false, message: 'Audio level detection is suspended. Finish answer remains available.'});
+            return;
           }
-          if (run.meter) run.meter.frame = root.requestAnimationFrame(draw);
+          if (missed >= 10) emit('onLevelStatus', {available: true});
+          missed = 0;
+          try {
+            var sum = 0, i, n;
+            if (typeof analyser.getFloatTimeDomainData === 'function') {
+              analyser.getFloatTimeDomainData(floats);
+              for (i = 0; i < floats.length; i++) { n = floats[i]; sum += n * n; }
+              emit('onLevel', Math.min(1, Math.sqrt(sum / floats.length) * 3));
+            } else {
+              analyser.getByteTimeDomainData(bytes);
+              for (i = 0; i < bytes.length; i++) { n = (bytes[i] - 128) / 128; sum += n * n; }
+              emit('onLevel', Math.min(1, Math.sqrt(sum / bytes.length) * 3));
+            }
+          } catch (_) { emit('onLevelStatus', {available: false, message: 'Microphone level detection is unavailable. Use Finish answer.'}); }
         }
-        run.meter.frame = root.requestAnimationFrame(draw);
-      } catch (_) {
-        // A partially constructed meter must not leave an AudioContext open.
-        if (context) { try { var closing = context.close(); if (closing && closing.catch) closing.catch(function () {}); } catch (_) {} }
-      }
+        run.meter.timer = root.setInterval(draw, 80);
+      } catch (_) { emit('onLevelStatus', {available: false, message: 'Microphone level detection could not start. Use Finish answer.'}); }
     }
     function cleanupMeter(run) {
       if (!run.meter) return;
       var m = run.meter; run.meter = null;
-      if (m.frame !== null && root.cancelAnimationFrame) root.cancelAnimationFrame(m.frame);
+      if (m.timer !== null) root.clearInterval(m.timer);
       try { m.input.disconnect(); m.analyser.disconnect(); } catch (_) {}
-      try { var closing = m.context.close(); if (closing && closing.catch) closing.catch(function () {}); } catch (_) {}
+      // The shared context remains unlocked, with no microphone attached.
       emit('onLevel', 0);
     }
     function cleanupStream(run) {
@@ -183,10 +208,12 @@
       recognition.lang = run.settings.language || 'en-GB';
       recognition.continuous = true; recognition.interimResults = true;
       recognition.onstart = function () { if (!run.finished && run.recognition === recognition) transcript(run, 'listening'); };
+      recognition.onspeechstart = function () { if (!run.finished && !run.stopRequested && run.recognition === recognition) emit('onSpeech', {questionKey: run.questionKey}); };
       recognition.onresult = function (event) {
         if (run.finished || run.recognition !== recognition) return;
         for (var i = event.resultIndex; i < event.results.length; i += 1) {
           var result = event.results[i], text = result[0] && result[0].transcript ? result[0].transcript.trim() : '';
+          if (text && !run.stopRequested && !result.isFinal) emit('onSpeech', {questionKey: run.questionKey});
           if (result.isFinal) { run.finalSegments.set(i, text); run.interimSegments.delete(i); }
           else if (!run.finalSegments.has(i)) run.interimSegments.set(i, text);
         }
@@ -324,9 +351,15 @@
     }
     function stop() { generation += 1; return stopRun(active); }
     function acquire(run, ticket) {
-      root.navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}).then(function (stream) {
+      var constraints = {echoCancellation: true, noiseSuppression: true, autoGainControl: false};
+      if (calibratedDevice && run.kind !== 'test') constraints.deviceId = {exact: calibratedDevice};
+      root.navigator.mediaDevices.getUserMedia({audio: constraints}).then(function (stream) {
         if (run.cancelled || released || generation !== ticket || active !== run) { stopTracks(stream); return; }
         run.stream = stream;
+        if (run.kind === 'test' && stream.getAudioTracks) {
+          var track = stream.getAudioTracks()[0], settings = track && track.getSettings ? track.getSettings() : {};
+          calibratedDevice = settings.deviceId || '';
+        }
         try { run.recorder = chooseRecorder(stream); }
         catch (error) {
           cleanupStream(run); settleStarted(run, null, error); completeRun(run, null);
@@ -467,5 +500,9 @@
       get state() { return state; },
     };
   }
-  root.IELTSSpeakingRecorder = {create: create};
+  root.IELTSSpeakingRecorder = {create: create, prepareLevels: prepareLevels};
+  if (root.addEventListener) root.addEventListener('pagehide', function () {
+    if (levelContext && levelContext.state !== 'closed') { try { Promise.resolve(levelContext.close()).catch(function () {}); } catch (_) {} }
+    levelContext = null;
+  });
 })(window);
