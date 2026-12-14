@@ -1,0 +1,47 @@
+name: Live publisher parser diagnostics
+on:
+  push:
+    branches: [repair-source-previews]
+    paths: ['.github/workflows/source-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install beautifulsoup4==4.14.3
+      - name: Inspect source article markup
+        run: |
+          python - <<'PY'
+          from writing import tip_source as s
+          from bs4 import BeautifulSoup
+          for category, path in [
+              ('Reading','/reading-tips/how-learn-new-word-effectively'),
+              ('Writing','/writing-tips/tips-ielts-writing'),
+              ('Listening','/listening-tips/how-crack-section-1-ielts-listening'),
+              ('Speaking','/speaking-tips'),('Grammar','/ielts-grammar')]:
+              url=s.ORIGIN+path
+              try:
+                  html=s.fetch_html(url)
+                  soup=BeautifulSoup(html,'html.parser')
+                  print(category, 'bytes',len(html))
+                  print('headings',[(n.name,n.get('class'),s.clean(n.get_text(' ',strip=True))[:180]) for n in soup.select('h1,h2,h3,h4')[:14]])
+                  if category in ('Speaking','Grammar'):
+                      print('listing candidates',len(s.parse_listing(html,url)))
+                      print('article link count',sum(bool(s.article_url(a.get('href'),url)) for a in soup.select('a[href]')))
+                      continue
+                  slug=path.rsplit('/',1)[-1]
+                  for h in soup.select('h1,h2,h3,h4'):
+                      if h.find('a',href=True): continue
+                      print('heading structure',h.name,h.get('class'),[(n.name,n.get('id'),n.get('class'),len(n.select('p'))) for n in list(h.parents)[:6]])
+                  print('body selectors',[(sel,len(soup.select(sel))) for sel in s.BODY_SELECTORS])
+                  for p in soup.select('p')[:15]:
+                      print('paragraph structure',len(p.get_text(' ',strip=True)),[(n.name,n.get('id'),n.get('class')) for n in list(p.parents)[:4]])
+              except Exception as exc:
+                  print(category,type(exc).__name__,str(exc))
+          PY
