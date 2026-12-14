@@ -83,6 +83,8 @@ def _link_full(full, skill, attempt):
     """Attach a finished skill attempt to its full test."""
     if full is None:
         return
+    if getattr(attempt, "test_id", full.test_id) != full.test_id:
+        return
     setattr(full, skill, attempt)
     full.refresh_overall()
     full.save()
@@ -90,9 +92,8 @@ def _link_full(full, skill, attempt):
 
 def _next_full_step(full):
     """Where to send the user next inside a full test."""
-    bands = full.skill_bands()
     for skill in SKILL_ORDER:
-        if bands[skill] is None:
+        if getattr(full, skill + "_id") is None:
             if skill == "writing":
                 return redirect(f"/mock/{full.test_id}/?full={full.pk}")
             return redirect(
@@ -237,11 +238,11 @@ def skill_test(request, skill, test_id):
         "full": full,
         "duration_minutes": meta["minutes"] if len(parts) == len(groups)
         else max(5, round(meta["minutes"] * len(parts) / len(groups))),
-        "practice_answers_json": json.dumps(practice_answers),
+        "practice_answers_json": json.dumps(practice_answers).replace("<", "\\u003c"),
         "script_json": json.dumps({
             str(section["index"]): section["script"]
             for section in sections
-        }) if skill == "listening" else "{}",
+        }).replace("<", "\\u003c") if skill == "listening" else "{}",
     })
 
 

@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
-from . import skill_views, soc_dashboard, views
+from . import skill_views, soc_dashboard, views, book_views
 
 urlpatterns = [
     # Public pages
@@ -41,6 +41,8 @@ urlpatterns = [
 
     # Exam library: Listening / Reading / Speaking + full tests
     path("library/", skill_views.library, name="library"),
+    path("books/", book_views.books, name="books"),
+    path("books/<int:book>/<int:test_id>/<str:skill>/", book_views.book_exam, name="book_exam"),
     path("library/speaking/<int:test_id>/", skill_views.speaking_test,
          name="speaking_test"),
     path("library/<str:skill>/<int:test_id>/", skill_views.skill_test,

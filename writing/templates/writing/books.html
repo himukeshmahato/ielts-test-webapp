@@ -1,0 +1,44 @@
+{% extends "writing/base.html" %}
+{% block title %}My Cambridge books | IELTS Practice Studio{% endblock %}
+{% block content %}
+<h1>My Cambridge IELTS books</h1>
+<p class="subtitle">Personal Academic practice workspace for volumes 1–21. Choose a book, test and skill.</p>
+<section class="card">
+  <h2>Use your own materials</h2>
+  <p>Open a PDF and, for Listening, the matching authorized audio file. Your files remain on this device; no Cambridge question, recording or PDF is distributed by this app. Import an answer key from your own copy to mark Reading and Listening. For Writing and Speaking, enter the task and your response to request AI feedback.</p>
+  <p><a href="https://www.cambridgeone.org/" target="_blank" rel="noopener noreferrer">Cambridge One resource bank</a> ·
+  <a href="https://www.cambridge.org/elt/insightielts/test.htm" target="_blank" rel="noopener noreferrer">Cambridge free sample test with four MP3 recordings</a> ·
+  <a href="https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test" target="_blank" rel="noopener noreferrer">Official IELTS free samples</a> ·
+  <a href="https://takeielts.britishcouncil.org/prepare/ielts-free-practice-mock-tests/academic/listening" target="_blank" rel="noopener noreferrer">British Council listening practice</a></p>
+  <label>Find a book <input type="search" id="book-filter" placeholder="e.g. 21" autocomplete="off"></label>
+</section>
+{% for book in books %}
+<details class="card book-collection" data-book="{{ book }}" {% if forloop.first %}open{% endif %}>
+  <summary style="cursor:pointer;font-weight:700;font-size:1.15rem;padding:.35rem">Cambridge IELTS {{ book }} <small class="muted">· 4 practice slots</small></summary>
+  <div class="skill-cards">
+    {% for test_id in tests %}
+    <article class="skill-card" style="border-top:4px solid #2563eb">
+      <h3>{% if book == 12 %}Test {{ test_id|add:"4" }}{% else %}Test {{ test_id }}{% endif %}</h3>
+      {% for skill in skills %}
+      <p><strong>{{ skill|title }}</strong><br>
+      <a href="{% url 'book_exam' book test_id skill %}?mode=simulation">Simulation</a> ·
+      <a href="{% url 'book_exam' book test_id skill %}?mode=practice">Practice</a></p>
+      {% endfor %}
+    </article>
+    {% endfor %}
+  </div>
+</details>
+{% endfor %}
+<p class="muted">Book 12 uses printed test numbers 5–8; other books are indexed by their four test positions. Check your PDF edition; some scans may omit pages. Book slots are workspaces, not bundled examination papers.</p>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById("book-filter").addEventListener("input", function(){
+  const q=this.value.trim();
+  document.querySelectorAll(".book-collection").forEach(el => {
+    el.hidden=!!q && !el.dataset.book.includes(q);
+    if(q && !el.hidden) el.open=true;
+  });
+});
+</script>
+{% endblock %}

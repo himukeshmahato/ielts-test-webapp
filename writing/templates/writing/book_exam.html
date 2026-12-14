@@ -1,0 +1,117 @@
+{% extends "writing/base.html" %}
+{% load static %}
+{% block title %}{{ title }} | {{ skill|title }}{% endblock %}
+{% block content %}
+<div class="test-chrome">
+  <span class="test-chrome-title">{{ title }} · {{ skill|title }} · {{ mode|title }}</span>
+  <span class="test-timer" id="book-timer" aria-live="off">{{ minutes }}:00</span>
+  <button class="button button-small" type="button" id="book-start">Start timer</button>
+  <a href="{% url 'books' %}">Library</a>
+</div>
+<div id="book-workspace" data-storage="{{ storage_key }}" data-skill="{{ skill }}" data-mode="{{ mode }}" data-minutes="{{ minutes }}" data-book="{{ book }}" data-test="{{ test_id }}">
+<section class="card">
+  <h2>Source materials</h2>
+  <p class="muted">Choose the original PDF on your device. It is displayed locally, not uploaded. Page hints are available for the inspected editions of books 19 and 21.</p>
+  <label>PDF <input type="file" id="book-pdf" accept="application/pdf,.pdf"></label>
+  <label>PDF page <input type="number" id="book-page" value="{{ page }}" min="1" max="3000" style="max-width:7rem"></label>
+  <button type="button" id="book-page-go" class="button button-small">Go to page</button>
+  <button type="button" id="book-key-page" class="button button-small button-ghost" data-page="{{ key_page }}">Answer key page</button>
+  {% if pages.task2 %}<button type="button" class="button button-small button-ghost" id="book-task2-page" data-page="{{ pages.task2 }}">Task 2 page</button>{% endif %}
+  <a id="book-pdf-open" target="_blank" rel="noopener noreferrer" hidden>Open PDF in another tab</a>
+  {% if skill == "listening" %}
+  <p>Use the corresponding audio from your authorized copy. Do not use audio belonging to another test.</p>
+  <label>Listening audio (choose a full test or multiple ordered tracks) <input type="file" id="book-audio" accept="audio/*,.mp3,.m4a,.wav" multiple></label>
+  <label>Track <select id="book-track"></select></label>
+  <audio id="book-player" controls preload="metadata" style="width:100%"></audio>
+  <p class="muted">Practice permits seeking and replay. Simulation plays the selected tracks in order once; use your PDF to follow questions.</p>
+  <p><a href="https://www.cambridgeone.org/" target="_blank" rel="noopener noreferrer">Get book audio via Cambridge One</a> · <a href="https://www.cambridge.org/elt/insightielts/test.htm" target="_blank" rel="noopener noreferrer">Free official Cambridge sample MP3s (separate test)</a></p>
+  {% endif %}
+</section>
+<div class="book-split">
+  <section class="card book-source-pane">
+    <h2>Original test paper</h2>
+    <iframe title="Your local test paper" id="book-frame" hidden style="width:100%;height:72vh;border:0"></iframe>
+    <p id="book-pdf-hint" class="muted">Select a PDF above to view its original questions, figures and diagrams.</p>
+  </section>
+  <section class="card book-answer-pane">
+  {% if skill == "listening" or skill == "reading" %}
+    <h2>Answer sheet <span id="book-count" class="muted">0/40</span></h2>
+    <div id="book-chips" class="book-chips"></div>
+    <div class="book-answer-grid">
+      {% for n in numbers %}
+      <label for="book-q-{{ n }}">{{ n }} <input id="book-q-{{ n }}" data-question="{{ n }}" autocomplete="off" spellcheck="false" maxlength="120"></label>
+      {% endfor %}
+    </div>
+    <label>Notes <textarea id="book-notes" rows="4" placeholder="Notes for this test"></textarea></label>
+    <button type="button" class="button" id="book-submit">Finish &amp; review</button>
+    <div id="book-review" {% if mode == "simulation" %}hidden{% endif %}>
+      <h3>Answer key and review</h3>
+      <p>After finishing, paste your answer key as 40 lines (one per question), or numbered lines such as <code>1. answer</code>. Separate alternatives with <code>/</code>. For paired answers accepted in either order use a line such as <code>21&amp;22: B, D</code>. Or import a compatible private JSON pack.</p>
+      <label>Answer key <textarea id="book-key" rows="8" placeholder="1. example&#10;2. TRUE"></textarea></label>
+      <label>Import key pack <input id="book-key-file" type="file" accept="application/json,.json"></label>
+      <button type="button" class="button" id="book-mark">Mark answers</button>
+      <p id="book-score" role="status" aria-live="polite"></p>
+      <div id="book-solutions"></div>
+    </div>
+  {% elif skill == "writing" %}
+    <h2>Writing editor</h2>
+    <p>Enter the question from your PDF. Task 1 AI needs the numerical data or process/map facts in text to check accuracy; it cannot see the local PDF.</p>
+    <form method="post" id="book-ai-form">{% csrf_token %}
+      <input type="hidden" name="time_used_seconds" id="book-time-used" value="0">
+      <label>Evaluate <select name="task_number" id="book-task"><option value="both">Both tasks · 60 min</option><option value="1">Task 1 · 20 min</option><option value="2">Task 2 · 40 min</option></select></label>
+      <div id="book-writing1">
+        <h3>Task 1</h3>
+        <label>Question <textarea name="prompt1" rows="3" maxlength="12000" data-save></textarea></label>
+        <label>Chart/diagram facts for AI <textarea name="chart_data" rows="4" maxlength="12000" data-save placeholder="Enter labels, units and values, or map/process stages"></textarea></label>
+        <label>Response <textarea name="essay_task1" rows="10" maxlength="15000" data-save data-count="book-words1"></textarea></label>
+        <p id="book-words1" class="muted">0 words (150 minimum)</p>
+      </div>
+      <div id="book-writing2">
+        <h3>Task 2</h3>
+        <label>Question <textarea name="prompt2" rows="4" maxlength="12000" data-save></textarea></label>
+        <label>Response <textarea name="essay_task2" rows="14" maxlength="15000" data-save data-count="book-words2"></textarea></label>
+        <p id="book-words2" class="muted">0 words (250 minimum)</p>
+      </div>
+      <p class="muted">Submitting sends only the entered question, facts and essay to your selected AI provider, and saves your attempt in your account.</p>
+      <button class="button" type="submit">Submit for AI assessment</button>
+    </form>
+  {% else %}
+    <h2>Speaking studio</h2>
+    <p>Use the three speaking parts in your book. Enter the questions, record your responses, and review or correct the transcript. Pronunciation is not scored without an acoustic assessment.</p>
+    <form method="post" id="book-ai-form">{% csrf_token %}
+      <label>Speaking questions / cue card <textarea name="speaking_prompt" rows="6" maxlength="12000" required data-save>{{ speaking_prompt|default:"" }}</textarea></label>
+      <div class="record-row">
+        <button type="button" class="button button-ghost" id="book-read-prompt">Read questions aloud</button>
+        <button type="button" class="button button-ghost" id="book-prep">1 min preparation</button>
+        <button type="button" class="button button-ghost" id="book-long-turn">2 min long turn</button>
+        <span id="book-speaking-clock" class="test-timer"></span>
+        <button type="button" class="button" id="book-record">Record response</button>
+      </div>
+      <audio id="book-recording" controls hidden style="width:100%"></audio>
+      <a id="book-download-recording" download="speaking-response.webm" hidden>Save recording locally</a>
+      <p id="book-record-status" class="muted" role="status"></p>
+      <label>Transcript (include Part 1, 2 and 3 labels) <textarea name="speaking_answer" id="book-speaking-answer" rows="15" maxlength="24000" required data-save>{{ speaking_answer|default:"" }}</textarea></label>
+      <p class="muted">Browser speech recognition may use your browser's speech service. Only the transcript and questions go to the configured AI provider on submission.</p>
+      <button class="button" type="submit">Evaluate transcript</button>
+    </form>
+    {% if error %}<p class="notice notice-error">{{ error }}</p>{% endif %}
+    {% if speaking_feedback %}
+      <h3>Transcript assessment</h3>
+      <p>{{ speaking_feedback.summary }}</p>
+      {% for name, value in speaking_feedback.criteria.items %}
+        <p><strong>{{ name|title }}:</strong> {% if value.band is not None %}{{ value.band }}{% else %}Not assessed{% endif %} — {{ value.reason }}</p>
+      {% endfor %}
+      <h4>Priority improvements</h4>
+      <ul>{% for item in speaking_feedback.priority_fixes %}<li>{{ item }}</li>{% endfor %}</ul>
+    {% endif %}
+  {% endif %}
+  <p class="muted" id="book-save-status" role="status">Drafts are stored in this browser, not shared between devices.</p>
+  <button type="button" id="book-reset" class="button button-small button-ghost">Reset local draft</button>
+  </section>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<link rel="stylesheet" href="{% static 'writing/books.css' %}">
+<script src="{% static 'writing/books.js' %}" defer></script>
+{% endblock %}

@@ -86,6 +86,7 @@
     </div>
     {% endfor %}
   </div>
+  {% if feedback.transcript_estimate is not None %}<p><strong>Transcript-only coaching estimate:</strong> {{ feedback.transcript_estimate|floatformat:1 }} (not an overall IELTS Speaking band).</p>{% endif %}
   {% if feedback.pronunciation_note %}
     <p class="muted">{{ feedback.pronunciation_note }}</p>
   {% endif %}

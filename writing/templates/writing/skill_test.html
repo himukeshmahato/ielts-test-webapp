@@ -32,8 +32,8 @@
       </select>
     </label>
   </div>
-  <p class="muted" id="audio-status">Audio is read aloud by your browser.
-  Use headphones. The transcript appears on the results page.</p>
+  <p class="muted" id="audio-status">Original practice scripts are read by your browser's synthetic voices (not Cambridge recordings). In simulation, parts play in order once. Use headphones.</p>
+  <p><a href="{% url 'books' %}">For Cambridge's original recordings, open My Cambridge books with your authorized audio.</a></p>
 </div>
 {% endif %}
 
@@ -166,6 +166,32 @@
   var duration = {{ duration_minutes }} * 60;
   var simulation = "{{ mode }}" === "simulation";
   var started = Date.now();
+  var draftKey = "ielts-skill-v2:{{ user.pk }}:{{ skill }}:{{ test.id }}:{{ mode }}:{{ parts|join:',' }}{% if full %}:{{ full.pk }}{% endif %}";
+  var draft = {};
+  try { draft = JSON.parse(localStorage.getItem(draftKey) || "{}"); } catch (e) {}
+  if (draft.started) started = draft.started;
+  form.querySelectorAll("input[name^='q_'], select[name^='q_']").forEach(function(field){
+    var value = (draft.answers || {})[field.name];
+    if (value !== undefined) {
+      if (field.type === "radio") field.checked = field.value === value;
+      else field.value = value;
+    }
+  });
+  var savedNotes = document.getElementById("notepad-text");
+  if (savedNotes) savedNotes.value = draft.notes || "";
+  function saveDraft(){
+    var answers = {};
+    form.querySelectorAll("input[name^='q_'], select[name^='q_']").forEach(function(field){
+      if (field.type !== "radio" || field.checked) answers[field.name] = field.value;
+    });
+    try { localStorage.setItem(draftKey, JSON.stringify({started:started,answers:answers,notes:savedNotes.value})); } catch(e) {}
+  }
+  function clearDraft(){try {localStorage.removeItem(draftKey);} catch(e){}}
+  form.addEventListener("input",saveDraft);
+  form.addEventListener("change",saveDraft);
+  savedNotes.addEventListener("input",saveDraft);
+  form.addEventListener("submit",clearDraft);
+  saveDraft();
   var timerEl = document.getElementById("timer");
   var timeUsed = document.getElementById("time-used");
 
@@ -186,6 +212,7 @@
     timerEl.classList.toggle("timer-low", simulation && remaining < 300);
     if (simulation && remaining <= 0) {
       clearInterval(clock);
+      clearDraft();
       form.submit();
     }
   }
@@ -246,6 +273,7 @@
     reviewModal.hidden = true;
   });
   document.getElementById("review-submit").addEventListener("click", function () {
+    clearDraft();
     form.submit();
   });
 
@@ -296,6 +324,13 @@
   var scripts = {{ script_json|safe }};
   var status = document.getElementById("audio-status");
   var speaking = false;
+  var partSelect = document.getElementById("audio-part");
+  var playedParts = new Set();
+  if (simulation) {
+    document.getElementById("audio-pause").disabled = true;
+    document.getElementById("audio-speed").disabled = true;
+    partSelect.disabled = true;
+  }
 
   function pickVoice() {
     var voices = window.speechSynthesis.getVoices()
@@ -303,6 +338,11 @@
     return voices[0] || null;
   }
   function playPart(part) {
+    if (!("speechSynthesis" in window)) {
+      status.textContent = "Speech playback is unavailable in this browser."; return;
+    }
+    if (simulation && playedParts.has(String(part))) return;
+    if (simulation) playedParts.add(String(part));
     window.speechSynthesis.cancel();
     var lines = scripts[String(part)] || [];
     var speed = parseFloat(document.getElementById("audio-speed").value);
@@ -316,6 +356,10 @@
         utterance.onend = function () {
           speaking = false;
           status.textContent = "Part " + part + " finished.";
+          if (simulation && partSelect.selectedIndex + 1 < partSelect.options.length) {
+            partSelect.selectedIndex += 1;
+            playPart(partSelect.value);
+          }
         };
       }
       window.speechSynthesis.speak(utterance);
@@ -324,6 +368,9 @@
     status.textContent = "Playing Part " + part + "...";
   }
   document.getElementById("audio-play").addEventListener("click", function () {
+    if (!("speechSynthesis" in window)) { status.textContent = "Speech playback unavailable."; return; }
+    if (simulation && speaking) return;
+    if (simulation && playedParts.has(partSelect.value)) return;
     if (window.speechSynthesis.paused) {
       window.speechSynthesis.resume();
       status.textContent = "Playing...";
@@ -332,18 +379,18 @@
     playPart(document.getElementById("audio-part").value);
   });
   document.getElementById("audio-pause").addEventListener("click", function () {
-    if (window.speechSynthesis.speaking) {
+    if ("speechSynthesis" in window && window.speechSynthesis.speaking) {
       window.speechSynthesis.pause();
       status.textContent = "Paused.";
     }
   });
   document.getElementById("audio-part").addEventListener("change", function () {
-    window.speechSynthesis.cancel();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     speaking = false;
     status.textContent = "Press Play for Part " + this.value + ".";
   });
   window.addEventListener("beforeunload", function () {
-    window.speechSynthesis.cancel();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   });
   {% endif %}
 })();

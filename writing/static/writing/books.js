@@ -1,0 +1,177 @@
+(() => {
+"use strict";
+const $=id=>document.getElementById(id), root=$("book-workspace");
+if(!root)return;
+const {storage,skill,mode,book,test}=root.dataset, simulation=mode==="simulation";
+const fields=[...root.querySelectorAll("[data-question],[data-save]")], notes=$("book-notes"), keyBox=$("book-key");
+let draft={};try{draft=JSON.parse(localStorage.getItem(storage)||"{}")||{}}catch(_){}
+const task=$("book-task");if(task && ["both","1","2"].includes(draft.task))task.value=draft.task;
+let started=Number(draft.started)||0, finished=!!draft.finished, baseMinutes=Number(root.dataset.minutes);
+function minutes(){return task?(task.value==="1"?20:task.value==="2"?40:60):baseMinutes}
+function fieldKey(f){return f.dataset.question||f.name}
+fields.forEach(f=>{if(!f.value && typeof draft.fields?.[fieldKey(f)]==="string")f.value=draft.fields[fieldKey(f)]});
+if(notes)notes.value=draft.notes||"";if(keyBox)keyBox.value=draft.key||"";
+function save(){
+ try{
+ localStorage.setItem(storage,JSON.stringify({fields:Object.fromEntries(fields.map(f=>[fieldKey(f),f.value])),notes:notes?.value||"",key:keyBox?.value||"",started,finished,task:task?.value}));
+ $("book-save-status").textContent="Local draft saved.";
+ }catch(_){$("book-save-status").textContent="Local storage unavailable; keep this tab open."}
+}
+function refresh(){
+ const qs=fields.filter(f=>f.dataset.question);
+ if($("book-count"))$("book-count").textContent=qs.filter(f=>f.value.trim()).length+"/40";
+ qs.forEach(f=>{const chip=$("book-chip-"+f.dataset.question);if(chip)chip.classList.toggle("done",!!f.value.trim())});
+ fields.filter(f=>f.dataset.count).forEach(f=>{$(f.dataset.count).textContent=(f.value.trim()?f.value.trim().split(/\s+/).length:0)+" words ("+(f.dataset.count.endsWith("1")?150:250)+" minimum)"});
+}
+if($("book-chips"))fields.filter(f=>f.dataset.question).forEach(f=>{
+ const a=document.createElement("a");a.id="book-chip-"+f.dataset.question;a.href="#"+f.id;a.textContent=f.dataset.question;a.addEventListener("click",()=>f.focus());$("book-chips").append(a);
+});
+function finish(){
+ finished=true;
+ if($("book-review")){$("book-review").hidden=false;fields.filter(f=>f.dataset.question).forEach(f=>f.readOnly=simulation)}
+ if($("book-player"))$("book-player").pause();
+ $("book-start").disabled=true;$("book-start").textContent="Finished";save();
+}
+function tick(){
+ const elapsed=started?Math.max(0,Math.floor((Date.now()-started)/1000)):0;
+ if($("book-time-used"))$("book-time-used").value=elapsed;
+ const sec=simulation?Math.max(0,minutes()*60-elapsed):elapsed;
+ $("book-timer").textContent=Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
+ if(simulation&&started&&sec===0&&!finished){finish();if($("book-ai-form"))$("book-save-status").textContent="Time is up. Submit your saved response for feedback."}
+}
+$("book-start").addEventListener("click",()=>{if(!started){started=Date.now();save()}$("book-start").disabled=true;tick()});
+if(started)$("book-start").disabled=true;
+if(finished)finish();
+if(task){
+ const syncTask=()=>{$("book-writing1").hidden=task.value==="2";$("book-writing2").hidden=task.value==="1";tick();save()};
+ task.addEventListener("change",()=>{if(started&&!finished){task.value=draft.task||"both";return}draft.task=task.value;syncTask()});syncTask();
+ if(started)task.disabled=true;
+ $("book-ai-form").addEventListener("submit",()=>{task.disabled=false;save()});
+}
+root.addEventListener("input",()=>{refresh();save()});refresh();tick();setInterval(tick,1000);
+$("book-reset").addEventListener("click",()=>{if(confirm("Clear your saved responses, key and timer for this workspace?")){try{localStorage.removeItem(storage)}catch(_){}location.reload()}});
+let pdfUrl=null;
+function goPage(){
+ if(!pdfUrl)return;
+ const page=Math.max(1,Math.min(3000,Number($("book-page").value)||1));
+ const url=pdfUrl+"#page="+page;
+ $("book-frame").src=url;$("book-frame").hidden=false;$("book-pdf-hint").hidden=true;
+ $("book-pdf-open").href=url;$("book-pdf-open").hidden=false;
+}
+$("book-pdf").addEventListener("change",e=>{
+ const f=e.target.files[0];if(!f)return;
+ if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(f);goPage();
+});
+$("book-page-go").addEventListener("click",goPage);
+["book-key-page","book-task2-page"].forEach(id=>$(id)?.addEventListener("click",()=>{if(simulation&&!finished&&id==="book-key-page"){alert("Finish the test before opening the answer key.");return}$("book-page").value=$(id).dataset.page;goPage()}));
+const player=$("book-player"), track=$("book-track");let audioUrls=[], played=new Set(), position=0, correcting=false;
+function selectTrack(i){
+ if(!audioUrls[i])return;position=0;player.src=audioUrls[i];track.value=String(i);
+}
+if(player){
+ $("book-audio").addEventListener("change",e=>{
+  player.pause();audioUrls.forEach(URL.revokeObjectURL);played.clear();track.replaceChildren();
+  const fs=[...e.target.files];audioUrls=fs.map(f=>URL.createObjectURL(f));
+  fs.forEach((f,i)=>{const o=document.createElement("option");o.value=i;o.textContent=f.name;track.append(o)});
+  if(fs.length)selectTrack(0);
+ });
+ track.addEventListener("change",()=>selectTrack(Number(track.value)));
+ player.addEventListener("play",()=>{if(simulation&&(finished||played.has(track.value))){player.pause();return}if(simulation){track.disabled=true;if(!started)$("book-start").click()}});
+ player.addEventListener("timeupdate",()=>{if(!player.seeking&&!correcting)position=player.currentTime});
+ player.addEventListener("seeking",()=>{if(simulation&&Math.abs(player.currentTime-position)>1){correcting=true;player.currentTime=position}});
+ player.addEventListener("seeked",()=>{correcting=false});
+ player.addEventListener("ratechange",()=>{if(simulation&&player.playbackRate!==1)player.playbackRate=1});
+ player.addEventListener("ended",()=>{played.add(track.value);if(simulation&&!finished&&Number(track.value)+1<audioUrls.length){selectTrack(Number(track.value)+1);player.play().catch(()=>{})}});
+}
+function normalize(v){
+ return String(v||"").normalize("NFKC").toLowerCase().trim().replace(/not\s*given/g,"not given").replace(/\s+/g," ").replace(/[’‘]/g,"'");
+}
+function variants(s){
+ return String(s).split(/\s*\/\s*/).flatMap(x=>{
+  const m=x.match(/^(.*?)\(([^()]*)\)(.*)$/);
+  if(!m)return [normalize(x)];
+  return [...variants(m[1]+m[3]),...variants(m[1]+m[2]+m[3])];
+ }).filter(Boolean);
+}
+function parseKey(text){
+ const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean), expected={}, pairs=[];
+ let next=1;
+ for(const line of lines){
+  let m=line.match(/^(\d{1,2})\s*&\s*(\d{1,2})\s*[:.)-]\s*(.+)$/);
+  if(m){
+   const nums=[Number(m[1]),Number(m[2])], values=m[3].split(/\s*,\s*/);
+   if(values.length!==2||nums[1]!==nums[0]+1||nums[0]<1||nums[1]>40||nums.some(n=>n in expected))throw Error("Invalid pair: "+line);
+   nums.forEach((n,i)=>expected[n]=values[i]);pairs.push(nums);next=nums[1]+1;continue;
+  }
+  m=line.match(/^(\d{1,2})[.):\t]\s*(.+)$/);
+  const n=m?Number(m[1]):next, value=m?m[2]:line;
+  if(n<1||n>40||n in expected)throw Error("Invalid or duplicate question "+n);
+  expected[n]=value;next=n+1;
+ }
+ if(Object.keys(expected).length!==40)throw Error("Exactly 40 answer positions are required; found "+Object.keys(expected).length+".");
+ return {expected,pairs};
+}
+function match(g,e){const x=normalize(g);return !!x&&variants(e).includes(x)}
+function bandFor(raw){
+ const boundaries=skill==="reading"?[39,37,35,33,30,27,23,19,15,13,10,8,6,4]:[39,37,35,32,30,26,23,18,16,13,10,8,6,4];
+ const i=boundaries.findIndex(x=>raw>=x);
+ return i===-1?(raw===0?0:2):9-i*.5;
+}
+$("book-submit")?.addEventListener("click",()=>{if(!simulation||confirm("Finish and reveal the answer review?"))finish()});
+$("book-key-file")?.addEventListener("change",async e=>{
+ try{
+  const f=e.target.files[0];if(!f||f.size>2000000)throw Error("Select a JSON file under 2 MB.");
+  const parsed=JSON.parse(await f.text()), entry=parsed.tests?.[book+"-"+test]?.[skill]??parsed;
+  const text=typeof entry==="string"?entry:Array.isArray(entry)?entry.join("\n"):entry.key;
+  if(typeof text!=="string")throw Error("No matching answer key in this pack.");
+  parseKey(text);keyBox.value=text;save();$("book-score").textContent="Answer key imported.";
+ }catch(err){$("book-score").textContent=err.message}
+});
+$("book-mark")?.addEventListener("click",()=>{
+ try{
+  const {expected,pairs}=parseKey(keyBox.value), given=Object.fromEntries(fields.filter(f=>f.dataset.question).map(f=>[Number(f.dataset.question),f.value]));
+  const ok=Object.fromEntries(Object.keys(expected).map(n=>[n,match(given[n],expected[n])]));
+  for(const [a,b] of pairs){const direct=Number(match(given[a],expected[a]))+Number(match(given[b],expected[b])), reverse=Number(match(given[a],expected[b]))+Number(match(given[b],expected[a]));
+   if(reverse>direct){ok[a]=match(given[a],expected[b]);ok[b]=match(given[b],expected[a])}}
+  const raw=Object.values(ok).filter(Boolean).length, out=$("book-solutions");out.replaceChildren();
+  for(let n=1;n<=40;n++){
+   const row=document.createElement("div");row.className="book-review-row "+(ok[n]?"good":"bad");
+   const pair=pairs.find(p=>p.includes(n));[n+(ok[n]?" ✓":" ✗"),given[n]||"(blank)",pair?pair.map(k=>expected[k]).join(", ")+" (either order)":expected[n]].forEach(v=>{const span=document.createElement("span");span.textContent=v;row.append(span)});out.append(row);
+  }
+  $("book-score").textContent=raw+"/40 correct · estimated Academic band "+bandFor(raw).toFixed(1)+". Check any permitted variants against your book.";
+  save();
+ }catch(err){$("book-score").textContent=err.message}
+});
+let speakingClock=null;
+function speechTimer(seconds){
+ clearInterval(speakingClock);const end=Date.now()+seconds*1000;
+ const update=()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));$("book-speaking-clock").textContent=left?Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"Time up";if(!left)clearInterval(speakingClock)};
+ update();speakingClock=setInterval(update,250);
+}
+$("book-prep")?.addEventListener("click",()=>speechTimer(60));
+$("book-long-turn")?.addEventListener("click",()=>speechTimer(120));
+$("book-read-prompt")?.addEventListener("click",()=>{if("speechSynthesis" in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(root.querySelector("[name=speaking_prompt]").value);u.lang="en-GB";speechSynthesis.speak(u)}});
+let recorder=null,stream=null,recordUrl=null,recognition=null;
+$("book-record")?.addEventListener("click",async()=>{
+ const button=$("book-record"), status=$("book-record-status");
+ if(recorder?.state==="recording"){recorder.stop();recognition?.stop();return}
+ button.disabled=true;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  recorder=new MediaRecorder(stream);const chunks=[];
+  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  recorder.onstop=()=>{
+   stream.getTracks().forEach(t=>t.stop());
+   if(recordUrl)URL.revokeObjectURL(recordUrl);recordUrl=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType}));
+   $("book-recording").src=recordUrl;$("book-recording").hidden=false;
+   const a=$("book-download-recording");a.href=recordUrl;a.download=recorder.mimeType.includes("mp4")?"speaking-response.mp4":"speaking-response.webm";a.hidden=false;
+   button.textContent="Record another response";status.textContent="Recording ready for playback.";save();
+  };
+  recorder.start();button.textContent="Stop recording";status.textContent="Recording...";
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SR){recognition=new SR();recognition.lang="en-GB";recognition.continuous=true;recognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)$("book-speaking-answer").value+=" "+e.results[i][0].transcript;save()};try{recognition.start()}catch(_){}}
+ }catch(_){stream?.getTracks().forEach(t=>t.stop());status.textContent="Recording unavailable. You can type the transcript."}
+ finally{button.disabled=false}
+});
+window.addEventListener("pagehide",()=>{stream?.getTracks().forEach(t=>t.stop());if(pdfUrl)URL.revokeObjectURL(pdfUrl);audioUrls.forEach(URL.revokeObjectURL);if(recordUrl)URL.revokeObjectURL(recordUrl);});
+})();

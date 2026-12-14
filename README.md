@@ -125,3 +125,27 @@ render.yaml        Render deployment config
   or too strict, adjust the prompt in `writing/marking.py`.
 - Drafts autosave to the browser and to the database every 20 seconds, so
   a crash or a sleeping Render service should not lose an essay.
+
+
+## Personal Cambridge book workspace
+
+Open **My Cambridge books** from the navigation. Volumes 1–21 have four
+practice slots with separate Listening, Reading, Writing and Speaking
+workspaces. The user's own PDF and matching licensed audio are opened
+locally in the browser; they are not uploaded to Render or committed to
+this repository. Page hints are available for the supplied editions of
+Books 19 and 21; enter the page manually for other editions. The
+objective answer sheet accepts a locally pasted or imported 40-answer
+key, including slash-separated alternatives and paired answers in
+either order (e.g. 21&22: B, D). Private key-pack JSON may use
+{"tests":{"21-1":{"listening":{"key":"1. example\\n..."}}}}.
+Writing uses the existing AI settings, saves attempts in the existing
+history and supports the existing Band 9 feature. Enter the original
+question and chart data as text for accurate AI assessment; the AI
+cannot see the locally displayed PDF. Speaking recordings can be
+played back/downloaded; transcript feedback does not invent a
+pronunciation or overall Speaking band. Local drafts are per browser.
+Official free sample and Cambridge One links are in the library.
+
+The existing independently authored four-skill mocks remain available.
+No new environment variables or database migration is required.

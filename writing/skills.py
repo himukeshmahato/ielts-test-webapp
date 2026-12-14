@@ -174,7 +174,7 @@ Four criteria, each 25%, scored independently in whole or half bands:
 - Fluency and Coherence: length of turn, hesitation/repetition, logical organisation, use of discourse markers. Band 7 speaks at length without noticeable effort, some hesitation; band 6 willing to speak at length but coherence sometimes lost; band 5 usually maintains flow but with repetition/self-correction and slow speech.
 - Lexical Resource: range and precision of vocabulary, paraphrase, collocation, idiom. Band 7 flexible vocabulary with some less common/idiomatic items; band 6 adequate range with some inappropriate choices; band 5 limited flexibility, noticeable errors.
 - Grammatical Range and Accuracy: variety of structures and error control. Band 7 range of complex structures, frequent error-free sentences; band 6 mix of simple/complex with limited flexibility and errors; band 5 basic forms fairly controlled, complex attempts often faulty.
-- Pronunciation: you only have a transcript, so judge cautiously from word choice and any transcription clues, keep it within half a band of the other criteria, and state this limitation in its reason.
+- Pronunciation: not assessable from a transcript. Return null for its band. Do not estimate it from spelling, word choice or grammar. The three other criteria are provisional transcript-based coaching only; never claim a valid overall IELTS Speaking band.
 
 Part 1 (introduction and interview):
 {part1}
@@ -187,12 +187,12 @@ Part 3 (discussion):
 
 Reply with ONLY a JSON object, no markdown, in exactly this shape:
 {{
-  "overall_band": 6.5,
+  "overall_band": null,
   "criteria": {{
     "fluency_coherence": {{"band": 6.5, "reason": "evidence from the answers + what stops the next band"}},
     "lexical_resource": {{"band": 6.0, "reason": "..."}},
     "grammar": {{"band": 6.5, "reason": "..."}},
-    "pronunciation": {{"band": 6.0, "reason": "..."}}
+    "pronunciation": {{"band": null, "reason": "Audio was not assessed."}}
   }},
   "summary": "short overall examiner comment, 2-3 sentences",
   "strengths": ["specific strength", "specific strength"],
@@ -203,8 +203,8 @@ Reply with ONLY a JSON object, no markdown, in exactly this shape:
 }}
 
 Rules:
-- Bands are numbers 0-9 in steps of 0.5; overall_band is the average of the four criteria rounded to the nearest 0.5.
-- Very short or missing answers mean low fluency and overall bands; say so.
+- For the three assessable criteria, use bands 0-9 in steps of 0.5. Pronunciation and overall_band must be null.
+- Very short or missing answers limit the evidence; explain this. Assess organisation and language from the transcript, not actual pace or hesitation.
 - Give 2-4 strengths, 2-4 priority fixes, up to 5 vocabulary suggestions."""
 
 
@@ -224,12 +224,14 @@ def evaluate_speaking(test, transcripts, providers=None):
             "band": marking._clean_band(entry.get("band")),
             "reason": str(entry.get("reason", "")).strip(),
         }
+    criteria["pronunciation"] = {
+        "band": None, "reason": "Not assessable from a transcript.",
+    }
     bands = [c["band"] for c in criteria.values() if c["band"] is not None]
-    overall = marking._clean_band(raw.get("overall_band"))
-    if overall is None and bands:
-        overall = round((sum(bands) / len(bands)) * 2) / 2
+    transcript_estimate = round((sum(bands) / len(bands)) * 2) / 2 if bands else None
     return {
-        "overall_band": overall,
+        "overall_band": None,
+        "transcript_estimate": transcript_estimate,
         "criteria": criteria,
         "summary": str(raw.get("summary", "")).strip(),
         "strengths": [str(s) for s in raw.get("strengths") or [] if str(s).strip()],
@@ -243,7 +245,7 @@ def evaluate_speaking(test, transcripts, providers=None):
             if isinstance(item, dict)
         ],
         "pronunciation_note": (
-            "Pronunciation is estimated from the transcript only; "
-            "a real examiner hears your voice."
+            "Pronunciation and actual speech fluency require audio assessment. "
+            "The transcript estimate is coaching feedback, not an overall Speaking band."
         ),
     }
