@@ -1,7 +1,7 @@
 name: Speaking VAD and mobile browser regression
 on:
   push:
-    branches: [fix-dashboard-progress, main]
+    branches: [fix-dashboard-progress, main, speaking-adaptive-noise]
     paths:
       - 'writing/static/writing/**'
       - 'writing/templates/writing/**'
@@ -29,5 +29,5 @@ jobs:
       - run: pip install -r requirements.txt playwright==1.56.0
       - run: python -m playwright install chromium --with-deps
       - run: python manage.py collectstatic --noinput
-      - run: python manage.py test writing.test_progress writing.test_tip_source writing.test_mobile_browser --verbosity 2
+      - run: python manage.py test writing.test_speaking_studio writing.test_progress writing.test_language_theory writing.test_tip_source writing.test_mobile_browser --verbosity 2
       - run: python manage.py check
