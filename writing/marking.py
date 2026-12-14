@@ -120,6 +120,7 @@ def _examiner_prompt(test_type, task_number, prompt_text, essay, word_count):
         task_checks = """- The introduction paraphrases the question instead of copying it.
 - There is a clear overview of the main trends/differences. NO overview caps Task Achievement at band 5, however good the rest is.
 - Key features are selected and supported with data; comparisons are made where relevant.
+- Check every figure and ranking against the diagram data given with the question. A wrong overview (for example naming the wrong highest/lowest series) or invented figures cap Task Achievement, however good the language is. Reasonable approximations read from a graph are acceptable.
 - No personal opinion and no conclusion beyond summarising the information."""
     else:
         task_checks = """- Every part of the question is answered (e.g. both views, or problem AND solution).
@@ -142,7 +143,7 @@ Student's essay:
 HOW TO SCORE
 - Four criteria, each worth 25%, scored independently in whole or half bands from 0 to 9: {first_criterion}, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy.
 - The task band is the average of the four criteria, rounded to the nearest 0.5.
-- Be strict and realistic: most candidates score 5.5-7.0. Do not inflate. Award the band whose description best fits the essay; if it sits between two bands, give the lower one unless the higher band is clearly met.
+- Be accurate, not generous and not harsh. Judge only against the descriptors below, not against what a typical candidate writes: an excellent, error-free essay must be able to reach band 8 or 9, and a weak one must stay low. Award the band whose description best fits the essay; if it sits between two bands, use the half band.
 - A script must fully fit the positive features of a band descriptor to get that band. Negative, limiting features (for example no overview, faulty linking, repetitive vocabulary, frequent grammar errors) cap the band even when other parts are strong. Name the limiting feature in your feedback.
 - Half bands (6.5, 7.5) mean the essay sits between two whole-band descriptors: it fully meets the lower one and meets some, but not all, of the higher one.
 - Judge only what is on the page. Do not reward effort, handwriting-style presentation, or ideas the writer probably meant but did not write.
@@ -183,6 +184,12 @@ Grammatical Range and Accuracy:
 
 TASK-SPECIFIC CHECKS FOR THIS ESSAY
 {task_checks}
+
+CALIBRATION - DO NOT INVENT FAULTS
+- Grammar: band 7 needs a variety of complex structures with frequent error-free sentences; band 8 needs a wide range with the majority of sentences error-free. Rare structures such as inversion are NOT required at any band. If you cannot quote a real grammar error, do not give grammar band 6 or below for "limited range" alone when complex sentences are used accurately.
+- Coherence: common linking phrases are not automatically "mechanical". Only cap this category when linking is repetitive, inaccurate, or the progression is genuinely hard to follow.
+- Vocabulary: standard academic phrases are fine when collocation is precise. Only cap this category for real repetition, imprecision, or errors you can quote.
+- If the limiting feature you name is minor, the band must still reflect that: a minor lapse is what bands 8 and 9 allow.
 
 PENALTIES AND RULES
 - Under the minimum word count ({min_words}): lower {first_criterion} accordingly and say so.
@@ -578,7 +585,9 @@ def _band9_prompt(test_type, task_number, prompt_text, essay):
     elif task_number == 1:
         task_rules = """- Paraphrase the question in the introduction; do not copy it.
 - Give a clear overview of the main trends or differences.
-- Select the key features, group them logically, and support them with data. Use only figures given in the question or in the student's answer - never invent numbers.
+- Select the key features, group them logically, and support them with data. Use the exact diagram data given with the question - never invent numbers, and never copy a wrong figure from the student's answer.
+- The overview must match the data exactly: name the correct highest and lowest at the start and at the end, and any overtaking or reversal that really happens.
+- Give the starting and finishing figure for every series or main category, so nothing important is left without its final data point.
 - No personal opinion."""
     else:
         task_rules = """- Answer every part of the question.
@@ -598,11 +607,12 @@ Student's answer:
 \"\"\"
 
 HOW TO REWRITE IT
-- Keep the student's own ideas, examples and position. Develop them fully instead of replacing them with new ones, so the student can see their own answer at Band 9 level.
+- Keep the student's own ideas, examples and position where they are correct. Develop them fully instead of replacing them with new ones, so the student can see their own answer at Band 9 level. But never keep a wrong fact: if the student's figures, ranking or overview contradict the diagram data in the question, correct them.
 - Fix every grammar, spelling and word-choice error.
 - Use a wide range of vocabulary precisely and naturally, with strong collocations. Do not force rare words in where a simple word is better.
 - Use a full range of sentence structures with complete control: mix simple, compound and complex sentences so it reads naturally, not like a grammar exercise.
-- Organise it in clear paragraphs with one main idea each. Linking words should be natural and rarely attract attention.
+- Organise it in clear paragraphs with one main idea each. Linking should be natural and rarely attract attention: use reference, comparison and sentence structure to connect ideas, and avoid formulaic paragraph openers such as "In terms of specific developments" or "As for X".
+- Show grammatical range naturally: relative clauses, participial phrases, comparatives, passives and conditionals where they fit the meaning - never forced, and every sentence error-free.
 - Aim for {target_words} words.
 {task_rules}
 
@@ -628,6 +638,27 @@ def band9_answer(test_type, task_number, prompt_text, essay, providers=None):
     if not answer:
         raise MarkingError(
             "The AI reply did not include a Band 9 answer. Try again.")
+
+    # Models often ignore the word target and write too little to
+    # develop the answer fully. One retry, told exactly how short
+    # it was, usually fixes it; keep the longer version either way.
+    min_words = 185 if task_number == 1 else 280
+    if len(answer.split()) < min_words:
+        retry_prompt = (
+            prompt
+            + f"\n\nYour previous attempt was only "
+              f"{len(answer.split())} words, which is too short to "
+              f"develop the answer fully. Write it again at "
+              f"{'190-230' if task_number == 1 else '290-340'} words, "
+              "with the same accuracy. Reply with the same JSON shape."
+        )
+        try:
+            retry = _parse_feedback(_call_ai(retry_prompt, providers))
+            retry_answer = str(retry.get("band9_answer", "")).strip()
+            if len(retry_answer.split()) > len(answer.split()):
+                data, answer = retry, retry_answer
+        except MarkingError:
+            pass  # The first version is still usable.
     upgrades = [
         str(item).strip()
         for item in data.get("key_upgrades") or []

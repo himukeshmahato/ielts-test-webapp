@@ -1033,3 +1033,82 @@ def get_practice_question(question_id):
         if question["id"] == question_id:
             return question
     return None
+
+
+def diagram_data_text(diagram):
+    """The exact diagram data as plain text, for the AI.
+
+    The student sees the chart as a picture, but the AI marker and
+    the Band 9 writer only receive text. Without this they cannot
+    check figures against the graph, so a rewrite can keep the
+    student's wrong numbers and the marker cannot tell.
+    """
+    if not diagram:
+        return ""
+    kind = diagram.get("kind")
+    lines = [f"Diagram: {diagram.get('title', '')}"]
+    if kind in ("line", "bar"):
+        labels = diagram.get("x_labels") or diagram.get("categories") or []
+        if diagram.get("y_label"):
+            lines.append(f"Values are: {diagram['y_label']}")
+        for series in diagram.get("series", []):
+            pairs = ", ".join(
+                f"{label}: {value}"
+                for label, value in zip(labels, series["values"])
+            )
+            lines.append(f"- {series['name']}: {pairs}")
+    elif kind == "pie":
+        for pie in diagram.get("pies", []):
+            slices = ", ".join(
+                f"{s['name']}: {s['value']}" for s in pie["slices"])
+            lines.append(f"- {pie['label']}: {slices}")
+    elif kind == "table":
+        lines.append(" | ".join(diagram.get("headers", [])))
+        for row in diagram.get("rows", []):
+            lines.append(" | ".join(str(cell) for cell in row))
+    elif kind == "process":
+        for i, step in enumerate(diagram.get("steps", []), start=1):
+            lines.append(f"{i}. {step}")
+    elif kind == "maps":
+        for panel in diagram.get("panels", []):
+            labels = [
+                item["label"] for item in panel.get("items", [])
+                if item.get("label")
+            ]
+            lines.append(f"- {panel['label']}: {', '.join(labels)}")
+    return "\n".join(lines)
+
+
+def prompt_for_ai(task):
+    """Question text plus exact diagram data, for marking/Band 9."""
+    data = diagram_data_text(task.get("diagram"))
+    if not data:
+        return task["prompt"]
+    return (
+        f"{task['prompt']}\n\n"
+        "Diagram data (exact values from the figure the student saw; "
+        "use these to check every figure and ranking):\n"
+        f"{data}"
+    )
+
+
+def enrich_prompt(prompt_title, task_number, prompt_text):
+    """Add diagram data to an old saved prompt that does not have it.
+
+    Attempts saved before this fix store only the question text.
+    The task is found again by its title (practice attempts store
+    the task title; mocks store "Mock Test N: Task1 title / Task2
+    title"), so re-marking and Band 9 regeneration on old results
+    also get the exact figures.
+    """
+    if "Diagram data (exact values" in (prompt_text or ""):
+        return prompt_text
+    titles = {prompt_title}
+    if ": " in prompt_title:
+        rest = prompt_title.split(": ", 1)[1]
+        titles.update(part.strip() for part in rest.split(" / "))
+    for mock in MOCKS:
+        task = mock[f"task{task_number}"]
+        if task["title"] in titles and task.get("diagram"):
+            return prompt_for_ai(task)
+    return prompt_text

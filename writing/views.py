@@ -321,7 +321,8 @@ def exam_mock(request, mock_id):
             mode=Attempt.MOCK,
             task_number="both",
             prompt_title=f"{mock['title']}: {mock['task1']['title']} / {mock['task2']['title']}",
-            prompts={1: mock["task1"]["prompt"], 2: mock["task2"]["prompt"]},
+            prompts={1: questions.prompt_for_ai(mock["task1"]),
+                     2: questions.prompt_for_ai(mock["task2"])},
         )
     return render(request, "writing/exam.html", {
         "heading": mock["title"],
@@ -354,7 +355,7 @@ def exam_practice(request, question_id):
             mode=Attempt.PRACTICE,
             task_number=str(number),
             prompt_title=question["title"],
-            prompts={number: question["prompt"]},
+            prompts={number: questions.prompt_for_ai(question)},
         )
     return render(request, "writing/exam.html", {
         "heading": f"Practice: {question['title']}",
@@ -600,11 +601,16 @@ def _stored_prompts(attempt):
     """
     if attempt.task_number == "both":
         task1, _, task2 = attempt.prompt_text.partition("\n\nTASK 2\n")
-        return {
-            1: task1.removeprefix("TASK 1\n"),
-            2: task2,
-        }
-    return {int(attempt.task_number): attempt.prompt_text}
+        prompts = {1: task1.removeprefix("TASK 1\n"), 2: task2}
+    else:
+        prompts = {int(attempt.task_number): attempt.prompt_text}
+    # Old attempts were saved without the diagram data; add the
+    # exact figures back so marking and Band 9 can check them.
+    return {
+        number: questions.enrich_prompt(
+            attempt.prompt_title, number, text)
+        for number, text in prompts.items()
+    }
 
 
 @login_required

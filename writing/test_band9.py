@@ -147,3 +147,52 @@ class Band9MarkingTests(TestCase):
         with self.assertRaises(marking.MarkingError):
             marking.band9_answer(
                 "academic", 2, "Question?", "My essay.", providers=[])
+
+
+class DiagramDataTests(TestCase):
+    """The AI must see the exact graph data, not just the question."""
+
+    def test_prompt_for_ai_includes_exact_figures(self):
+        from . import questions
+        task = questions.MOCKS[0]["task1"]  # Internet use, line graph
+        prompt = questions.prompt_for_ai(task)
+        self.assertIn("Country A: 2000: 18", prompt)
+        self.assertIn("2020: 86", prompt)
+        self.assertIn("Country B: 2000: 6", prompt)
+        self.assertIn("2020: 68", prompt)
+
+    def test_enrich_old_prompt_by_title(self):
+        from . import questions
+        task = questions.MOCKS[0]["task1"]
+        enriched = questions.enrich_prompt(
+            "Internet use in three countries", 1, task["prompt"])
+        self.assertIn("Diagram data (exact values", enriched)
+        # Already-enriched prompts are left alone.
+        self.assertEqual(
+            questions.enrich_prompt(
+                "Internet use in three countries", 1, enriched),
+            enriched)
+
+    def test_all_diagram_kinds_serialise(self):
+        from . import questions
+        for mock in questions.MOCKS:
+            for number in (1, 2):
+                task = mock[f"task{number}"]
+                if task["diagram"]:
+                    text = questions.diagram_data_text(task["diagram"])
+                    self.assertIn(task["diagram"]["title"], text)
+
+
+class Band9RetryTests(TestCase):
+    @patch("writing.marking._call_ai")
+    def test_short_answer_is_retried_once(self, mock_call):
+        short = '{"band9_answer": "Too short.", "key_upgrades": []}'
+        long_answer = " ".join(["word"] * 200)
+        mock_call.side_effect = [
+            short,
+            '{"band9_answer": "%s", "key_upgrades": ["x"]}' % long_answer,
+        ]
+        result = marking.band9_answer(
+            "academic", 1, "Question?", "My essay.", providers=[])
+        self.assertEqual(len(result["answer"].split()), 200)
+        self.assertEqual(mock_call.call_count, 2)
