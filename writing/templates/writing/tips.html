@@ -5,6 +5,12 @@
 .tip-reader{max-width:820px;margin:0 auto;padding:8px 0 36px}
 .tip-reader h1{margin:0 0 6px;font-size:clamp(1.65rem,3vw,2.25rem);line-height:1.2}
 .tip-reader .tip-intro{font-size:.9rem;margin:0 0 24px;line-height:1.5;color:var(--muted)}
+.tip-filters{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:0 0 8px;padding:12px;border:1px solid var(--border);border-radius:9px}
+.tip-filters label{display:grid;gap:4px;font-size:.86rem;margin:0}
+.tip-filters label.tip-search{flex:1;min-width:160px}
+.tip-filters input,.tip-filters select{width:100%;margin:0}
+.tip-filter-count{color:var(--muted);font-size:.86rem;margin:8px 0 22px}
+.tip-reader .tip-empty{padding:18px;border:1px solid var(--border);border-radius:8px}
 .tip-category{margin:0 0 24px}
 .tip-category h2{font-size:.81rem;font-weight:700;letter-spacing:.075em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;padding:0 2px}
 .tip-article{border:1px solid #94a3b852;border-radius:8px;margin:7px 0;background:var(--surface,transparent);overflow:hidden}
@@ -21,9 +27,24 @@
 .tip-body .tip-source a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 @media(max-width:600px){.tip-article summary{padding:12px}.tip-body{padding:4px 13px 15px}}
 </style>
-<main class="tip-reader" aria-labelledby="tips-heading">
+<section class="tip-reader" aria-labelledby="tips-heading">
   <h1 id="tips-heading">Tips &amp; Tricks</h1>
-  <p class="tip-intro">Select a heading to read study notes based on IELTS Online Tests articles.</p>
+  <p class="tip-intro">Select a heading to read study notes. {{ source_total }} source-based summaries and {{ study_total }} original study guides.</p>
+  <form class="tip-filters" method="get" action="{% url 'training_tips' %}">
+    <label for="tip-skill">Category
+      <select name="skill" id="tip-skill">
+        {% for choice in choices %}
+        <option value="{{ choice.name }}" {% if skill == choice.name %}selected{% endif %}>{{ choice.name }} ({{ choice.count }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="tip-search" for="tip-query">Search all notes and headings
+      <input id="tip-query" type="search" name="q" value="{{ query }}" maxlength="160" placeholder="e.g. maps, subject verb agreement">
+    </label>
+    <button type="submit" class="button button-small">Apply</button>
+    <a href="{% url 'training_tips' %}" class="button button-small button-ghost">Clear</a>
+  </form>
+  <p class="tip-filter-count" role="status">{{ shown }} of {{ total }} study notes{% if query %} matching “{{ query }}”{% endif %}. Related notes are included in each relevant category.</p>
   {% for group in groups %}
   <section class="tip-category" aria-labelledby="category-{{ group.skill|lower }}">
     <h2 id="category-{{ group.skill|lower }}">{{ group.skill }}</h2>
@@ -33,13 +54,15 @@
       <div class="tip-body">
         {% for note in article.notes %}<p>{{ note }}</p>{% endfor %}
         {% if article.example %}<p class="tip-example"><strong>Example:</strong> {{ article.example }}</p>{% endif %}
-        <p class="tip-source">Study summary · <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Original article on IELTS Online Tests</a></p>
+        <p class="tip-source">{{ article.kind }}{% if article.url %} · <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Original article on IELTS Online Tests</a>{% elif article.module_id %} · <a href="{% url 'training' %}?module={{ article.module_id }}">Practise this technique</a>{% endif %}</p>
       </div>
     </details>
     {% endfor %}
   </section>
+  {% empty %}
+  <p class="tip-empty">No notes match these filters. Try fewer keywords or <a href="{% url 'training_tips' %}">show all study notes</a>.</p>
   {% endfor %}
-</main>
+</section>
 {% endblock %}
 {% block scripts %}
 <script>
