@@ -1222,3 +1222,50 @@ html[data-theme="dark"] .skill-overview-card.overall {
   .band-progress-tabs a { flex-basis:40%; }
   .band-progress-stats strong { font-size:1.35rem; }
 }
+
+/* Mobile viewport fixes across the learning centre, history and exams.
+   Wide data stays scrollable inside its component, not the whole page. */
+.page,.footer,.card,.table-wrap,.exam-grid>*,.split-pane>*,.skill-cards>*,.mock-grid>*,.two-col>*{min-width:0}
+.page,.footer{width:100%;overflow-wrap:break-word}
+audio,video,canvas,iframe{max-width:100%}
+fieldset{min-width:0}
+input:not([type=checkbox]):not([type=radio]),select,textarea{min-width:0;max-width:100%}
+.diagram,.table-wrap,.listening-map,.band-progress-scroll{max-width:100%;overflow-x:auto}
+@media(max-width:780px){
+  .page{padding:1rem clamp(10px,3vw,16px) 2rem}
+  .card{padding:clamp(10px,3.3vw,16px)}
+  .skill-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .skill-overview-card{padding:.85rem}
+  .skill-overview-card.overall{grid-column:1/-1}
+  .cards,.badges{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .skill-cards,.mock-grid,.two-col,.exam-grid,.split-pane{grid-template-columns:minmax(0,1fr)}
+  .skill-card,.mock-card,.criterion-card{min-width:0}
+  .filter-form label{min-width:0}
+  .filter-form select,.filter-form input[type=search]{font-size:16px}
+  .exam-head{flex-wrap:wrap;gap:7px}
+  .exam-head>*,.test-chrome>*{min-width:0;max-width:100%}
+  .exam-head .button,.test-chrome .button,.modal-actions .button{white-space:normal}
+  .test-chrome{gap:6px;padding:7px 4px}
+  .test-chrome-title{flex-basis:100%;overflow-wrap:anywhere}
+  .part-navigator{position:static;gap:.65rem;padding:.7rem .25rem}
+  .nav-part{width:100%;min-width:0}
+  .chip{min-width:42px;height:42px}
+  .modal{padding:10px}
+  .modal-box{max-height:calc(100dvh - 20px);padding:1rem}
+  .modal-actions{flex-wrap:wrap}
+  .modal-actions .button{flex:1 1 125px}
+  .notepad{right:10px;bottom:10px;max-width:calc(100vw - 20px)}
+  .options input,.check-row input,.radio-row input{flex:0 0 20px}
+  .button,.button-large{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .band-progress-tabs a{min-height:44px;display:flex;align-items:center;justify-content:center}
+  .th-layout{grid-template-columns:minmax(0,1fr)!important}
+  .th-toolbar .th-search{min-width:0;width:100%;flex-basis:100%}
+  .th-module,.th-layout>*{min-width:0}
+  .tip-reader .tip-filters label{min-width:0;flex:1 1 100%}
+  .tip-reader .tip-filters button,.tip-reader .tip-filters a{flex:1 1 40%}
+}
+@media(max-width:360px){
+  .cards,.badges{grid-template-columns:minmax(0,1fr)}
+  .skill-overview-card{padding:.65rem}
+  .filter-form label{flex-basis:100%}
+}
