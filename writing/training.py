@@ -11,7 +11,7 @@ from . import original_bank
 from .tip_filters import build_context
 from .language_theory import THEORY, EXTRA_MODULES
 from .supplied_readings import MEMORIES_READING
-from .tip_cache import cached_index, refresh_index, get_excerpt
+from .tip_cache import cached_index, refresh_index, get_article
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 
@@ -114,12 +114,12 @@ def training(request):
 def tips(request):
     # Article IDs are looked up only in discovered source entries. Never
     # accept a user-supplied URL or use the original training modules.
-    preview = request.GET.get("preview")
-    if preview is not None:
-        entry = next((a for a in cached_index() if a["id"] == preview), None)
+    article_id = request.GET.get("article", request.GET.get("preview"))
+    if article_id is not None:
+        entry = next((a for a in cached_index() if a["id"] == article_id), None)
         if entry is None:
             return JsonResponse({"state": "unavailable"}, status=404)
-        return JsonResponse(get_excerpt(entry))
+        return JsonResponse(get_article(entry))
     articles = refresh_index()
     context = build_context(articles, request.GET.get("skill", "All"),
                             request.GET.get("q", ""))
