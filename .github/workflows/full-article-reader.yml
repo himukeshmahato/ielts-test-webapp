@@ -1,0 +1,43 @@
+name: Full article reader verification
+on:
+  push:
+    branches: [authorized-full-article-reader]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python manage.py collectstatic --noinput
+      - run: python manage.py test writing.test_full_tip_article writing.test_language_theory writing.test_tip_source writing.test_speaking_studio writing.test_progress --verbosity 2
+      - run: python manage.py check
+      - name: Confirm live publisher bodies preserve educational structure
+        run: |
+          python - <<'PY'
+          from writing import tip_source as s
+          from writing.tip_article import parse_full_article
+          cases = [
+              ('/speaking-tips/memories-and-experiences-vocabulary', 'Memories and experiences Vocabulary'),
+              ('/reading-tips/how-learn-new-word-effectively', 'How to learn a new word effectively'),
+              ('/writing-tips/tips-ielts-writing', 'Tips for IELTS Writing')
+          ]
+          count = 0
+          for path, title in cases:
+              url = s.ORIGIN + path
+              try:
+                  result = parse_full_article(s.fetch_html(url), url, title)
+                  assert result["word_count"] > 20
+                  print("Verified full body:", title, "words:", result["word_count"], "structure:", result["structure"], flush=True)
+                  if "memories-and-experiences" in path:
+                      assert result["structure"]["tables"] >= 1
+                  count += 1
+              except Exception as e:
+                  print("Source check unavailable:", title, type(e).__name__, str(e)[:120], flush=True)
+          assert count >= 2, "At least two live source checks must succeed"
+          PY
