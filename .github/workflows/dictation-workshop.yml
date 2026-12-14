@@ -23,5 +23,5 @@ jobs:
       - run: node --check writing/static/writing/dictation.js
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
-      - run: python manage.py test writing.test_dictation writing.test_listening_workshop writing.test_speaking_workshop writing.test_reading_workshop writing.test_writing_workshop --verbosity 2
       - run: python manage.py collectstatic --noinput
+      - run: python manage.py test writing.test_dictation writing.test_listening_workshop writing.test_speaking_workshop writing.test_reading_workshop writing.test_writing_workshop --verbosity 2
