@@ -282,6 +282,8 @@ def exercises(key):
 
 
 def get_exercise(key, ident):
+    if key not in BY_KEY:
+        return None
     return next((x for x in exercises(key) if x["id"]==ident),None)
 
 
