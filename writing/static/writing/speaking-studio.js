@@ -107,7 +107,10 @@
       el('voice-activity').textContent = noSpeechWarned ? 'No clear speech detected. Speak closer to the microphone, or use Finish answer.' : 'Waiting for your voice. Your answer will not be skipped before you speak.';
     } else if (activity.run >= 160) el('voice-activity').textContent = 'Voice detected — listening.';
     else el('voice-activity').textContent = 'Moving on in ' + activity.remainingSeconds + 's. Keep speaking to stay on this question.';
-    if (activity.complete) finishAnswer();
+    if (activity.complete) {
+      el('voice-activity').textContent = 'Answer complete — saving and moving on automatically.';
+      finishAnswer();
+    }
   }
   function scopeKey() { return config.sessionKey + ':' + state.sessionId; }
   async function ensureRecorder() {
@@ -129,8 +132,8 @@
       onSpeech: function (event) {
         if (creationScope !== recorderScope || event.questionKey !== recordingKey || !state.handsFree || screen !== 'session' || state.phase !== 'response' || busy) return;
         var now = Date.now();
-        activity = Object.assign({lastSample: now, run: 0, voiced: 0}, activity || {}, {hasSpeech: true, lastVoice: now});
-        el('voice-activity').textContent = 'Voice detected — listening.';
+        activity = Flow.speechSignal(activity, event.kind || 'start', now);
+        el('voice-activity').textContent = event.kind === 'end' ? 'Answer pause detected — waiting for the silence threshold.' : 'Voice detected — listening.';
       },
       onState: function (event) {
         if (creationScope !== recorderScope) return;
