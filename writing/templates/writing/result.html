@@ -187,6 +187,9 @@
     </button>
   </form>
   {% endif %}
+  {% if attempt.mode == "practice" and attempt.status != "draft" and attempt.task_number != "both" %}
+  <a class="button button-secondary" href="{% url 'writing_retest' attempt.pk %}">Retest</a>
+  {% endif %}
   <button type="button" class="button button-secondary" onclick="window.print()">
     Print / Save PDF
   </button>

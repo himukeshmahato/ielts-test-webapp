@@ -13,6 +13,7 @@
     <span id="autosave-status" class="muted">Autosave on</span>
   </div>
 </div>
+{% if retest_notice %}<p class="notice notice-warning">{{ retest_notice }}</p>{% endif %}
 {% include 'writing/exam_tools.html' with tools_kind='writing' %}
 
 <form id="exam-form" method="post" action="" data-exam-workspace-key="ielts-workspace-v1:{{ user.pk }}:writing:{{ draft_key }}">
