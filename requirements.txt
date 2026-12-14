@@ -3,3 +3,4 @@ dj-database-url
 psycopg[binary]
 gunicorn
 whitenoise
+beautifulsoup4==4.14.3
