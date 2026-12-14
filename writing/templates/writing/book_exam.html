@@ -2,29 +2,43 @@
 {% load static %}
 {% block title %}{{ title }} | {{ skill|title }}{% endblock %}
 {% block content %}
-<div class="test-chrome">
+<div class="studio-exam-breadcrumb"><a href="{% url 'books' %}?book={{ book }}">Cambridge {{ book }}</a> / {{ skill|title }}</div>
+<div class="test-chrome studio-exam-toolbar">
   <span class="test-chrome-title">{{ title }} · {{ skill|title }} · {{ mode|title }}</span>
   <span class="test-timer" id="book-timer" aria-live="off">{{ minutes }}:00</span>
   <button class="button button-small" type="button" id="book-start">Start timer</button>
-  <a href="{% url 'books' %}">Library</a>
+  <a href="{% url 'books' %}?book={{ book }}">Back to tests</a>
 </div>
 <div id="book-workspace" data-storage="{{ storage_key }}" data-pack="{{ pack_key }}" data-skill="{{ skill }}" data-mode="{{ mode }}" data-minutes="{{ minutes }}" data-book="{{ book }}" data-test="{{ test_id }}">
-<section class="card">
-  <h2>Source materials</h2>
-  <p class="muted">Choose the original PDF on your device. It is displayed locally, not uploaded. Page hints are available for the inspected editions of books 19 and 21.</p>
+<section class="card studio-materials">
+  <div class="studio-source-status"><strong id="studio-source-status">Opening private question paper…</strong><a href="{% url 'books' %}?book={{ book }}#studio-setup">Manage content</a></div>
+  <details id="studio-source-settings"><summary>Source settings / alternate PDF</summary>
+  <p class="muted">Installed test papers open automatically. Select a different PDF only if needed.</p>
   <label>PDF <input type="file" id="book-pdf" accept="application/pdf,.pdf"></label>
   <label><input type="checkbox" id="book-remember-pdf" checked> Remember this book locally on this browser</label>
   <button type="button" id="book-forget-pdf" class="button button-small button-ghost">Forget saved PDF</button>
   <label>PDF page <input type="number" id="book-page" value="{{ page }}" min="1" max="3000" style="max-width:7rem"></label>
   <button type="button" id="book-page-go" class="button button-small">Go to page</button>
   {% if skill == 'reading' or skill == 'listening' %}
-  {% if pages %}<button type="button" id="book-key-page" class="button button-small button-ghost" data-page="{{ key_page }}">Answer key page</button>{% endif %}
+  {% if key_page %}<button type="button" id="book-key-page" class="button button-small button-ghost" data-page="{{ key_page }}">Answer key page</button>{% endif %}
   {% endif %}
   {% if pages.task2 %}<button type="button" class="button button-small button-ghost" id="book-task2-page" data-page="{{ pages.task2 }}">Task 2 page</button>{% endif %}
   <a id="book-pdf-open" target="_blank" rel="noopener noreferrer" hidden>Open PDF in another tab</a>
+  </details>
   {% if skill == "listening" %}
-  <p>Use the corresponding audio from your authorized copy. Do not use audio belonging to another test.</p>
+  <div class="studio-audio-header"><strong>Listening recording</strong><span id="studio-audio-ready" class="muted">Checking saved recording…</span></div>
+  <p class="muted">Use the recording for this exact test. Saved recordings are automatically restored.</p>
+  <details id="studio-audio-settings"><summary>Set up or replace recording</summary>
   <label>Listening audio (choose a full test or multiple ordered tracks) <input type="file" id="book-audio" accept="audio/*,.mp3,.m4a,.wav" multiple></label>
+  <label><input type="checkbox" id="studio-remember-audio" checked> Remember recording for this test</label>
+  <button type="button" id="studio-forget-audio" class="button button-small button-ghost">Remove saved recording</button>
+  <p><a href="https://www.cambridgeone.org/" target="_blank" rel="noopener noreferrer">Get official book recordings from Cambridge One</a></p>
+  <label>Authorized YouTube recording URL (optional) <input type="url" id="studio-youtube-url" placeholder="https://www.youtube.com/watch?v=..."></label>
+  <button type="button" id="studio-youtube-save" class="button button-small">Save authorized video</button>
+  <button type="button" id="studio-youtube-clear" class="button button-small button-ghost">Remove video</button>
+  <p class="muted">Only use an authorized recording matching this test. Videos are embedded with YouTube's normal controls; audio is not extracted. Video playback is practice-only.</p>
+  </details>
+  <div id="studio-youtube-box" hidden><p class="muted">Saved YouTube recording · practice playback only.</p><iframe id="studio-youtube" class="studio-video" title="Authorized listening video" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
   <label>Track <select id="book-track"></select></label>
   <audio id="book-player" {% if mode == 'practice' %}controls{% endif %} preload="metadata" style="width:100%"></audio>
   {% if mode == 'simulation' %}
@@ -38,7 +52,10 @@
 </section>
 <div class="book-split">
   <section class="card book-source-pane">
-    <h2>Original test paper</h2>
+    <div class="studio-paper-head"><h2>Question paper</h2>
+      {% if skill == 'writing' %}<div class="studio-image-tabs" id="studio-image-tabs" hidden><button class="button button-small" type="button" data-writing-image="task1">Task 1</button><button class="button button-small button-ghost" type="button" data-writing-image="task2">Task 2</button></div>{% endif %}
+    </div>
+    {% if skill == 'writing' %}<img id="studio-question-image" class="studio-question-image" alt="Original writing question and diagram" hidden>{% endif %}
     <iframe title="Your local test paper" id="book-frame" hidden style="width:100%;height:72vh;border:0"></iframe>
     <p id="book-pdf-hint" class="muted">Select a PDF above to view its original questions, figures and diagrams.</p>
   </section>
@@ -55,6 +72,8 @@
     <button type="button" class="button" id="book-submit">Finish &amp; review</button>
     <div id="book-review" {% if mode == "simulation" %}hidden{% endif %}>
       <h3>Answer key and review</h3>
+      <a id="studio-answer-key-pdf" class="button button-small button-ghost" target="_blank" rel="noopener noreferrer" hidden>Open original answer key</a>
+      <p id="studio-key-ready" class="muted"></p>
       <p>After finishing, paste your answer key as 40 lines (one per question), or numbered lines such as <code>1. answer</code>. Separate alternatives with <code>/</code>. For paired answers accepted in either order use a line such as <code>21&amp;22: B, D</code>. Or import a compatible private JSON pack.</p>
       <label>Answer key <textarea id="book-key" rows="8" placeholder="1. example&#10;2. TRUE"></textarea></label>
       <label>Import key pack <input id="book-key-file" type="file" accept="application/json,.json"></label>
@@ -64,7 +83,9 @@
     </div>
   {% elif skill == "writing" %}
     <h2>Writing editor</h2>
-    <p>Enter the question from your PDF. Task 1 AI needs the numerical data or process/map facts in text to check accuracy; it cannot see the local PDF.</p>
+    <p>Use the original task image on the left. Imported text is prefilled where available. For chart accuracy, enter or extract the facts below before requesting AI evaluation.</p>
+    <button type="button" class="button button-small button-ghost" id="studio-extract-writing" hidden>Read both question images with Gemini</button>
+    <p id="studio-extract-status" class="muted" role="status"></p>
     <form method="post" id="book-ai-form">{% csrf_token %}
       <input type="hidden" name="time_used_seconds" id="book-time-used" value="0">
       <label>Evaluate <select name="task_number" id="book-task"><option value="both">Both tasks · 60 min</option><option value="1">Task 1 · 20 min</option><option value="2">Task 2 · 40 min</option></select></label>
@@ -123,5 +144,7 @@
 {% endblock %}
 {% block scripts %}
 <link rel="stylesheet" href="{% static 'writing/books.css' %}">
+<link rel="stylesheet" href="{% static 'writing/studio.css' %}">
+<script src="{% static 'writing/studio-assets.js' %}" defer></script>
 <script src="{% static 'writing/books.js' %}" defer></script>
 {% endblock %}

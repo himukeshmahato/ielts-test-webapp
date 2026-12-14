@@ -26,9 +26,7 @@
       {% if user.is_authenticated %}
         <a href="{% url 'dashboard' %}">Dashboard</a>
         <a href="{% url 'library' %}">Exam library</a>
-        <a href="{% url 'books' %}">My Cambridge books</a>
-        <a href="{% url 'mock_list' %}">Writing mocks</a>
-        <a href="{% url 'practice_list' %}">Practice</a>
+        <a href="{% url 'books' %}">Cambridge library</a>
         <a href="{% url 'history' %}">History</a>
       {% else %}
         <a href="{% url 'login' %}">Log in</a>

@@ -155,3 +155,26 @@ A private study pack may also supply task prompts and diagram reference facts:
 Import once on My Cambridge books; question/answer content remains in browser
 storage. A remembered PDF is kept in browser IndexedDB (remove using the
 Forget saved PDF button). The browser may evict saved files; retain originals.
+
+
+## Organized private study pack workflow
+
+The Cambridge library now selects one volume and shows its four tests, with
+skill filters and separate simulation/practice entry points. Install a
+prepared ZIP (uncompressed ZIP entries, manifest.json schema 2, local PDF
+and JPEG assets) once through Content setup. Question papers and exact
+Writing task images open automatically; matching answer keys are prefilled
+where supplied. The prepared ZIP is a private learner artifact, never
+committed to this public repository. Additional books can be selected
+together as PDF files. Authorized audio can be imported in bulk with names
+such as b19-t1-part1.mp3 and is saved locally per test. Authorized YouTube
+videos can be saved in practice mode using the visible embedded player; no
+audio is extracted or downloaded from YouTube. The official IELTS tutorial
+and Cambridge free sample resource are linked separately, not presented as
+book-specific recordings.
+
+An optional explicit Gemini image-reading action uses GEMINI_API_KEY and
+GEMINI_MODEL already configured on Render to transcribe both original writing
+images and extract chart facts. Review its output against the original.
+Existing text AI providers and writing marking are unchanged. No new
+database migration or required environment variable.

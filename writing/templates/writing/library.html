@@ -1,16 +1,13 @@
 {% extends "writing/base.html" %}
+{% load static %}
 {% block title %}Exam Library - IELTS{% endblock %}
 
 {% block content %}
-<h1>IELTS Exam Library</h1>
-<p class="subtitle">Academic practice tests for all four skills.
-Questions are written for this app, in real exam style.</p>
+<div class="studio-wrap">
+<section class="studio-hero"><div><p class="studio-eyebrow">IELTS PRACTICE STUDIO</p><h1>Exam library</h1><p>Practice by skill, take timed simulations, or work through your Cambridge collection.</p><div class="studio-actions"><a class="button" href="{% url 'books' %}">Browse Cambridge tests</a><a class="studio-secondary-link" href="#original-mocks">Original mock tests</a></div></div><div class="studio-hero-stat"><strong>4</strong><span>IELTS skills</span><small>One place for your preparation</small></div></section>
+<div id="original-mocks" class="studio-section-head"><div><h2>Original mock tests</h2><p class="muted">Independently authored questions, ready without any import.</p></div></div>
 
-<section class="card" style="border-left:4px solid #2563eb">
-  <h2>Your Cambridge IELTS library</h2>
-  <p>Use your own books (volumes 1–21), original PDF questions and licensed recordings with timed answer sheets, AI writing and speaking practice.</p>
-  <a class="button" href="{% url 'books' %}">Open my books</a>
-</section>
+<section class="card"><div class="studio-section-head"><div><h2>Writing practice bank</h2><p class="muted">Individual writing tasks, original diagrams, and AI feedback.</p></div><a class="button button-small" href="{% url 'practice_list' %}">Open practice bank</a></div></section>
 <div class="library-tabs" role="tablist" aria-label="Test type">
   <span class="library-tab active">Academic</span>
   <a class="library-tab" href="{% url 'mock_list' %}">General Training writing</a>
@@ -127,9 +124,11 @@ Questions are written for this app, in real exam style.</p>
     </form>
   </div>
 </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<link rel="stylesheet" href="{% static 'writing/studio.css' %}">
 <script>
 (function () {
   var modal = document.getElementById("start-modal");

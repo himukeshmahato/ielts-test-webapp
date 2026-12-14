@@ -1,62 +1,84 @@
 {% extends "writing/base.html" %}
-{% block title %}My Cambridge books | IELTS Practice Studio{% endblock %}
+{% load static %}
+{% block title %}Cambridge test library | IELTS Practice Studio{% endblock %}
 {% block content %}
-<h1>My Cambridge IELTS books</h1>
-<p class="subtitle">Personal Academic practice workspace for volumes 1–21. Choose a book, test and skill.</p>
-<section class="card">
-  <h2>Use your own materials</h2>
-  <p>Open a PDF and, for Listening, the matching authorized audio file. Your files remain on this device; no Cambridge question, recording or PDF is distributed by this app. Import an answer key from your own copy to mark Reading and Listening. For Writing and Speaking, enter the task and your response to request AI feedback.</p>
-  <p><a href="https://www.cambridgeone.org/" target="_blank" rel="noopener noreferrer">Cambridge One resource bank</a> ·
-  <a href="https://www.cambridge.org/elt/insightielts/test.htm" target="_blank" rel="noopener noreferrer">Cambridge free sample test with four MP3 recordings</a> ·
-  <a href="https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test" target="_blank" rel="noopener noreferrer">Official IELTS free samples</a> ·
-  <a href="https://takeielts.britishcouncil.org/prepare/ielts-free-practice-mock-tests/academic/listening" target="_blank" rel="noopener noreferrer">British Council listening practice</a></p>
-  <p><strong>Private content pack:</strong> import a JSON pack once to prefill its available answer keys, task prompts and chart facts. It stays in this browser.</p>
-  <label>Import private study pack <input type="file" id="study-pack-file" accept="application/json,.json"></label>
-  <button type="button" class="button button-small button-ghost" id="study-pack-clear">Remove pack</button>
-  <p id="study-pack-status" data-key="{{ pack_key }}" role="status"></p>
-  <label>Find a book <input type="search" id="book-filter" placeholder="e.g. 21" autocomplete="off"></label>
-</section>
-{% for book in books %}
-<details class="card book-collection" data-book="{{ book }}" {% if forloop.first %}open{% endif %}>
-  <summary style="cursor:pointer;font-weight:700;font-size:1.15rem;padding:.35rem">Cambridge IELTS {{ book }} <small class="muted">· 4 practice slots</small></summary>
-  <div class="skill-cards">
-    {% for test_id in tests %}
-    <article class="skill-card" style="border-top:4px solid #2563eb">
-      <h3>{% if book == 12 %}Test {{ test_id|add:"4" }}{% else %}Test {{ test_id }}{% endif %}</h3>
-      {% for skill in skills %}
-      <p><strong>{{ skill|title }}</strong><br>
-      <a href="{% url 'book_exam' book test_id skill %}?mode=simulation">Simulation</a> ·
-      <a href="{% url 'book_exam' book test_id skill %}?mode=practice">Practice</a></p>
+<div class="studio-wrap" id="studio-library" data-key="{{ pack_key }}" data-book="{{ selected_book }}">
+  <nav class="studio-breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a> / <a href="{% url 'library' %}">Exam library</a> / Cambridge collection</nav>
+  <section class="studio-hero">
+    <div><p class="studio-eyebrow">ACADEMIC · PERSONAL STUDY</p><h1>Cambridge IELTS library</h1>
+      <p>Authentic questions from your private book collection, organized by volume, test and skill.</p>
+      <div class="studio-actions"><a href="#studio-tests" class="button">Choose a test</a><a href="{% url 'library' %}" class="studio-secondary-link">Original practice mocks</a></div>
+    </div>
+    <div class="studio-hero-stat"><strong id="studio-pack-count">0</strong><span>test sets installed</span><small>21 book collections · four IELTS skills</small></div>
+  </section>
+  <div class="studio-layout">
+    <aside class="studio-sidebar card">
+      <h2>Collections</h2>
+      <p class="muted">Choose a Cambridge volume</p>
+      <div class="studio-volumes">
+      {% for book in books %}
+        <a class="studio-volume {% if book == selected_book %}is-active{% endif %}" href="{% url 'books' %}?book={{ book }}&amp;skill={{ selected_skill }}" data-volume="{{ book }}" {% if book == selected_book %}aria-current="page"{% endif %}>
+          <span>Cambridge {{ book }}</span><span class="studio-dot" aria-label="Not installed"></span>
+        </a>
       {% endfor %}
-    </article>
-    {% endfor %}
+      </div>
+    </aside>
+    <div class="studio-main" id="studio-tests">
+      <div class="studio-section-head"><div><p class="studio-eyebrow">EXAM COLLECTION</p><h2>Cambridge IELTS {{ selected_book }}</h2><p class="muted" id="studio-book-status">Checking private content availability…</p></div>
+        <a href="#studio-setup" class="button button-ghost button-small">Content setup</a></div>
+      <nav class="studio-tabs" aria-label="Filter by skill">
+      <a class="{% if selected_skill == 'all' %}is-active{% endif %}" href="?book={{ selected_book }}&amp;skill=all">All skills</a>
+      <a class="{% if selected_skill == 'listening' %}is-active{% endif %}" href="?book={{ selected_book }}&amp;skill=listening">Listening</a>
+      <a class="{% if selected_skill == 'reading' %}is-active{% endif %}" href="?book={{ selected_book }}&amp;skill=reading">Reading</a>
+      <a class="{% if selected_skill == 'writing' %}is-active{% endif %}" href="?book={{ selected_book }}&amp;skill=writing">Writing</a>
+      <a class="{% if selected_skill == 'speaking' %}is-active{% endif %}" href="?book={{ selected_book }}&amp;skill=speaking">Speaking</a>
+      </nav>
+      {% for test_id in tests %}
+      <section class="studio-test card" data-test="{{ test_id }}">
+        <header class="studio-test-head"><div class="studio-test-number">{% if selected_book == 12 %}{{ test_id|add:"4" }}{% else %}{{ test_id }}{% endif %}</div>
+          <div><h3>Test {% if selected_book == 12 %}{{ test_id|add:"4" }}{% else %}{{ test_id }}{% endif %}</h3><span class="muted">Academic practice</span></div><span class="studio-ready" data-test-status>Not installed</span></header>
+        <div class="studio-skill-grid">
+          {% for skill in skills %}
+          <article class="studio-skill studio-{{ skill }}" data-skill="{{ skill }}">
+            <span class="studio-skill-icon" aria-hidden="true">{% if skill == 'listening' %}L{% elif skill == 'reading' %}R{% elif skill == 'writing' %}W{% else %}S{% endif %}</span>
+            <h4>{{ skill|title }}</h4>
+            <p class="studio-meta">{% if skill == 'listening' %}4 parts · 30 min{% elif skill == 'reading' %}3 passages · 60 min{% elif skill == 'writing' %}2 tasks · 60 min{% else %}3 parts · 11–14 min{% endif %}</p>
+            <p class="studio-content-state muted" data-skill-status>Check content setup</p>
+            <a class="button studio-start" href="{% url 'book_exam' selected_book test_id skill %}?mode=simulation">Start test</a>
+            <a class="studio-practice" href="{% url 'book_exam' selected_book test_id skill %}?mode=practice">Practice &amp; review</a>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+      <details id="studio-setup" class="card studio-setup">
+        <summary>Content setup · install once on this browser</summary>
+        <p>Import your prepared private ZIP once. The app stores its separate question papers, original Writing images, and available answer keys locally. Nothing is uploaded to the server.</p>
+        <label class="studio-file"><strong>Install private study pack (.zip)</strong><input type="file" id="studio-zip" accept=".zip,application/zip"></label>
+        <p id="studio-import-status" role="status" aria-live="polite">Select the prepared ZIP to install its test sets.</p>
+        <hr>
+        <label class="studio-file"><strong>Install additional Cambridge PDFs together</strong><input type="file" id="studio-pdfs" accept="application/pdf,.pdf" multiple></label>
+        <p class="muted">Choose any or all remaining book PDFs together (filenames such as Cambridge IELTS 14 Academic.pdf). They stay saved in this browser. Editions not indexed may require manual page selection.</p>
+        <label class="studio-file"><strong>Install matching authorized audio files together</strong><input type="file" id="studio-audios" accept="audio/*,.mp3,.wav,.m4a,.ogg" multiple></label>
+        <p class="muted">Name each recording b19-t1.mp3 for a whole test, or b19-t1-part1.mp3 through part4. This associates tracks with the correct test and remembers them.</p>
+        <details><summary>Advanced: import an answer-key JSON pack</summary><input type="file" id="study-pack-file" accept="application/json,.json"><button type="button" class="button button-small button-ghost" id="study-pack-clear">Clear study index</button><p id="study-pack-status" role="status"></p></details>
+        <p class="muted">Browser storage is device-specific and may be cleared. Keep your original files and pack. This application is not affiliated with Cambridge or IELTS.</p>
+      </details>
+      <section class="card studio-resources">
+        <h2>Official preparation resources</h2>
+        <div class="studio-resource-grid">
+          <a href="https://www.cambridgeone.org/" target="_blank" rel="noopener noreferrer"><strong>Cambridge One</strong><span>Book-specific authorized listening recordings and resource bank</span></a>
+          <a href="https://www.cambridge.org/elt/insightielts/test.htm" target="_blank" rel="noopener noreferrer"><strong>Cambridge free sample</strong><span>Matching practice paper, MP3 recordings, answer key and scripts</span></a>
+          <a href="https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test" target="_blank" rel="noopener noreferrer"><strong>Official IELTS samples</strong><span>Computer-based test experience and practice questions</span></a>
+        </div>
+        <details><summary>Official Listening computer-test tutorial</summary><p class="muted">An official IELTS tutorial, not audio for a Cambridge book.</p><iframe class="studio-video" title="IELTS official listening tutorial" src="https://www.youtube-nocookie.com/embed/_O2RHxsAugg" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></details>
+      </section>
+    </div>
   </div>
-</details>
-{% endfor %}
-<p class="muted">Book 12 uses printed test numbers 5–8; other books are indexed by their four test positions. Check your PDF edition; some scans may omit pages. Book slots are workspaces, not bundled examination papers.</p>
+</div>
 {% endblock %}
 {% block scripts %}
-<script>
-(function(){
- const status=document.getElementById("study-pack-status"), key=status.dataset.key;
- function show(){try{const pack=JSON.parse(localStorage.getItem(key)||"{}");status.textContent=pack.tests?Object.keys(pack.tests).length+" private test entries loaded.":"No private study pack imported."}catch(e){status.textContent="Study pack unavailable."}}
- show();
- document.getElementById("study-pack-file").addEventListener("change",async function(){
-  try{
-   const file=this.files[0];if(!file||file.size>2000000)throw Error("Select a JSON file under 2 MB.");
-   const data=JSON.parse(await file.text());
-   if(!data.tests||typeof data.tests!=="object"||Array.isArray(data.tests)||Object.keys(data.tests).some(k=>! /^(?:[1-9]|1[0-9]|2[01])-[1-4]$/.test(k)))throw Error("Invalid study pack format.");
-   localStorage.setItem(key,JSON.stringify(data));show();
-  }catch(e){status.textContent="Could not import: "+e.message}
- });
- document.getElementById("study-pack-clear").addEventListener("click",()=>{if(confirm("Remove the imported study pack? Saved responses are unaffected.")){localStorage.removeItem(key);show()}});
-})();
-document.getElementById("book-filter").addEventListener("input", function(){
-  const q=this.value.trim();
-  document.querySelectorAll(".book-collection").forEach(el => {
-    el.hidden=!!q && !el.dataset.book.includes(q);
-    if(q && !el.hidden) el.open=true;
-  });
-});
-</script>
+<link rel="stylesheet" href="{% static 'writing/studio.css' %}">
+<script src="{% static 'writing/studio-assets.js' %}" defer></script>
+<script src="{% static 'writing/studio-library.js' %}" defer></script>
 {% endblock %}

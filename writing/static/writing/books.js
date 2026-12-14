@@ -3,6 +3,11 @@
 const $=id=>document.getElementById(id), root=$("book-workspace");
 if(!root)return;
 const {storage,skill,mode,book,test}=root.dataset, simulation=mode==="simulation";
+const A=window.IeltsAssets, packKey=root.dataset.pack, testKey=book+"-"+test;
+const assetKey=path=>packKey+":asset:"+path, mediaUrls=[];
+const sourceStatus=$("studio-source-status");
+function sourceMessage(message){if(sourceStatus)sourceStatus.textContent=message}
+function objectUrl(blob){const url=URL.createObjectURL(blob);mediaUrls.push(url);return url}
 const fields=[...root.querySelectorAll("[data-question],[data-save]")], notes=$("book-notes"), keyBox=$("book-key");
 let draft={};try{draft=JSON.parse(localStorage.getItem(storage)||"{}")||{}}catch(_){}
 const task=$("book-task");if(task && ["both","1","2"].includes(draft.task))task.value=draft.task;
@@ -21,6 +26,7 @@ fields.forEach(f=>{
 });
 if(notes)notes.value=draft.notes||"";
 if(keyBox)keyBox.value=draft.key||entry?.[skill]?.key||"";
+if($("studio-key-ready"))$("studio-key-ready").textContent=keyBox?.value?"Imported answer key is ready. Click Mark answers after finishing.":"No machine-readable key is installed for this test. Paste the original key to mark answers.";
 function save(){
  try{
  localStorage.setItem(storage,JSON.stringify({fields:Object.fromEntries(fields.map(f=>[fieldKey(f),f.value])),notes:notes?.value||"",key:keyBox?.value||"",started,finished,task:task?.value}));
@@ -38,6 +44,7 @@ if($("book-chips"))fields.filter(f=>f.dataset.question).forEach(f=>{
 });
 function finish(){
  finished=true;
+ if(simulation)fields.filter(f=>f.name?.startsWith("essay_task")).forEach(f=>f.readOnly=true);
  if($("book-review")){$("book-review").hidden=false;fields.filter(f=>f.dataset.question).forEach(f=>f.readOnly=simulation)}
  if($("book-player"))$("book-player").pause();
  $("book-start").disabled=true;$("book-start").textContent="Finished";save();
@@ -69,7 +76,11 @@ function goPage(){
  $("book-frame").src=url;$("book-frame").hidden=false;$("book-pdf-hint").hidden=true;
  $("book-pdf-open").href=url;$("book-pdf-open").hidden=false;
 }
-function openPdf(f){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(f);goPage()}
+function openPdf(f){
+ if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(f);
+ if($("studio-question-image"))$("studio-question-image").hidden=true;
+ goPage();
+}
 const pdfKey=root.dataset.pack+":"+book;
 function pdfDb(){
  return new Promise((resolve,reject)=>{
@@ -87,27 +98,87 @@ async function pdfStore(action,file){
   let result;req.onsuccess=()=>{result=req.result};tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error)};
  });
 }
-let userSelected=false;
-pdfStore("get").then(f=>{if(f&&!userSelected){openPdf(f);$("book-pdf-hint").textContent="Saved local PDF loaded."}}).catch(()=>{});
+let userSelected=false, packedPdf=false, imageBlobs={};
+async function showWritingImage(which){
+ const img=$("studio-question-image");if(!img||!imageBlobs[which])return;
+ img.src=objectUrl(imageBlobs[which]);img.hidden=false;$("book-frame").hidden=true;
+ document.querySelectorAll("[data-writing-image]").forEach(b=>b.classList.toggle("button-ghost",b.dataset.writingImage!==which));
+}
+(async function restorePaper(){
+ try{
+  if(A&&entry?.[skill]?.pdf){
+   const blob=await A.get(assetKey(entry[skill].pdf));
+   if(blob&&!userSelected){packedPdf=true;$("book-page").value=1;openPdf(blob);sourceMessage("Installed question paper · ready");}
+  }
+  if(!packedPdf){
+   const blob=await pdfStore("get");
+   if(blob&&!userSelected){openPdf(blob);sourceMessage("Saved Cambridge book · ready");}
+   else if(!userSelected){sourceMessage("No question paper installed");$("studio-source-settings").open=true;}
+  }
+  if(packedPdf&&skill==="writing"&&A&&!userSelected){
+   for(const which of ["task1","task2"]){const path=entry.writing[which+"_image"];if(path){const blob=await A.get(assetKey(path));if(blob)imageBlobs[which]=blob}}
+   if(imageBlobs.task1&&imageBlobs.task2){
+    $("studio-image-tabs").hidden=false;$("studio-extract-writing").hidden=false;
+    showWritingImage(task?.value==="2"?"task2":"task1");
+    document.querySelectorAll("[data-writing-image]").forEach(b=>b.addEventListener("click",()=>showWritingImage(b.dataset.writingImage)));
+    task?.addEventListener("change",()=>showWritingImage(task.value==="2"?"task2":"task1"));
+   }
+  }
+  if(A&&entry?.[skill]?.key_pdf&&$("studio-answer-key-pdf")){
+   const blob=await A.get(assetKey(entry[skill].key_pdf));
+   if(blob){$("studio-answer-key-pdf").href=objectUrl(blob);$("studio-answer-key-pdf").hidden=false}
+  }
+ }catch(e){sourceMessage("Could not restore installed content; open source settings.");$("studio-source-settings").open=true;}
+})();
 $("book-pdf").addEventListener("change",async e=>{
- const f=e.target.files[0];if(!f)return;userSelected=true;openPdf(f);
+ const f=e.target.files[0];if(!f)return;userSelected=true;packedPdf=false;
+ if($("studio-image-tabs"))$("studio-image-tabs").hidden=true;if($("studio-extract-writing"))$("studio-extract-writing").hidden=true;
+ $("book-page").value=entry?.pages?.[skill]||$("book-page").defaultValue||1;openPdf(f);sourceMessage("Local source PDF opened");
  if($("book-remember-pdf").checked){try{await pdfStore("put",f)}catch(e){$("book-save-status").textContent="Could not remember PDF (storage limit); current PDF remains open."}}
 });
 $("book-forget-pdf").addEventListener("click",async()=>{try{await pdfStore("delete");$("book-save-status").textContent="Saved PDF removed. Open PDF remains available until you leave."}catch(e){$("book-save-status").textContent="Could not remove saved PDF."}});
 $("book-page-go").addEventListener("click",goPage);
-["book-key-page","book-task2-page"].forEach(id=>$(id)?.addEventListener("click",()=>{if(simulation&&!finished&&id==="book-key-page"){alert("Finish the test before opening the answer key.");return}$("book-page").value=$(id).dataset.page;goPage()}));
+["book-key-page","book-task2-page"].forEach(id=>$(id)?.addEventListener("click",()=>{
+ if(simulation&&!finished&&id==="book-key-page"){alert("Finish the test before opening the answer key.");return}
+ if(packedPdf&&id==="book-key-page"){if($("studio-answer-key-pdf")?.href)window.open($("studio-answer-key-pdf").href,"_blank","noopener");else alert("The installed skill paper does not contain its key. Import the key separately.");return}
+ if(packedPdf&&id==="book-task2-page"){if(imageBlobs.task2)showWritingImage("task2");else{$("book-page").value=2;goPage()}return}
+ $("book-page").value=$(id).dataset.page;goPage()
+}));
 const player=$("book-player"), track=$("book-track");let audioUrls=[], played=new Set(), position=0, correcting=false;
 function selectTrack(i){
  if(!audioUrls[i])return;position=0;player.src=audioUrls[i];track.value=String(i);
 }
 if(player){
- $("book-audio").addEventListener("change",e=>{
-  if(simulation&&played.size)return;
+ const audioKey=packKey+":audio:"+testKey;
+ function audioState(message){$("studio-audio-ready").textContent=message}
+ function loadAudio(fs){
+  if(!fs?.length)return;
   player.pause();audioUrls.forEach(URL.revokeObjectURL);played.clear();track.replaceChildren();
-  const fs=[...e.target.files];audioUrls=fs.map(f=>URL.createObjectURL(f));
-  fs.forEach((f,i)=>{const o=document.createElement("option");o.value=i;o.textContent=f.name;track.append(o)});
-  if(fs.length)selectTrack(0);
+  audioUrls=fs.map(f=>URL.createObjectURL(f));
+  fs.forEach((f,i)=>{const o=document.createElement("option");o.value=i;o.textContent=f.name||"Track "+(i+1);track.append(o)});
+  selectTrack(0);audioState(fs.length+" saved track"+(fs.length===1?"":"s")+" · ready");
+  if($("book-audio-status"))$("book-audio-status").textContent="Recording ready. Press Play to start.";
+ }
+ let selectedAudio=false;
+ if(A)A.get(audioKey).then(fs=>{if(fs?.length&&!selectedAudio)loadAudio(fs);else if(!selectedAudio){audioState("No recording installed");$("studio-audio-settings").open=true}}).catch(()=>audioState("Saved recording unavailable"));
+ $("book-audio").addEventListener("change",async e=>{
+  if(simulation&&played.size)return;selectedAudio=true;const fs=[...e.target.files];loadAudio(fs);
+  if(fs.length&&A&&$("studio-remember-audio").checked)try{await A.put(audioKey,fs)}catch(e){audioState("Playback ready, but browser could not save audio")}
  });
+ $("studio-forget-audio").addEventListener("click",async()=>{if(A){await A.remove(audioKey);audioState("Saved recording removed. Current recording stays open.")}});
+ const videoKey=packKey+":youtube:"+testKey;
+ function showVideo(id){
+  $("studio-youtube-box").hidden=!id||simulation;
+  $("studio-youtube").src=id&&!simulation?"https://www.youtube-nocookie.com/embed/"+id:"about:blank";
+  if(id)$("studio-youtube-url").value="https://www.youtube.com/watch?v="+id;
+ }
+ try{showVideo(localStorage.getItem(videoKey))}catch(_){}
+ $("studio-youtube-save").addEventListener("click",()=>{
+  const id=A?.youtubeId($("studio-youtube-url").value);
+  if(!id){audioState("Enter a valid HTTPS YouTube video URL.");return}
+  localStorage.setItem(videoKey,id);showVideo(id);audioState(simulation?"Video saved; open Practice mode to play it.":"Authorized video saved for this test.");
+ });
+ $("studio-youtube-clear").addEventListener("click",()=>{localStorage.removeItem(videoKey);$("studio-youtube-url").value="";showVideo(null);audioState("Video removed.")});
  track.addEventListener("change",()=>selectTrack(Number(track.value)));
  $("book-audio-start")?.addEventListener("click",()=>{
    if(finished||!audioUrls.length){$("book-audio-status").textContent="Select the correct recording first.";return}
@@ -184,8 +255,22 @@ $("book-mark")?.addEventListener("click",()=>{
    const pair=pairs.find(p=>p.includes(n));[n+(ok[n]?" ✓":" ✗"),given[n]||"(blank)",pair?pair.map(k=>expected[k]).join(", ")+" (either order)":expected[n]].forEach(v=>{const span=document.createElement("span");span.textContent=v;row.append(span)});out.append(row);
   }
   $("book-score").textContent=raw+"/40 correct · estimated Academic band "+bandFor(raw).toFixed(1)+". Check any permitted variants against your book.";
+  try{localStorage.setItem(packKey+":result:"+testKey+":"+skill,JSON.stringify({raw,band:bandFor(raw)}))}catch(_){}
   save();
  }catch(err){$("book-score").textContent=err.message}
+});
+$("studio-extract-writing")?.addEventListener("click",async()=>{
+ const btn=$("studio-extract-writing"), status=$("studio-extract-status");
+ if(!imageBlobs.task1||!imageBlobs.task2)return;
+ if(!confirm("Send the two original task images to your configured Gemini service to read the questions and chart data? Review the extracted text before marking."))return;
+ btn.disabled=true;status.textContent="Reading original task images…";
+ try{
+  const data=await Promise.all(["task1","task2"].map(which=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(imageBlobs[which])})));
+  const resp=await fetch("/books/read-writing-images/",{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":root.querySelector("[name=csrfmiddlewaretoken]").value},body:JSON.stringify({images:data})});
+  const result=await resp.json();if(!resp.ok)throw Error(result.error||"Image reading failed.");
+  for(const name of ["prompt1","prompt2","chart_data"]){const field=root.querySelector("[name="+name+"]");if(field&&typeof result[name]==="string")field.value=result[name]}
+  save();status.textContent="Extracted. Review the prompt and chart values against the original image; AI may misread details.";
+ }catch(e){status.textContent=e.message}finally{btn.disabled=false}
 });
 let speakingClock=null;
 function speechTimer(seconds){
@@ -218,5 +303,5 @@ $("book-record")?.addEventListener("click",async()=>{
  }catch(_){stream?.getTracks().forEach(t=>t.stop());status.textContent="Recording unavailable. You can type the transcript."}
  finally{button.disabled=false}
 });
-window.addEventListener("pagehide",()=>{stream?.getTracks().forEach(t=>t.stop());if(pdfUrl)URL.revokeObjectURL(pdfUrl);audioUrls.forEach(URL.revokeObjectURL);if(recordUrl)URL.revokeObjectURL(recordUrl);});
+window.addEventListener("pagehide",()=>{stream?.getTracks().forEach(t=>t.stop());if(pdfUrl)URL.revokeObjectURL(pdfUrl);audioUrls.forEach(URL.revokeObjectURL);if(recordUrl)URL.revokeObjectURL(recordUrl);mediaUrls.forEach(URL.revokeObjectURL);});
 })();
