@@ -9,10 +9,14 @@
   var VERSION = 2;
   var PART_BUDGETS = {1: 270, 2: 180, 3: 300};
   function parts(config) {
-    if (config.mode === 'simulation') return [1, 2, 3];
+    if (config.fullId != null) return [1, 2, 3];
     var chosen = (Array.isArray(config.parts) ? config.parts : []).map(Number)
       .filter(function (part, index, list) { return [1, 2, 3].includes(part) && list.indexOf(part) === index; });
     return chosen.length ? chosen.sort() : [1, 2, 3];
+  }
+  function simulationDuration(config) {
+    var chosen = parts(config);
+    return chosen.length === 3 ? 780 : chosen.reduce(function (sum, p) { return sum + PART_BUDGETS[p]; }, 0);
   }
   function questions(config) {
     var chosen = parts(config), rows = [];
@@ -143,7 +147,7 @@
       phaseRemaining: Math.max(0, Math.min(3600, Number(raw.phaseRemaining) || 0)),
       phaseElapsed: Math.max(0, Math.min(3600, Number(raw.phaseElapsed) || 0)),
       partRemaining: remaining, elapsed: Math.max(0, Math.min(86400, Number(raw.elapsed) || 0)),
-      durationSeconds: config.mode === 'simulation' ? 780 : ([0, 600, 780].includes(Number(raw.durationSeconds)) ? Number(raw.durationSeconds) : 0),
+      durationSeconds: config.mode === 'simulation' ? simulationDuration(config) : ([0, 600, 780].includes(Number(raw.durationSeconds)) ? Number(raw.durationSeconds) : 0),
       notes: safeText(raw.notes, 5000), typed: Boolean(raw.typed),
       handsFree: raw.handsFree === true, silenceSeconds: [3, 5, 7, 10].includes(Number(raw.silenceSeconds)) ? Number(raw.silenceSeconds) : 3,
       volume: Number.isFinite(Number(raw.volume)) ? Math.max(0, Math.min(1, Number(raw.volume))) : 1,
@@ -156,7 +160,7 @@
       parts: parts(config), sessionId: sessionId, answers: answers, sources: sources,
       durations: durations, completed: [], flagged: [], current: 0, phase: 'setup', resumePhase: 'prompt',
       phaseRemaining: 0, phaseElapsed: 0, partRemaining: {1: 270, 2: 180, 3: 300},
-      elapsed: 0, durationSeconds: config.mode === 'simulation' ? 780 : ([0, 600, 780].includes(Number(config.durationSeconds)) ? Number(config.durationSeconds) : 0),
+      elapsed: 0, durationSeconds: config.mode === 'simulation' ? simulationDuration(config) : ([0, 600, 780].includes(Number(config.durationSeconds)) ? Number(config.durationSeconds) : 0),
       notes: '', typed: false, handsFree: true, silenceSeconds: 3, volume: 1, pauses: 0, updatedAt: 0};
   }
   function answerArrays(config, answers) {
@@ -179,7 +183,7 @@
     lines.push('Recordings are saved separately on the device used for this sitting.');
     return lines.join('\n');
   }
-  return {VERSION: VERSION, PART_BUDGETS: PART_BUDGETS, parts: parts, questions: questions,
+  return {VERSION: VERSION, PART_BUDGETS: PART_BUDGETS, parts: parts, questions: questions, simulationDuration: simulationDuration,
     formatTime: formatTime, responseSeconds: responseSeconds, calibrateLevels: calibrateLevels, voiceActivity: voiceActivity, speechSignal: speechSignal, create: create, restore: restore,
     answerArrays: answerArrays, exportText: exportText};
 });
