@@ -1,0 +1,34 @@
+name: Language theory and structured source reader checks
+on:
+  push:
+    branches: [grammar-vocabulary-theory]
+    paths: ['writing/**', '.github/workflows/language-theory.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python manage.py collectstatic --noinput
+      - run: python manage.py test writing.test_language_theory writing.test_tip_source writing.test_progress --verbosity 2
+      - run: python manage.py check
+      - name: Check live vocabulary source
+        run: |
+          python - <<'PY'
+          from writing import tip_source as source
+          rules=source.robots_rules()
+          entries=source.discover("Vocabulary",rules,max_pages=1)
+          print("Publisher vocabulary titles discovered:",len(entries))
+          assert entries
+          url=source.ORIGIN+"/speaking-tips/memories-and-experiences-vocabulary"
+          data=source.parse_article(source.fetch_html(url),url,"Memories and experiences Vocabulary")
+          print("Article structure:",data["structure"])
+          print("Table sample preserved:",bool(data.get("table_preview")))
+          assert data["structure"]["tables"]>=1
+          PY
