@@ -1,47 +1,45 @@
-name: Live publisher parser diagnostics
+name: Live publisher preview and cache checks
 on:
   push:
     branches: [repair-source-previews]
-    paths: ['.github/workflows/source-diagnostic.yml']
+    paths: ['writing/tip_*.py','writing/test_tip_source.py','.github/workflows/source-diagnostic.yml']
 permissions:
   contents: read
 jobs:
-  inspect:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install beautifulsoup4==4.14.3
-      - name: Inspect source article markup
+      - run: pip install -r requirements.txt
+      - run: python manage.py test writing.test_tip_source --verbosity 2
+      - name: Verify original excerpts against actual publisher HTML
         run: |
           python - <<'PY'
+          import json
           from writing import tip_source as s
-          from bs4 import BeautifulSoup
-          for category, path in [
-              ('Reading','/reading-tips/how-learn-new-word-effectively'),
-              ('Writing','/writing-tips/tips-ielts-writing'),
-              ('Listening','/listening-tips/how-crack-section-1-ielts-listening'),
-              ('Speaking','/speaking-tips'),('Grammar','/ielts-grammar')]:
+          cases = [
+            ('/reading-tips/how-learn-new-word-effectively','How to learn a new word effectively'),
+            ('/writing-tips/tips-ielts-writing','Tips for IELTS Writing'),
+            ('/listening-tips/how-crack-section-1-ielts-listening','How to Crack Section 1 of IELTS listening'),
+            ('/writing-tips/ielts-exam-results-how-you-can-apply-breakdown-your-speaking-and-writing-exam-scores','IELTS Exam Results: how you can apply for a breakdown of your speaking and writing exam scores'),
+            ('/listening-tips-reading-tips/10-techniques-ielts-listening','10 techniques for IELTS Listening'),
+            ('/reading-tips/10-important-ielts-reading-tips','10 Important IELTS Reading Tips')
+          ]
+          results=[]
+          for path,title in cases:
               url=s.ORIGIN+path
               try:
-                  html=s.fetch_html(url)
-                  soup=BeautifulSoup(html,'html.parser')
-                  print(category, 'bytes',len(html))
-                  print('headings',[(n.name,n.get('class'),s.clean(n.get_text(' ',strip=True))[:180]) for n in soup.select('h1,h2,h3,h4')[:14]])
-                  if category in ('Speaking','Grammar'):
-                      print('listing candidates',len(s.parse_listing(html,url)))
-                      print('article link count',sum(bool(s.article_url(a.get('href'),url)) for a in soup.select('a[href]')))
-                      continue
-                  slug=path.rsplit('/',1)[-1]
-                  for h in soup.select('h1,h2,h3,h4'):
-                      if h.find('a',href=True): continue
-                      print('heading structure',h.name,h.get('class'),[(n.name,n.get('id'),n.get('class'),len(n.select('p'))) for n in list(h.parents)[:6]])
-                  print('body selectors',[(sel,len(soup.select(sel))) for sel in s.BODY_SELECTORS])
-                  for p in soup.select('p')[:15]:
-                      print('paragraph structure',len(p.get_text(' ',strip=True)),[(n.name,n.get('id'),n.get('class')) for n in list(p.parents)[:4]])
+                  parsed=s.parse_article(s.fetch_html(url),url,title)
+                  assert parsed['excerpt']
+                  assert len(parsed['excerpt'].split()) <= 20
+                  results.append({'key':'source-v2:article:'+s.article_id(url),'payload':{'url':url,'title':title,**parsed}})
+                  print('VERIFIED',url,flush=True)
               except Exception as exc:
-                  print(category,type(exc).__name__,str(exc))
+                  print('FAILED',url,type(exc).__name__,str(exc),flush=True)
+          print('VERIFIED_CACHE_JSON='+json.dumps(results,ensure_ascii=False),flush=True)
+          assert len(results)>=3, 'Need at least three live source confirmations'
           PY
