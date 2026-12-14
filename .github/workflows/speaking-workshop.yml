@@ -1,0 +1,33 @@
+name: Speaking micro-practice verification
+on:
+  push:
+    branches: [speaking-micro-practice]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright==1.56.0
+      - run: python manage.py collectstatic --noinput
+      - run: python manage.py test writing.test_speaking_workshop writing.test_reading_workshop writing.test_listening_workshop writing.test_writing_workshop writing.test_training_studio writing.test_language_theory writing.test_full_tip_article writing.test_tip_source writing.test_speaking_studio writing.test_progress --verbosity 2
+      - run: python manage.py check
+      - name: Create synthetic test microphone signal
+        run: |
+          python - <<'PY'
+          import pathlib, wave, math, struct
+          path=pathlib.Path("tests/fixtures/vad-microphone.wav")
+          path.parent.mkdir(parents=True,exist_ok=True)
+          with wave.open(str(path),"wb") as f:
+              f.setnchannels(1)
+              f.setsampwidth(2)
+              f.setframerate(48000)
+              f.writeframes(b"".join(struct.pack("<h",int(1500*math.sin(2*math.pi*220*i/48000))) for i in range(96000)))
+          PY
+      - run: python -m playwright install chromium
+      - run: python manage.py test writing.test_mobile_browser.MobileSpeakingBrowserTests.test_speaking_workshop_record_review_and_resume writing.test_mobile_browser.MobileSpeakingBrowserTests.test_reading_workshop_evidence_review writing.test_mobile_browser.MobileSpeakingBrowserTests.test_listening_workshop_clip_review_and_dictation writing.test_mobile_browser.MobileSpeakingBrowserTests.test_writing_workshop_individual_practice --verbosity 2
