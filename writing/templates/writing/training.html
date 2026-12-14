@@ -62,6 +62,64 @@
 .th-mistake p{margin:6px 0}
 .th-practice-heading{margin:20px 0 5px}
 @media(max-width:600px){.th-theory-table table{min-width:500px}.th-theory-table th,.th-theory-table td{padding:9px}}
+
+.th-studio-header{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:12px 0 2px}
+.th-studio-header h1{font-size:clamp(1.7rem,3vw,2.4rem);margin:5px 0}
+.th-studio-header p{margin:4px 0;line-height:1.55}
+.th-nav{border-bottom:1px solid var(--border);padding-bottom:12px;gap:8px}
+.th-nav a{border-radius:8px;border-color:var(--border);white-space:nowrap;padding:9px 13px}
+.th-resume,.th-path-intro{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:16px 0 22px;padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.th-resume h2,.th-path-intro h2{margin:4px 0}
+.th-resume p,.th-path-intro p{margin:4px 0}
+.th-skill-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 24px}
+.th-skill-card{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0;text-decoration:none!important;color:inherit!important;padding:18px}
+.th-skill-card:hover,.th-module:hover{border-color:#64748b}
+.th-skill-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#e0e7ff;color:#3730a3;font-weight:800;font-size:.92rem;letter-spacing:.04em}
+.th-skill-icon[data-skill="Speaking"]{background:#dcfce7;color:#166534}
+.th-skill-icon[data-skill="Listening"]{background:#e0f2fe;color:#075985}
+.th-skill-icon[data-skill="Reading"]{background:#fef3c7;color:#92400e}
+.th-skill-icon[data-skill="Grammar"]{background:#fae8ff;color:#86198f}
+.th-skill-icon[data-skill="Vocabulary"]{background:#fce7f3;color:#9d174d}
+.th-skill-card h3{margin:3px 0 0;font-size:1.15rem}
+.th-skill-card p{margin:0;line-height:1.5;font-size:.91rem;color:var(--muted)}
+.th-skill-bottom{margin-top:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.78rem;color:var(--muted);padding-top:8px}
+.th-skill-bottom progress{width:100%;height:8px;accent-color:#2563eb}
+.th-skill-bottom span:last-child{margin-left:auto;font-size:1.1rem}
+.th-history{margin-bottom:20px}.th-recent-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--border);text-decoration:none;color:inherit;font-size:.9rem}
+.th-toolbar{margin:16px 0 24px;gap:10px;min-width:0}
+.th-toolbar select{width:auto;max-width:100%;margin:0}
+.th-track{margin:0 0 28px}.th-track-header{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:12px}.th-track-header h2{margin:3px 0;font-size:1.2rem}.th-track-header p{margin:0}
+.th-lesson-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.th-module{padding:17px;min-width:0;gap:12px}.th-module h3{font-size:1.05rem;line-height:1.35}.th-module>p{font-size:.9rem;color:var(--muted)}
+.th-module-top,.th-card-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.th-step-number{display:grid;place-items:center;font-weight:700;border-radius:8px;width:34px;height:34px;background:var(--bg);border:1px solid var(--border)}
+.th-card-meta{font-size:.78rem;color:var(--muted);justify-content:flex-start}.th-card-meta span+span:before{content:"·";margin-right:8px}
+.th-status{font-size:.76rem;padding:4px 8px;border-color:var(--border)}
+.th-status[data-status="done"]{color:#166534;background:#dcfce7;border-color:#bbf7d0}
+.th-status[data-status="started"]{color:#92400e;background:#fef3c7;border-color:#fde68a}
+.th-module .button{width:100%;text-align:center;justify-content:center}
+.th-layout{grid-template-columns:minmax(210px,1fr) minmax(0,3fr);gap:16px}.th-layout>div{min-width:0}
+.th-sidebar h2{font-size:1rem;margin:12px 0}.th-sidebar .th-back{font-size:.8rem;color:var(--muted);border:0}
+.th-side-group h3{font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 6px}
+.th-side-group a{display:flex;justify-content:space-between;gap:6px;font-size:.85rem;border:0;padding:9px;border-radius:7px}.th-side-group a[aria-current="page"]{background:rgba(37,99,235,.09);border-left:3px solid #2563eb}
+.th-side-status{color:#15803d;flex:none}
+.th-lesson-top,.th-exercise-select,.th-next-lesson{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}.th-lesson-top h2,.th-exercise-select h3{margin:4px 0}.th-lesson-top p,.th-exercise-select p{margin:0}
+.th-lesson-jump{display:flex;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:12px 0;font-size:.86rem}
+.th-learning-note{padding:15px 17px;margin:18px 0;border:1px solid var(--border);border-radius:10px;background:rgba(37,99,235,.035)}
+.th-learning-note h3{margin:0 0 6px;font-size:1.03rem}.th-learning-note p,.th-learning-note li{line-height:1.6}.th-learning-note p{margin:6px 0}.th-learning-note ol{padding-left:1.25rem;margin:10px 0 0}
+.th-exercise-select{border-top:1px solid var(--border);padding-top:16px;margin-top:18px}
+.th-exercise-buttons{display:flex;gap:7px;flex-wrap:wrap}.th-exercise-buttons a{display:grid;place-items:center;min-width:40px;height:40px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:inherit;font-weight:600}.th-exercise-buttons a[aria-current="page"]{background:#1d4ed8;color:#fff;border-color:#1d4ed8}.th-exercise-buttons a[data-done="true"]:not([aria-current="page"]){background:#dcfce7;color:#166534}
+.th-workout-hint{border:1px solid var(--border);padding:10px 14px;border-radius:8px;margin:10px 0}.th-workout-hint summary{font-weight:600;cursor:pointer}
+.th-workout-table{overflow-x:auto;max-width:100%;margin:12px 0}.th-workout-table table{width:100%;border-collapse:collapse;min-width:280px}.th-workout-table caption{text-align:left;font-weight:600;padding:8px 0}.th-workout-table td,.th-workout-table th{padding:9px;border:1px solid var(--border);text-align:left}
+.th-quiz-card{border:1px solid var(--border);border-radius:12px;padding:16px;margin:14px 0}.th-quiz-card .th-item{border:0;padding:6px 0}.th-quiz-card .th-question-title{font-weight:650;line-height:1.6;margin-bottom:12px}
+.th-choice{display:flex!important;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:9px;margin:7px 0!important;cursor:pointer;line-height:1.4}.th-choice input{flex:none;margin:3px 0 0!important}.th-choice:has(input:checked){border-color:#2563eb;background:rgba(37,99,235,.07)}
+.th-quiz-navigation{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.th-quiz-navigation .th-quiz-counter{margin-left:auto;font-size:.85rem;color:var(--muted)}
+.th-result{padding:10px 0}.th-result p{margin:5px 0}.th-next-lesson{margin-top:16px}.th-answerbox{min-height:140px;resize:vertical}
+.th-quiz-complete{border-top:1px solid var(--border);margin-top:14px;padding-top:14px}
+.th-workout-review{border:1px solid var(--border);border-radius:10px;padding:14px;margin:16px 0}.th-workout-review h3{margin:0 0 8px}.th-workout-review label{display:flex;align-items:start;gap:8px;margin:9px 0}
+@media(max-width:950px){.th-skill-grid,.th-lesson-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.th-layout{grid-template-columns:minmax(0,1fr)}.th-sidebar{max-height:220px;position:static}.th-toolbar{align-items:stretch}.th-search{min-width:0}}
+@media(max-width:540px){.th-skill-grid,.th-lesson-grid{grid-template-columns:minmax(0,1fr)}.th-studio-header .th-actions{width:100%}.th-studio-header .th-actions a{flex:1;text-align:center}.th-resume,.th-path-intro{padding:15px}.th-resume .button,.th-path-intro .button{width:100%;text-align:center}.th-toolbar{display:grid;grid-template-columns:1fr}.th-toolbar input,.th-toolbar select{width:100%;font-size:16px}.th-track-header{align-items:flex-start}.th-quiz-card{padding:12px}.th-quiz-navigation .button{min-height:42px}.th-lesson-jump{gap:10px}.th-next-lesson{align-items:stretch}.th-next-lesson>div{min-width:0}.th-next-lesson .button{white-space:normal}}
 </style>
 <div id="training-hub">
   <header class="th-studio-header">
@@ -296,43 +354,36 @@ function isCorrect(item,value){
 function displayAnswer(item){if(item.multi)return item.answer.split("|").join(" and ");if(item.options.length){return item.answer.split("/").map(a=>{const match=item.options.find(o=>o.value===a);return match?match.label:a;}).join(" / ");}return item.answer;}
 function createQuiz(target,items,label,isStarter){
  if(!target||!items||!items.length)return;
- const rows=[],results=new Map(),head=element("div",undefined,"th-quiz-head"),summary=element("p","0 / "+items.length+" checked","muted"),meter=element("progress");meter.max=items.length;meter.value=0;meter.setAttribute("aria-label","Questions checked");head.append(element("h3",label),summary,meter);target.append(head);
- const controls=element("div",undefined,"th-actions");
+ const rows=[],results=new Map(),head=element("div",undefined,"th-quiz-head"),summary=element("p","0 / "+items.length+" checked","muted"),meter=element("progress");
+ meter.max=items.length;meter.value=0;meter.setAttribute("aria-label","Questions checked");head.append(element("h3",label),summary,meter);target.append(head);
+ const panel=element("div",undefined,"th-quiz-card"),nav=element("div",undefined,"th-quiz-navigation"),counter=element("span",undefined,"th-quiz-counter"),complete=element("div",undefined,"th-quiz-complete");
+ complete.hidden=true;target.append(panel,nav,complete);
+ let active=0,queue=items.map((_,i)=>i),attemptSaved=false;
+ const previous=btn("← Previous",()=>show(active-1)),next=btn("Next →",()=>show(active+1),false);
+ nav.append(previous,next,counter);
+ function show(index){active=Math.min(queue.length-1,Math.max(0,index));rows.forEach((r,i)=>r.row.hidden=i!==queue[active]);previous.disabled=active===0;next.disabled=active===queue.length-1;counter.textContent="Question "+(active+1)+" of "+queue.length;}
  function refresh(){
-  const correct=[...results.values()].filter(Boolean).length;
-  summary.textContent=correct+" correct · "+results.size+"/"+items.length+" checked";meter.value=results.size;
-  if(results.size===items.length&&isStarter){
-    const old=stats(m.id);
-    save(m.id,{attempts:(old.attempts||0)+1,best:Math.max(old.best||0,correct),total:items.length,quizPassed:correct===items.length,completed:!!old.completed||correct===items.length&&(!m.open||!!old.openDone)});
+  const correct=[...results.values()].filter(Boolean).length;summary.textContent=correct+" correct · "+results.size+"/"+items.length+" checked";meter.value=results.size;
+  complete.hidden=results.size!==items.length;
+  if(!complete.hidden){
+   complete.replaceChildren(element("h3","Practice result: "+correct+" / "+items.length),element("p",correct===items.length?"Excellent. Every answer is correct.":"Review the explanations and retry the questions you missed.","muted"));
+   if(correct!==items.length)complete.append(btn("Retry mistakes",()=>{queue=items.map((_,i)=>i).filter(i=>results.get(i)!==true);queue.forEach(i=>{rows[i].clear();rows[i].feedback.textContent="";results.delete(i);});attemptSaved=false;show(0);refresh();},false));
+   complete.append(btn("Start again",()=>{queue=items.map((_,i)=>i);rows.forEach(r=>{r.clear();r.feedback.textContent="";});results.clear();attemptSaved=false;show(0);refresh();}));
+   if(isStarter&&!attemptSaved){attemptSaved=true;const old=stats(m.id);save(m.id,{attempts:(old.attempts||0)+1,best:Math.max(old.best||0,correct),total:items.length,quizPassed:!!old.quizPassed||correct===items.length,completed:!!old.completed||correct===items.length&&(!m.open||!!old.openDone)});}
   }
  }
- function check(row,shouldRefresh=true){
-  const value=row.read();
-  if(Array.isArray(value)?!value.length:!String(value).trim()){row.feedback.textContent="Enter an answer first.";row.feedback.className="th-result muted";return false;}
-  const correct=isCorrect(row.item,value);results.set(row.index,correct);
-  row.feedback.replaceChildren(element("strong",correct?"Correct.":"Not quite. Expected: "+displayAnswer(row.item),correct?"th-correct":"th-wrong"),element("p",row.item.explanation));
-  if(shouldRefresh)refresh();return correct;
- }
+ function check(row){const value=row.read();if(Array.isArray(value)?!value.length:!String(value).trim()){row.feedback.textContent="Enter an answer first.";return;}const correct=isCorrect(row.item,value);results.set(row.index,correct);row.feedback.replaceChildren(element("strong",correct?"Correct.":"Not quite. Expected: "+displayAnswer(row.item),correct?"th-correct":"th-wrong"),element("p",row.item.explanation));refresh();}
  items.forEach((item,index)=>{
-  const row=element("div",undefined,"th-item");const labelId=target.id+"-label-"+index;const title=element("p",(index+1)+". "+item.text);title.id=labelId;row.append(title);
+  const row=element("div",undefined,"th-item"),labelId=target.id+"-label-"+index,title=element("p",(index+1)+". "+item.text,"th-question-title");title.id=labelId;row.append(title);
   let read,clear;
-  if(item.multi){
-   const checks=item.options.map(option=>{const label=element("label"),input=element("input");input.type="checkbox";input.value=option.value;input.setAttribute("aria-describedby",labelId);label.append(input,document.createTextNode(" "+option.label));row.append(label);return input;});
-   read=()=>checks.filter(i=>i.checked).map(i=>i.value);clear=()=>checks.forEach(i=>i.checked=false);
-  }else if(item.options.length){
-   const select=element("select");select.setAttribute("aria-labelledby",labelId);const blank=element("option","Choose your answer");blank.value="";select.append(blank);
-   item.options.forEach(option=>{const o=element("option",option.label);o.value=option.value;select.append(o);});row.append(select);read=()=>select.value;clear=()=>select.value="";
-  }else{
-   const input=element("input");input.type="text";input.autocomplete="off";input.placeholder="Enter answer";input.setAttribute("aria-labelledby",labelId);row.append(input);read=()=>input.value;clear=()=>input.value="";
-  }
+  if(item.options&&item.options.length){
+   const choices=element("div");choices.setAttribute("role","group");choices.setAttribute("aria-labelledby",labelId);
+   const checks=item.options.map(option=>{const label=element("label",undefined,"th-choice"),input=element("input");input.type=item.multi?"checkbox":"radio";input.name=labelId;input.value=option.value;label.append(input,element("span",option.label));choices.append(label);return input;});
+   row.append(choices);read=()=>item.multi?checks.filter(i=>i.checked).map(i=>i.value):(checks.find(i=>i.checked)||{}).value||"";clear=()=>checks.forEach(i=>i.checked=false);
+  }else{const input=element("input");input.type="text";input.autocomplete="off";input.placeholder="Enter answer";input.setAttribute("aria-labelledby",labelId);row.append(input);read=()=>input.value;clear=()=>input.value="";}
   const feedback=element("div",undefined,"th-result");feedback.setAttribute("role","status");
-  const entry={row,item,index,read,clear,feedback};
-  row.append(element("div",undefined,"th-actions"));row.lastChild.append(btn("Check answer",()=>check(entry)));row.append(feedback);target.append(row);rows.push(entry);
- });
- controls.append(btn("Check all",()=>{rows.forEach(row=>check(row,false));refresh();},false),
-  btn("Retry mistakes",()=>{rows.forEach(row=>{row.row.hidden=results.get(row.index)===true;if(!row.row.hidden){row.clear();row.feedback.textContent="";results.delete(row.index);}});refresh();}),
-  btn("Reset all",()=>{rows.forEach(row=>{row.row.hidden=false;row.clear();row.feedback.textContent="";});results.clear();refresh();}));
- target.append(controls);
+  const entry={row,item,index,read,clear,feedback};row.append(btn("Check answer",()=>check(entry),false),feedback);panel.append(row);rows.push(entry);
+ });show(0);
 }
 const synth=window.speechSynthesis;
 let speechGeneration=0,speechReset=null;
@@ -374,14 +425,17 @@ createQuiz($("th-starter-quiz"),m.items,"Quick practice",true);
 if(data.bank){audioPlayer($("th-bank-audio"),data.bank.script);createQuiz($("th-bank-quiz"),data.bank.items,"Targeted questions",false);}
 const open=m.open,target=$("th-open-drill");
 if(open&&target){
- const wrap=element("section",undefined,"th-item");wrap.append(element("h3",open.speak?"Speaking workout":"Write your own answer"),element("p",open.prompt,"th-context"));
+ const wrap=element("section",undefined,"th-item");wrap.append(element("h3",open.speak?"Speak your answer":"Write your response"));
+ if(open.table){const region=element("div",undefined,"table-wrap th-workout-table");region.tabIndex=0;region.setAttribute("role","region");region.setAttribute("aria-label",open.table.caption||"Practice data");const table=element("table"),caption=element("caption",open.table.caption),thead=element("thead"),tr=element("tr"),tbody=element("tbody");open.table.columns.forEach(col=>{const th=element("th",col);th.scope="col";tr.append(th);});thead.append(tr);open.table.rows.forEach(values=>{const row=element("tr");values.forEach(value=>row.append(element("td",value)));tbody.append(row);});table.append(caption,thead,tbody);region.append(table);wrap.append(region);}
+ wrap.append(element("p",open.prompt,"th-context"));
+ if(open.hint){const hint=element("details",undefined,"th-workout-hint");hint.append(element("summary","Show a hint"),element("p",open.hint));wrap.append(hint);}
  const clock=element("span","Ready","th-clock"),status=element("p","Start when you are ready.","muted");status.setAttribute("role","status");
  const controls=element("div",undefined,"th-actions");
  let timer=null,recording=null,stream=null,chunks=[],recordUrl=null,recordingPending=false,disposed=false;
  const notes=element("textarea");notes.className="th-answerbox";notes.rows=open.speak?4:7;notes.placeholder=open.speak?"Preparation notes or your answer transcript":"Write a short response here";notes.setAttribute("aria-label",open.speak?"Speaking notes or transcript":"Writing response");
- const draftKey=key+":draft:"+m.id;
- try{notes.value=sessionStorage.getItem(draftKey)||"";}catch(e){}
- const count=element("p","0 words","muted");function countWords(){const words=notes.value.trim().split(/\s+/).filter(Boolean).length;count.textContent=words+" words";try{sessionStorage.setItem(draftKey,notes.value);}catch(e){}}notes.addEventListener("input",countWords);countWords();
+ const draftKey=key+":draft:"+m.id+(currentExercise===1?"":":"+currentExercise);
+ try{notes.value=localStorage.getItem(draftKey)||sessionStorage.getItem(draftKey)||"";}catch(e){}
+ const count=element("p","0 words","muted");function countWords(){const words=notes.value.trim().split(/\s+/).filter(Boolean).length;count.textContent=words+" words";try{localStorage.setItem(draftKey,notes.value);}catch(e){}}notes.addEventListener("input",countWords);countWords();
  const playback=element("audio");playback.controls=true;playback.hidden=true;
  function stopTracks(s){if(s)s.getTracks().forEach(t=>t.stop());}
  function stopRecording(){if(recording&&recording.state==="recording")recording.stop();else if(stream){stopTracks(stream);stream=null;}}
@@ -416,16 +470,19 @@ if(open&&target){
    controls.append(record);
  }else{controls.append(btn("Start practice timer",()=>{status.textContent="Writing time in progress.";startTimer(open.seconds,()=>status.textContent="Time is up. Review and edit your response.");},false));}
  controls.append(btn("Stop timer",()=>{clearClock();stopRecording();clock.textContent="Stopped";}));
- const review=element("div");review.append(element("h3","Self-check"));
+ const review=element("div",undefined,"th-workout-review");review.append(element("h3","Review checklist"),element("p","Compare your response with the sample, then check each criterion yourself.","muted"));
  const checks=open.checklist.map(text=>{const label=element("label"),input=element("input");input.type="checkbox";label.append(input,document.createTextNode(" "+text));review.append(label);return input;});
  const example=element("details");example.append(element("summary","See an original sample response"),element("p",open.example,"th-context"));
  const completed=element("p","","muted");
  const finish=btn("Mark workout complete",()=>{
   if(!checks.every(c=>c.checked)){completed.textContent="Review your answer against every self-check item first.";return;}
   if(!notes.value.trim()&&(!open.speak||!recordUrl)){completed.textContent="Write a response or record an answer first.";return;}
-  const old=stats(m.id);save(m.id,{openDone:true,completed:!!old.completed||(!m.items.length||old.quizPassed)});completed.textContent="Workout recorded on this browser. "+(m.items.length&&!old.quizPassed?"Finish the quick quiz to complete this lesson.":"Lesson completed.");
+  const old=stats(m.id),workouts={...(old.workouts||{}),[currentExercise]:true};
+  const allDone=Object.keys(workouts).filter(k=>workouts[k]&&Number(k)>=1&&Number(k)<=m.workout_count).length>=m.workout_count;
+  save(m.id,{workouts,openDone:allDone||!!old.openDone,completed:!!old.completed||allDone&&(!m.items.length||old.quizPassed)});refreshWorkoutButtons();updateOverview();
+  completed.textContent=allDone?(m.items.length&&!old.quizPassed?"All workouts complete. Finish the quick check to complete this lesson.":"All workouts completed."):"Exercise completed. Choose another exercise to finish this lesson.";
  },false);
- wrap.append(controls,clock,status,notes,count,playback,review,example,finish,completed);target.append(wrap);
+ wrap.append(controls,clock,status,notes,count,playback,example,review,finish,completed);target.append(wrap);
  window.addEventListener("pagehide",()=>{disposed=true;clearClock();stopRecording();if(stream)stopTracks(stream);if(recordUrl)URL.revokeObjectURL(recordUrl);});
 }
 window.addEventListener("pagehide",cancelSpeech);
