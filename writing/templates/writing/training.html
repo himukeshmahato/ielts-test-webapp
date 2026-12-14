@@ -64,78 +64,36 @@
 @media(max-width:600px){.th-theory-table table{min-width:500px}.th-theory-table th,.th-theory-table td{padding:9px}}
 </style>
 <div id="training-hub">
-  <section class="card th-hero">
-    <div>
-      <p class="th-kicker">IELTS Practice Studio · Learning centre</p>
-      <h1>{% if tips_page %}Tips, strategies &amp; resources{% else %}Train each IELTS skill{% endif %}</h1>
-      {% if tips_page %}
-      <p>Learn a technique, practise it immediately, or open the original IELTS Online Tests advice and examples.</p>
-      {% else %}
-      <p>Short, targeted lessons for question types, exam techniques, writing, speaking, grammar and vocabulary.</p>
-      <p><strong>{{ total }} lessons · {{ question_total }} original starter questions</strong> · plus question-type practice from your 80 existing tests</p>
-      {% endif %}
-      <p id="th-progress-summary" class="muted" role="status"></p>
-    </div>
-    <div class="th-actions">
-      <a class="button{% if not tips_page %} button-ghost{% endif %}" href="{% url 'training' %}">Skills training</a>
-      <a class="button{% if tips_page %} button-ghost{% endif %}" href="{% url 'training_tips' %}">Tips &amp; resources</a>
-      <a class="button button-ghost" href="{% url 'library' %}">Full exam library</a>
-    </div>
-  </section>
+  <header class="th-studio-header">
+    <div><p class="th-kicker">Learning studio</p><h1>{% if module %}{{ module.title }}{% else %}Skills Training{% endif %}</h1>
+      <p class="muted">{% if module %}Learn the technique, practise a focused task and review your response.{% else %}Build your IELTS skills one step at a time. Choose a skill or continue where you left off.{% endif %}</p></div>
+    <div class="th-actions"><a class="button button-ghost" href="{% url 'training_tips' %}">Tips &amp; theory</a><a class="button button-ghost" href="{% url 'library' %}">Mock test library</a></div>
+  </header>
   <nav class="th-nav" aria-label="Training categories">
-    <a href="{% if tips_page %}{% url 'training_tips' %}{% else %}{% url 'training' %}{% endif %}" {% if skill == "All" %}aria-current="page"{% endif %}>All skills</a>
-    {% for name in skills %}
-    <a href="{% if tips_page %}{% url 'training_tips' %}{% else %}{% url 'training' %}{% endif %}?skill={{ name|urlencode }}" {% if skill == name %}aria-current="page"{% endif %}>{{ name }}</a>
-    {% endfor %}
+    <a href="{% url 'training' %}" {% if skill == "All" %}aria-current="page"{% endif %}>Overview</a>
+    {% for name in skills %}<a href="{% url 'training' %}?skill={{ name|urlencode }}" {% if skill == name %}aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
   </nav>
+  <p id="th-progress-summary" class="muted th-small" role="status"></p>
+  {% if module %}
 
-  {% if tips_page %}
-  <section class="card th-reader">
-    <h2>IELTS Online Tests · source library</h2>
-    <p>These links open the publisher's original pages. The optional embedded reader loads them directly from the external site, rather than copying the articles. The publisher may block embedded browsing, and certain pages may require an account or payment.</p>
-    <div class="th-grid">
-    {% for resource in resources %}
-      <article class="card th-module">
-        <span class="th-kicker">{{ resource.skill }}</span>
-        <h3>{{ resource.title }}</h3>
-        <p class="muted">{{ resource.note }}</p>
-        <div class="th-actions">
-          <button type="button" class="button button-ghost th-load-source" data-url="{{ resource.url }}" data-title="{{ resource.title }}">View here</button>
-          <a href="{{ resource.url }}" target="_blank" rel="noopener noreferrer">Open original ↗</a>
-        </div>
-      </article>
-    {% endfor %}
-    </div>
-    <section id="th-embedded" hidden>
-      <div class="th-quiz-head">
-        <h3 id="th-source-title">External resource</h3>
-        <div class="th-actions"><a id="th-source-link" target="_blank" rel="noopener noreferrer">Open original page ↗</a><button type="button" class="button button-ghost" id="th-close-source">Close reader</button></div>
-      </div>
-      <p class="muted">If the reader is blank, refused to connect, or asks you to sign in, use Open original page. Browser security settings are respected. Avoid entering account details into an embedded page.</p>
-      <iframe title="IELTS Online Tests original resource" id="th-source-frame" src="about:blank" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
-    </section>
-  </section>
-  <section class="card">
-    <h2>Technique library</h2>
-    <p class="muted">Original study notes paired with short exercises. Use the category tabs to focus.</p>
-    <div class="th-grid">
-    {% for lesson in lessons %}
-      <article class="card th-module"><span class="th-kicker">{{ lesson.skill }}</span><h3>{{ lesson.title }}</h3><p>{{ lesson.tip }}</p><a class="button button-ghost" href="{% url 'training' %}?module={{ lesson.id }}">Practise technique</a></article>
-    {% endfor %}
-    </div>
-  </section>
-  {% elif module %}
   <div class="th-layout">
     <aside class="card th-sidebar">
-      <h2>{{ skill }} lessons</h2>
-      {% for lesson in lessons %}
-      <a href="{% url 'training' %}?module={{ lesson.id }}&amp;book={{ book }}&amp;test={{ number }}" {% if lesson.id == module.id %}aria-current="page"{% endif %}>{{ lesson.title }}</a>
+      <a class="th-back" href="{% url 'training' %}?skill={{ skill }}">← {{ skill }} learning path</a>
+      <h2>Lesson {{ lesson_position }} of {{ lessons|length }}</h2>
+      {% for track in tracks %}
+      <div class="th-side-group"><h3>{{ track.title }}</h3>
+      {% for lesson in track.lessons %}
+      <a href="{% url 'training' %}?module={{ lesson.id }}&amp;book={{ book }}&amp;test={{ number }}" {% if lesson.id == module.id %}aria-current="page"{% endif %}><span>{{ lesson.title }}</span><span class="th-side-status" data-side-progress="{{ lesson.id }}" aria-hidden="true"></span></a>
+      {% endfor %}</div>
       {% endfor %}
     </aside>
     <div>
       <section class="card">
-        <p class="th-kicker">{{ module.skill }} · {% if theory %}Theory and practice{% else %}Focused drill{% endif %}</p>
-        <h2>{{ module.title }}</h2>
+        <div class="th-lesson-top"><div><p class="th-kicker">{{ module.skill }} · Focused practice</p><h2>Learn &amp; practise</h2></div><span class="th-tag">{{ module.duration_minutes }} min{% if module.workout_count > 1 %} / exercise{% endif %}</span></div>
+        <div class="th-lesson-jump"><a href="#th-learn">Learn</a>{% if module.items %}<a href="#th-starter-quiz">Quick check</a>{% endif %}{% if module.open %}<a href="#th-open-drill">Practice &amp; review</a>{% endif %}{% if module.bank %}<a href="#th-bank">More questions</a>{% endif %}</div>
+        <section class="th-learning-note" id="th-learn"><h3>Learning objective</h3><p>{{ module.tip }}</p>
+          {% if module.steps %}<ol>{% for step in module.steps %}<li>{{ step }}</li>{% endfor %}</ol>{% endif %}
+        </section>
         {% if theory %}
         <section class="th-theory" aria-labelledby="th-theory-heading">
           <div class="th-quiz-head"><h3 id="th-theory-heading">1. Theory and examples</h3><a href="#th-starter-quiz">Go to practice ↓</a></div>
@@ -165,8 +123,7 @@
           <p><a href="{{ supplied_reading.source }}" target="_blank" rel="noopener noreferrer">Original publisher page ↗</a></p>
         </section>
         {% endif %}
-        <p><strong>Strategy:</strong> {{ module.tip }}</p>
-        <p><a href="{% url 'training_tips' %}?skill={{ module.skill }}">More tips and original source articles ↗</a></p>
+        <p class="th-small"><a href="{% url 'training_tips' %}?skill={{ module.skill }}">Related reading and exam tips ↗</a></p>
         {% if module.context %}<div class="th-context">{{ module.context }}</div>{% endif %}
         {% if module.diagram == "map" %}
         <figure>
@@ -204,10 +161,16 @@
         <div id="th-starter-audio"></div>
         {% if theory %}<h3 class="th-practice-heading">2. Practise what you learned</h3>{% endif %}
         <div id="th-starter-quiz"></div>
+        {% if module.open %}
+        <div class="th-exercise-select"><div><h3>Practice task</h3><p class="muted th-small">{% if module.workout_count > 1 %}Exercise {{ exercise }} of {{ module.workout_count }}{% else %}Apply the technique independently{% endif %}</p></div>
+        {% if module.workout_count > 1 %}
+        <nav class="th-exercise-buttons" aria-label="Choose practice exercise">{% for n in exercise_choices %}<a href="{% url 'training' %}?module={{ module.id }}&amp;exercise={{ n }}&amp;book={{ book }}&amp;test={{ number }}#th-open-drill" data-workout="{{ n }}" {% if n == exercise %}aria-current="page"{% endif %}>{{ n }}</a>{% endfor %}</nav>
+        {% endif %}</div>
+        {% endif %}
         <div id="th-open-drill"></div>
       </section>
       {% if module.bank %}
-      <section class="card">
+      <section class="card" id="th-bank">
         <h2>More questions of this type</h2>
         <p>Choose from your existing original practice collection. Only questions of the selected type appear below; the full passage or audio provides context.</p>
         <form method="get" action="{% url 'training' %}" class="th-filters">
@@ -233,30 +196,52 @@
       </section>
       {% endif %}
       {% if module.skill == "Speaking" %}
-      <section class="card"><h2>Full speaking interview</h2><p>Use the hands-free examiner for all three parts, headphone and microphone checks, automatic question transitions and transcript-based coaching.</p><a class="button" href="{% url 'library' %}?skill=speaking">Choose a full speaking test</a></section>
+      <section class="card"><h2>Apply this skill in a speaking test</h2><p>Choose any part or combination in the full examiner simulator, with microphone checks, recordings and automatic question transitions.</p><a class="button" href="{% url 'library' %}?skill=speaking">Choose speaking parts</a></section>
       {% endif %}
+      <section class="card th-next-lesson"><div>{% if previous_lesson %}<a href="{% url 'training' %}?module={{ previous_lesson.id }}">← Previous lesson</a>{% endif %}</div><div>{% if next_lesson %}<a class="button" href="{% url 'training' %}?module={{ next_lesson.id }}">Next: {{ next_lesson.title }} →</a>{% else %}<a class="button" href="{% url 'training' %}?skill={{ skill }}">Back to learning path</a>{% endif %}</div></section>
     </div>
   </div>
   {% else %}
+  {% if skill == "All" %}
+    <section class="th-resume" id="th-resume">
+      <div><p class="th-kicker">Your next step</p><h2 id="th-resume-title">Start a learning path</h2><p id="th-resume-note" class="muted">Choose a skill below. Each lesson combines a technique and a short exercise.</p></div>
+      <a class="button" id="th-resume-link" href="{% url 'training' %}?skill=Writing">Explore Writing</a>
+    </section>
+    <section class="th-overview-section"><div class="th-quiz-head"><h2>Choose your skill</h2><span class="muted th-small">{{ total }} lessons · {{ workout_total }} writing and speaking exercises</span></div>
+    <div class="th-skill-grid">{% for item in skill_cards %}
+      <a class="th-skill-card card" href="{% url 'training' %}?skill={{ item.name }}" data-skill-card="{{ item.name }}"><span class="th-skill-icon" data-skill="{{ item.name }}">{{ item.icon }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p><div class="th-skill-bottom"><progress max="{{ item.count }}" value="0" aria-label="{{ item.name }} completed lessons"></progress><span data-skill-count>{{ item.count }} lessons</span><span aria-hidden="true">→</span></div></a>
+    {% endfor %}</div></section>
+    <section class="card th-history" id="th-history"><div class="th-quiz-head"><h2>Recent practice</h2><span class="muted th-small">This browser</span></div><div id="th-recent"><p class="muted">Your recent lessons will appear here.</p></div></section>
+  {% endif %}
+  {% if skill != "All" %}
+    <section class="th-path-intro"><div><p class="th-kicker">{{ skill }} learning path</p><h2>Build your skills in order</h2><p class="muted">Follow the lessons or jump directly to a technique you need.</p></div>
+    {% if skill == "Writing" %}<a class="button button-ghost" href="{% url 'library' %}?skill=writing">Full Writing practice →</a>{% elif skill == "Speaking" %}<a class="button button-ghost" href="{% url 'library' %}?skill=speaking">Speaking tests →</a>{% elif skill == "Listening" %}<a class="button button-ghost" href="{% url 'library' %}?skill=listening">Listening part tests →</a>{% elif skill == "Reading" %}<a class="button button-ghost" href="{% url 'library' %}?skill=reading">Reading passage tests →</a>{% endif %}</section>
+  {% endif %}
   <div class="card th-toolbar">
     <label for="th-search">Find a lesson</label>
-    <input type="search" id="th-search" class="th-search" placeholder="Try map, overview, articles, matching headings">
-    <label><input type="checkbox" id="th-unfinished"> Not completed only</label>
+    <input type="search" id="th-search" class="th-search" placeholder="Search overview, map, grammar…">
+    <label for="th-status-filter">Status</label><select id="th-status-filter"><option value="all">All lessons</option><option value="new">Not started</option><option value="started">In progress</option><option value="done">Completed</option></select>
     <span id="th-filter-count" class="muted" role="status"></span>
   </div>
-  <div class="th-grid" id="th-catalog">
-  {% for lesson in lessons %}
-    <article class="card th-module" data-lesson="{{ lesson.id }}" data-search="{{ lesson.skill }} {{ lesson.title }} {{ lesson.tip }}">
-      <span class="th-kicker">{{ lesson.skill }}</span>
-      <h3>{{ lesson.title }}</h3>
-      <p>{{ lesson.tip }}</p>
-      {% if lesson.theory %}<p class="th-small muted">Theory · examples · practice</p>{% endif %}
-      <p class="th-progress muted" data-lesson-progress="{{ lesson.id }}"></p>
-      <a class="button button-ghost" href="{% url 'training' %}?module={{ lesson.id }}">Start lesson</a>
-    </article>
-  {% endfor %}
+  <div id="th-catalog">
+    {% for track in tracks %}
+    <section class="th-track" data-track>
+      <div class="th-track-header"><div><p class="th-kicker">{{ track.skill }}</p><h2>{{ track.title }}</h2></div><span class="th-small muted" data-track-count>{{ track.count }} lessons</span></div>
+      <div class="th-lesson-grid">
+      {% for lesson in track.lessons %}
+        <article class="th-module card" data-lesson="{{ lesson.id }}" data-search="{{ lesson.skill }} {{ track.title }} {{ lesson.title }} {{ lesson.tip }}">
+          <div class="th-module-top"><span class="th-step-number">{{ forloop.counter|stringformat:"02d" }}</span><span class="th-tag th-status" data-lesson-progress="{{ lesson.id }}">Not started</span></div>
+          <h3>{{ lesson.title }}</h3><p>{{ lesson.tip }}</p>
+          <div class="th-card-meta"><span>{{ lesson.duration_minutes }} min{% if lesson.workout_count > 1 %}/task{% endif %}</span><span>{% if lesson.workout_count %}{{ lesson.workout_count }} practice task{{ lesson.workout_count|pluralize }}{% else %}{{ lesson.items|length }} questions{% endif %}</span>{% if lesson.theory %}<span>Theory</span>{% endif %}</div>
+          <a class="button button-ghost" href="{% url 'training' %}?module={{ lesson.id }}" data-lesson-link>Start lesson →</a>
+        </article>
+      {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+    <p id="th-no-results" class="card muted" hidden>No lessons match your search. Try a different keyword or status.</p>
   </div>
-  <p class="muted th-small">Lesson progress is stored in this browser for your account. Full exam attempts and AI evaluations continue to use the site's existing account history. Short drills are learning checks, not band scores.</p>
+  <p class="muted th-small">Training progress and practice drafts are stored in this browser for your account. Full exam attempts and AI evaluations use your account history. Learning checks and self-reviews are not official IELTS bands.</p>
   {% endif %}
 </div>
 {{ lesson_data|json_script:"th-data" }}
@@ -275,24 +260,33 @@ try{const saved=JSON.parse(localStorage.getItem(key)||"{}");if(saved&&typeof sav
 function element(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 function btn(text,handler,secondary=true){const b=element("button",text,"button"+(secondary?" button-ghost":""));b.type="button";b.addEventListener("click",handler);return b;}
 function stats(id){return progress[id]||{};}
-function updateSummary(){const completed=Object.values(progress).filter(p=>p&&p.completed).length;$("th-progress-summary").textContent=completed+" lessons completed on this browser";}
+function statusOf(p){return p.completed?"done":(p.started||p.attempts||p.openDone)?"started":"new";}
+function updateSummary(){const all=data.catalog||[];const completed=all.filter(m=>stats(m.id).completed).length;$("th-progress-summary").textContent=completed+" of "+all.length+" lessons completed on this browser";}
 function save(id,patch){progress[id]={...stats(id),...patch,updated:Date.now()};try{localStorage.setItem(key,JSON.stringify(progress));}catch(e){}updateSummary();}
-updateSummary();
-const search=$("th-search"),unfinished=$("th-unfinished");
+function lessonHref(id,exercise){const url=new URL("{% url 'training' %}",window.location.origin);url.searchParams.set("module",id);if(exercise>1)url.searchParams.set("exercise",exercise);return url.pathname+url.search;}
+function updateOverview(){
+ const all=data.catalog||[];
+ root.querySelectorAll("[data-skill-card]").forEach(card=>{const lessons=all.filter(l=>l.skill===card.dataset.skillCard),done=lessons.filter(l=>stats(l.id).completed).length;card.querySelector("progress").value=done;card.querySelector("[data-skill-count]").textContent=done+" / "+lessons.length+" completed";});
+ root.querySelectorAll("[data-side-progress]").forEach(el=>{el.textContent=stats(el.dataset.sideProgress).completed?"✓":statusOf(stats(el.dataset.sideProgress))==="started"?"•":"";});
+ const recent=all.filter(l=>statusOf(stats(l.id))!=="new").sort((a,b)=>(stats(b.id).updated||0)-(stats(a.id).updated||0));
+ if($("th-recent")&&recent.length){$("th-recent").replaceChildren(...recent.slice(0,6).map(l=>{const a=element("a",undefined,"th-recent-row");a.href=lessonHref(l.id,stats(l.id).exercise);a.append(element("span",l.title),element("span",stats(l.id).completed?"Completed":"Continue →","muted"));return a;}));}
+ const resume=recent.find(l=>!stats(l.id).completed)||recent[0];
+ if(resume&&$("th-resume-link")){$("th-resume-title").textContent=resume.title;$("th-resume-note").textContent=resume.skill+" · "+(stats(resume.id).completed?"Revisit a previous lesson":"Continue your last unfinished lesson");$("th-resume-link").href=lessonHref(resume.id,stats(resume.id).exercise);$("th-resume-link").textContent="Continue practice →";}
+}
+updateSummary();updateOverview();
+const search=$("th-search"),filter=$("th-status-filter");
 function filterCatalog(){
  if(!search)return;const term=search.value.trim().toLowerCase();let visible=0;
- root.querySelectorAll("[data-lesson]").forEach(card=>{const p=stats(card.dataset.lesson);card.hidden=(!card.dataset.search.toLowerCase().includes(term))||(unfinished.checked&&p.completed);if(!card.hidden)visible++;const label=card.querySelector("[data-lesson-progress]");if(label)label.textContent=p.completed?"Completed"+(p.best!==undefined?" · best "+p.best+"/"+p.total:""):p.attempts?"In progress":"Not started";});$("th-filter-count").textContent=visible+" lessons";
+ root.querySelectorAll("[data-lesson]").forEach(card=>{const p=stats(card.dataset.lesson),state=statusOf(p);card.hidden=(!card.dataset.search.toLowerCase().includes(term))||(filter.value!=="all"&&state!==filter.value);if(!card.hidden)visible++;const label=card.querySelector("[data-lesson-progress]");label.dataset.status=state;label.textContent=state==="done"?"Completed":state==="started"?"In progress":"Not started";const link=card.querySelector("[data-lesson-link]");link.textContent=state==="done"?"Review lesson →":state==="started"?"Continue →":"Start lesson →";link.href=lessonHref(card.dataset.lesson,p.exercise);});
+ root.querySelectorAll("[data-track]").forEach(section=>{const count=section.querySelectorAll("[data-lesson]:not([hidden])").length;section.hidden=count===0;section.querySelector("[data-track-count]").textContent=count+" lessons";});
+ $("th-filter-count").textContent=visible+" lessons";$("th-no-results").hidden=visible>0;
 }
-if(search){search.addEventListener("input",filterCatalog);unfinished.addEventListener("change",filterCatalog);filterCatalog();}
-root.querySelectorAll(".th-load-source").forEach(button=>button.addEventListener("click",()=>{
- const url=new URL(button.dataset.url);if(url.origin!=="https://ieltsonlinetests.com")return;
- $("th-source-title").textContent=button.dataset.title;
- $("th-source-link").href=url.href;$("th-source-frame").src=url.href;
- $("th-embedded").hidden=false;$("th-embedded").scrollIntoView({block:"start",behavior:"smooth"});
-}));
-if($("th-close-source"))$("th-close-source").addEventListener("click",()=>{$("th-source-frame").src="about:blank";$("th-embedded").hidden=true;});
+if(search){search.addEventListener("input",filterCatalog);filter.addEventListener("change",filterCatalog);filterCatalog();}
 const m=data.module;
 if(!m)return;
+const currentExercise=data.exercise||1;save(m.id,{started:true,exercise:currentExercise});updateOverview();
+function refreshWorkoutButtons(){const completed=stats(m.id).workouts||{};root.querySelectorAll("[data-workout]").forEach(a=>{a.dataset.done=completed[a.dataset.workout]?"true":"false";if(completed[a.dataset.workout])a.setAttribute("aria-label","Exercise "+a.dataset.workout+" completed");});}
+refreshWorkoutButtons();
 const normal=value=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").replace(/^the /,"").trim();
 function isCorrect(item,value){
  if(item.multi){const a=value.slice().sort().join("|"),b=item.answer.split("|").sort().join("|");return a===b;}
