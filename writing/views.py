@@ -7,8 +7,9 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -545,11 +546,29 @@ def result(request, pk):
                 "feedback": feedback,
                 "essay": essays.get(number, ""),
                 "word_count": words.get(number, 0),
+                "band9": (attempt.band9_answers or {}).get(str(number)),
+                # One row per marking category, so the result page
+                # can show the band, the descriptor behind it, and
+                # the examiner's evidence for this answer.
                 "criteria_rows": [
                     {
-                        "label": label,
+                        # Task 1 is marked on Task Achievement,
+                        # Task 2 on Task Response (official names).
+                        "label": (
+                            ("Task Achievement" if number == 1
+                             else "Task Response")
+                            if key == "task_response" else label
+                        ),
                         "band": feedback["criteria"][key]["band"],
-                        "reason": feedback["criteria"][key]["reason"],
+                        "reason": feedback["criteria"][key].get("reason", ""),
+                        "evidence": feedback["criteria"][key].get(
+                            "evidence", ""),
+                        "limiting_feature": feedback["criteria"][key].get(
+                            "limiting_feature", ""),
+                        "next_band_fix": feedback["criteria"][key].get(
+                            "next_band_fix", ""),
+                        "descriptor": marking.descriptor_summary(
+                            key, feedback["criteria"][key]["band"]),
                     }
                     for key, label in marking.CRITERIA
                 ],
@@ -560,11 +579,16 @@ def result(request, pk):
             {"label": label, "band": attempt.feedback["criteria"][key]["band"]}
             for key, label in marking.CRITERIA
         ]
+    band9_answers = attempt.band9_answers or {}
     return render(request, "writing/result.html", {
         "attempt": attempt,
         "task_results": task_results,
         "overall_criteria": overall_criteria,
         "ai_ready": _ai_ready(request.user),
+        # For attempts that are saved but not marked yet, the essay
+        # cards still offer the Band 9 button.
+        "band9_task1": band9_answers.get("1"),
+        "band9_task2": band9_answers.get("2"),
     })
 
 
@@ -594,6 +618,64 @@ def remark(request, pk):
     if _run_marking(request, attempt, _stored_prompts(attempt)):
         messages.success(request, "Marking updated.")
     return redirect("result", pk=attempt.pk)
+
+
+@login_required
+@require_POST
+def band9(request, pk, task_number):
+    """Rewrite one task's essay at band 9 level and save it.
+
+    The result is stored on the attempt, so pressing the button
+    again just shows the saved answer instead of calling (and
+    paying for) the AI a second time. The small regenerate button
+    sends regenerate=1 when a fresh version is really wanted.
+    """
+    attempt = get_object_or_404(Attempt, pk=pk, user=request.user)
+    result_url = reverse("result", kwargs={"pk": attempt.pk})
+    anchor = f"#band9-task-{task_number}"
+
+    if task_number not in (1, 2) or attempt.status == Attempt.DRAFT:
+        messages.warning(request, "Finish and submit this attempt first.")
+        return redirect("result", pk=attempt.pk)
+
+    essay = attempt.essay_task1 if task_number == 1 else attempt.essay_task2
+    if not essay.strip():
+        messages.warning(
+            request, f"There is no Task {task_number} writing to upgrade.")
+        return HttpResponseRedirect(result_url + anchor)
+
+    saved = dict(attempt.band9_answers or {})
+    if saved.get(str(task_number)) and request.POST.get("regenerate") != "1":
+        return HttpResponseRedirect(result_url + anchor)
+
+    prompts = _stored_prompts(attempt)
+    try:
+        upgraded = marking.band9_answer(
+            attempt.test_type, task_number,
+            prompts.get(task_number, attempt.prompt_text), essay,
+            providers=_marking_chain(request))
+    except marking.MarkingError as exc:
+        if str(exc) == "no_api_key":
+            messages.warning(
+                request,
+                "Band 9 answer needs an AI provider. Add your own "
+                "provider in Settings, or ask the site owner to set "
+                "a built-in key, then press the button again.",
+            )
+        else:
+            messages.error(
+                request,
+                f"Could not write the Band 9 answer: {exc} "
+                "Your writing and feedback are unchanged; try again.",
+            )
+        return HttpResponseRedirect(result_url + anchor)
+
+    saved[str(task_number)] = upgraded
+    attempt.band9_answers = saved
+    attempt.save(update_fields=["band9_answers", "updated_at"])
+    messages.success(
+        request, f"Task {task_number} Band 9 answer is ready below.")
+    return HttpResponseRedirect(result_url + anchor)
 
 
 @login_required

@@ -48,20 +48,39 @@
     <p class="examiner-summary">{{ result.feedback.summary }}</p>
   {% endif %}
 
-  <div class="table-wrap">
-    <table class="table">
-    <thead><tr><th>Criterion</th><th>Band</th><th>Examiner note</th></tr></thead>
-    <tbody>
-      {% for row in result.criteria_rows %}
-      <tr>
-        <td>{{ row.label }}</td>
-        <td><strong>{% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</strong></td>
-        <td>{{ row.reason }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-    </div>
+  <h3>Band score by category</h3>
+  <p class="muted">
+    Marked with the official IELTS Writing band descriptors
+    (updated May 2023). Each category is 25% of the task band.
+  </p>
+  <div class="criteria-grid">
+    {% for row in result.criteria_rows %}
+    <article class="criterion-card">
+      <header>
+        <h4>{{ row.label }}</h4>
+        <span class="criterion-band">
+          {% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}
+        </span>
+      </header>
+      {% if row.descriptor %}
+      <p class="descriptor"><strong>What this band means:</strong>
+        {{ row.descriptor }}</p>
+      {% endif %}
+      {% if row.reason %}
+      <p><strong>Why your answer got this band:</strong> {{ row.reason }}</p>
+      {% endif %}
+      {% if row.evidence %}
+      <p><strong>Evidence from your answer:</strong> {{ row.evidence }}</p>
+      {% endif %}
+      {% if row.limiting_feature and row.limiting_feature|lower != "none" %}
+      <p><strong>What limits your band:</strong> {{ row.limiting_feature }}</p>
+      {% endif %}
+      {% if row.next_band_fix %}
+      <p><strong>To move up:</strong> {{ row.next_band_fix }}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
 
   <div class="two-col">
     <div>
@@ -126,6 +145,8 @@
 
   <h3>Your essay ({{ result.word_count }} words)</h3>
   <div class="essay-text">{{ result.essay|linebreaks }}</div>
+
+  {% include "writing/_band9.html" with task_number=result.number band9=result.band9 %}
 </section>
 {% empty %}
   {# Not marked: still show the writing so nothing feels lost. #}
@@ -133,12 +154,14 @@
   <section class="card">
     <h2>Task 1 ({{ attempt.word_count_task1 }} words)</h2>
     <div class="essay-text">{{ attempt.essay_task1|linebreaks }}</div>
+    {% include "writing/_band9.html" with task_number=1 band9=band9_task1 %}
   </section>
   {% endif %}
   {% if attempt.essay_task2 %}
   <section class="card">
     <h2>Task 2 ({{ attempt.word_count_task2 }} words)</h2>
     <div class="essay-text">{{ attempt.essay_task2|linebreaks }}</div>
+    {% include "writing/_band9.html" with task_number=2 band9=band9_task2 %}
   </section>
   {% endif %}
 {% endfor %}

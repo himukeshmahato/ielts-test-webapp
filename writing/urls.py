@@ -27,6 +27,8 @@ urlpatterns = [
     path("draft/save/", views.draft_save, name="draft_save"),
     path("result/<int:pk>/", views.result, name="result"),
     path("result/<int:pk>/remark/", views.remark, name="remark"),
+    path("result/<int:pk>/band9/<int:task_number>/", views.band9,
+         name="band9"),
     path("history/", views.history, name="history"),
     path("history/<int:pk>/delete/", views.delete_attempt, name="delete_attempt"),
     path("settings/", views.settings_page, name="settings"),

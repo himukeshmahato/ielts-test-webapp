@@ -65,6 +65,10 @@ class Attempt(models.Model):
     overall_band = models.FloatField(null=True, blank=True)
     # Full examiner feedback as returned by the AI (see marking.py).
     feedback = models.JSONField(null=True, blank=True)
+    # Band 9 rewrites the student asked for, saved so the AI is only
+    # called once per task: {"1": {"answer": "...", "upgrades": [...]}}.
+    # Kept separate from feedback so re-marking does not delete them.
+    band9_answers = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=20, choices=STATUSES, default=DRAFT)
 
     class Meta:

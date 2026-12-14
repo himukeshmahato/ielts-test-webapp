@@ -17,10 +17,16 @@ feedback on straight away. That is basically what this is.
   `writing/questions.py`. No image files needed.
 - **Practice mode** - single Task 1 (20 min) or Task 2 (40 min) from the
   question bank, if I do not have a full hour.
-- **AI marking** - on submit, Gemini marks each task like an examiner:
-  overall band, the four criteria with reasons, strengths, priority fixes,
-  a checklist, sentence corrections and vocabulary upgrades. For mocks,
-  Task 2 counts double, same as the real test.
+- **AI marking** - on submit, the AI marks each task like an examiner
+  using the official IELTS Writing band descriptors (updated May 2023):
+  overall band, feedback for each of the four categories (what the band
+  means, evidence from my answer, what limits the band, and how to move
+  up), strengths, priority fixes, a checklist, sentence corrections and
+  vocabulary upgrades. For mocks, Task 2 counts double, same as the
+  real test.
+- **Band 9 answer button** - on the result page, one press rewrites my
+  own answer at Band 9 level (keeping my ideas) with notes on what was
+  upgraded. It is saved, so viewing it again does not call the AI again.
 - **Dashboard and history** - latest / average / best band, a small
   progress chart, target band setting, and every past attempt saved.
 - **Optional PIN lock** - if `APP_PIN` is set, the app asks for a PIN once

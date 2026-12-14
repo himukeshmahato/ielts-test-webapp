@@ -1,0 +1,31 @@
+{# Band 9 rewrite for one task: button first, saved answer after. #}
+<div class="band9-box" id="band9-task-{{ task_number }}">
+  {% if band9 and band9.answer %}
+    <h3>Band 9 answer <span class="tag">your ideas, upgraded</span></h3>
+    <div class="essay-text band9-text">{{ band9.answer|linebreaks }}</div>
+    {% if band9.upgrades %}
+    <h4>What was upgraded</h4>
+    <ul>
+      {% for item in band9.upgrades %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="{% url 'band9' attempt.pk task_number %}"
+          onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Writing a new Band 9 answer...';">
+      {% csrf_token %}
+      <input type="hidden" name="regenerate" value="1">
+      <button type="submit" class="button button-secondary button-small">
+        Regenerate Band 9 answer
+      </button>
+    </form>
+  {% else %}
+    <form method="post" action="{% url 'band9' attempt.pk task_number %}"
+          onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Writing your Band 9 answer...';">
+      {% csrf_token %}
+      <button type="submit" class="button">Show Band 9 answer</button>
+      <span class="muted">
+        AI rewrites your Task {{ task_number }} writing at Band 9 level,
+        keeping your ideas. One AI request, then it is saved here.
+      </span>
+    </form>
+  {% endif %}
+</div>

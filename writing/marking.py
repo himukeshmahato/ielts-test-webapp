@@ -29,6 +29,66 @@ CRITERIA = [
     ("grammar", "Grammatical Range and Accuracy"),
 ]
 
+# Short plain-English summaries of the public IELTS Writing band
+# descriptors (updated May 2023), one per criterion and whole band.
+# Shown on the result page so the student can inspect why each
+# category got its band. Paraphrased, not the official wording.
+DESCRIPTOR_SUMMARIES = {
+    "task_response": {
+        9: "Task fully answered in depth; ideas fully developed and supported.",
+        8: "Task answered well; ideas well developed, only occasional lapses.",
+        7: "Main parts answered; clear position or overview, some ideas could be fuller or more precise.",
+        6: "Main parts answered but unevenly; some ideas underdeveloped or unclear.",
+        5: "Task only partly answered; position or overview weak, ideas limited.",
+        4: "Task tackled in a minimal way; ideas hard to identify or weakly supported.",
+    },
+    "coherence_cohesion": {
+        9: "Effortless to follow; linking rarely attracts attention; skilful paragraphing.",
+        8: "Easy to follow; ideas logically sequenced and linking well managed.",
+        7: "Clear progression; linking used flexibly with some inaccuracy or over/under-use.",
+        6: "Clear overall progression, but linking can be faulty or mechanical.",
+        5: "Organisation is there but not fully logical; sentences not fluently linked.",
+        4: "Ideas not arranged coherently; no clear progression.",
+    },
+    "lexical_resource": {
+        9: "Wide vocabulary used precisely and naturally; errors extremely rare.",
+        8: "Wide vocabulary used skilfully for precise meaning; occasional inaccuracies.",
+        7: "Enough range for some flexibility; some less common words, a few errors.",
+        6: "Adequate vocabulary; meaning clear despite limited range or precision.",
+        5: "Limited vocabulary; repetition and word-choice lapses are frequent.",
+        4: "Basic, repetitive vocabulary; errors may impede meaning.",
+    },
+    "grammar": {
+        9: "Wide range of structures with full control; errors extremely rare.",
+        8: "Wide range used accurately; most sentences error-free.",
+        7: "Variety of complex structures; error-free sentences are frequent.",
+        6: "Mix of simple and complex sentences; errors rarely block meaning.",
+        5: "Limited, repetitive structures; complex sentences often faulty.",
+        4: "Very limited structures; frequent errors may impede meaning.",
+    },
+}
+
+
+def descriptor_summary(criterion_key, band):
+    """Plain-English descriptor for one criterion band, for display.
+
+    Half bands sit between two whole-band descriptors, so both are
+    named. Bands under 4 share one honest summary.
+    """
+    if band is None:
+        return ""
+    summaries = DESCRIPTOR_SUMMARIES.get(criterion_key, {})
+    if band < 4:
+        return "Below Band 4: the answer does not yet meet the basic descriptor for this category."
+    lower = int(band)
+    if band == lower:
+        return summaries.get(lower, "")
+    return (
+        f"Between Band {lower} and Band {lower + 1}: "
+        f"{summaries.get(lower, '')} "
+        f"Not yet fully: {summaries.get(lower + 1, '')}"
+    ).strip()
+
 
 class MarkingError(Exception):
     """Raised when marking cannot be done; the attempt is still saved."""
@@ -83,6 +143,8 @@ HOW TO SCORE
 - Four criteria, each worth 25%, scored independently in whole or half bands from 0 to 9: {first_criterion}, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy.
 - The task band is the average of the four criteria, rounded to the nearest 0.5.
 - Be strict and realistic: most candidates score 5.5-7.0. Do not inflate. Award the band whose description best fits the essay; if it sits between two bands, give the lower one unless the higher band is clearly met.
+- A script must fully fit the positive features of a band descriptor to get that band. Negative, limiting features (for example no overview, faulty linking, repetitive vocabulary, frequent grammar errors) cap the band even when other parts are strong. Name the limiting feature in your feedback.
+- Half bands (6.5, 7.5) mean the essay sits between two whole-band descriptors: it fully meets the lower one and meets some, but not all, of the higher one.
 - Judge only what is on the page. Do not reward effort, handwriting-style presentation, or ideas the writer probably meant but did not write.
 
 BAND ANCHORS (use these to calibrate each criterion)
@@ -134,10 +196,10 @@ Reply with ONLY a JSON object, no markdown, no extra text, in exactly this shape
 {{
   "overall_band": 6.5,
   "criteria": {{
-    "task_response": {{"band": 6.5, "reason": "evidence from the essay + what stops it reaching the next band"}},
-    "coherence_cohesion": {{"band": 6.0, "reason": "evidence from the essay + what stops it reaching the next band"}},
-    "lexical_resource": {{"band": 6.5, "reason": "evidence from the essay + what stops it reaching the next band"}},
-    "grammar": {{"band": 6.0, "reason": "evidence from the essay + what stops it reaching the next band"}}
+    "task_response": {{"band": 6.5, "reason": "why this band, in band-descriptor terms", "evidence": "short quote or specific observation from the essay", "limiting_feature": "the main negative feature that caps this band", "next_band_fix": "the one change that would move this category up"}},
+    "coherence_cohesion": {{"band": 6.0, "reason": "why this band, in band-descriptor terms", "evidence": "short quote or specific observation from the essay", "limiting_feature": "the main negative feature that caps this band", "next_band_fix": "the one change that would move this category up"}},
+    "lexical_resource": {{"band": 6.5, "reason": "why this band, in band-descriptor terms", "evidence": "short quote or specific observation from the essay", "limiting_feature": "the main negative feature that caps this band", "next_band_fix": "the one change that would move this category up"}},
+    "grammar": {{"band": 6.0, "reason": "why this band, in band-descriptor terms", "evidence": "short quote or specific observation from the essay", "limiting_feature": "the main negative feature that caps this band", "next_band_fix": "the one change that would move this category up"}}
   }},
   "summary": "short overall examiner comment, 2-3 sentences",
   "strengths": ["specific strength", "specific strength"],
@@ -162,7 +224,7 @@ Reply with ONLY a JSON object, no markdown, no extra text, in exactly this shape
 
 Rules for the reply:
 - Bands must be numbers from 0 to 9 in steps of 0.5, and overall_band must be the average of the four criteria rounded to the nearest 0.5.
-- Each criterion "reason" must cite evidence from this essay (a short quote or a specific observation) AND name what stops it reaching the next band.
+- For every criterion: "reason" explains the band using the descriptor language above, "evidence" quotes or points to something specific in this essay, "limiting_feature" names the main negative feature capping the band (write "none" only at band 9), and "next_band_fix" gives one concrete change, with a short example from the essay where possible, that would raise this category.
 - Give 2-4 strengths, 2-4 priority_fixes ordered by band impact (biggest first), exactly the 6 checklist items above (status is "pass" or "needs_work", evidence quoted or specific), up to 6 corrections taken from the student's real sentences, and up to 5 vocabulary suggestions."""
 
 def _call_gemini(prompt):
@@ -450,6 +512,12 @@ def _normalise(feedback):
         clean_criteria[key] = {
             "band": _clean_band(entry.get("band")),
             "reason": str(entry.get("reason", "")).strip(),
+            # Category-by-category inspection fields. Older saved
+            # feedback does not have them; empty is fine.
+            "evidence": str(entry.get("evidence", "")).strip(),
+            "limiting_feature": str(
+                entry.get("limiting_feature", "")).strip(),
+            "next_band_fix": str(entry.get("next_band_fix", "")).strip(),
         }
 
     bands = [c["band"] for c in clean_criteria.values() if c["band"] is not None]
@@ -491,6 +559,81 @@ def mark_task(test_type, task_number, prompt_text, essay, word_count,
     """
     prompt = _examiner_prompt(test_type, task_number, prompt_text, essay, word_count)
     return _normalise(_parse_feedback(_call_ai(prompt, providers)))
+
+
+def _band9_prompt(test_type, task_number, prompt_text, essay):
+    """Prompt for rewriting the student's own answer at band 9 level.
+
+    The point is learning, so the rewrite keeps the student's ideas
+    and position and only upgrades how fully and how well they are
+    expressed. It must not become a different essay on the topic.
+    """
+    is_letter = test_type == "general" and task_number == 1
+    task_name = "Task 1 (letter)" if is_letter else f"Task {task_number}"
+    target_words = "190-230" if task_number == 1 else "290-340"
+
+    if is_letter:
+        task_rules = """- Cover every bullet point in the task and develop each one.
+- Keep one consistent tone that fits the reader, with a matching opening and closing."""
+    elif task_number == 1:
+        task_rules = """- Paraphrase the question in the introduction; do not copy it.
+- Give a clear overview of the main trends or differences.
+- Select the key features, group them logically, and support them with data. Use only figures given in the question or in the student's answer - never invent numbers.
+- No personal opinion."""
+    else:
+        task_rules = """- Answer every part of the question.
+- Keep the student's position, make it clear from the introduction to the conclusion, and extend each main idea with explanation and a specific example."""
+
+    return f"""You are an expert IELTS Writing teacher. Rewrite the student's answer below as a Band 9 answer to the same question.
+
+Test type: {"General Training" if test_type == "general" else "Academic"}
+Task: {task_name}
+
+Question:
+{prompt_text}
+
+Student's answer:
+\"\"\"
+{essay}
+\"\"\"
+
+HOW TO REWRITE IT
+- Keep the student's own ideas, examples and position. Develop them fully instead of replacing them with new ones, so the student can see their own answer at Band 9 level.
+- Fix every grammar, spelling and word-choice error.
+- Use a wide range of vocabulary precisely and naturally, with strong collocations. Do not force rare words in where a simple word is better.
+- Use a full range of sentence structures with complete control: mix simple, compound and complex sentences so it reads naturally, not like a grammar exercise.
+- Organise it in clear paragraphs with one main idea each. Linking words should be natural and rarely attract attention.
+- Aim for {target_words} words.
+{task_rules}
+
+Reply with ONLY a JSON object, no markdown, no extra text, in exactly this shape:
+{{
+  "band9_answer": "the full Band 9 answer, paragraphs separated by a blank line",
+  "key_upgrades": ["one short, simple-English note on what was upgraded compared with the student's answer"]
+}}
+
+Give 3-5 key_upgrades, each about something specific in this answer (for example the overview, a weak paragraph that was developed, or repeated words that were replaced)."""
+
+
+def band9_answer(test_type, task_number, prompt_text, essay, providers=None):
+    """Rewrite one essay at band 9 level.
+
+    Returns {"answer": str, "upgrades": [str, ...]}. Uses the same
+    provider chain as marking, so the student's Settings choice and
+    the usual fallbacks apply here too.
+    """
+    prompt = _band9_prompt(test_type, task_number, prompt_text, essay)
+    data = _parse_feedback(_call_ai(prompt, providers))
+    answer = str(data.get("band9_answer", "")).strip()
+    if not answer:
+        raise MarkingError(
+            "The AI reply did not include a Band 9 answer. Try again.")
+    upgrades = [
+        str(item).strip()
+        for item in data.get("key_upgrades") or []
+        if str(item).strip()
+    ]
+    return {"answer": answer, "upgrades": upgrades[:5]}
 
 
 def combine_mock_feedback(task1_feedback, task2_feedback):
