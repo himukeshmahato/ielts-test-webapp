@@ -358,7 +358,7 @@
     el('open-review').disabled = busy;
     primary.disabled = busy;
     answer.readOnly = !state.typed && (phase === 'response' || phase === 'prompt' || simulation);
-    el('current-transcript').hidden = simulation && !state.typed && phase !== 'paused';
+    el('current-transcript').hidden = simulation && !state.typed && !transcribe.checked && phase !== 'paused';
     el('mic-fallback').hidden = !microphoneBlocked || state.typed || phase !== 'paused';
     el('live-input').hidden = phase !== 'response' || state.typed;
     el('answer-note').textContent = state.typed ? 'Text practice — your voice is not being assessed.' : transcribe.checked ? 'Correct recognition mistakes in the final review.' : 'Live transcription is off; audio is still recorded. Listen back in review.';
@@ -378,7 +378,7 @@
       el('examiner-status').textContent = 'Listening to your answer';
       el('response-state').textContent = state.typed ? 'Text response' : 'Recording your answer';
       el('response-hint').textContent = state.typed ? 'Write naturally, then finish this answer.' : 'Speak naturally. Your voice is being recorded.';
-      if (!state.typed && !state.handsFree) el('voice-activity').textContent = 'Use Finish answer when you are ready. Timed limits still apply.';
+      if (!state.typed && !state.handsFree) el('voice-activity').textContent = 'Hands-free is off. Use Finish answer when you are ready. Timed limits still apply.';
     } else if (phase === 'paused') {
       primary.textContent = promptBlocked ? 'Continue without examiner audio' : 'Resume sitting →';
       el('examiner-status').textContent = 'Take a moment; your draft is safe';
@@ -802,6 +802,10 @@
       if (sinceMeter > 2200) {
         meterUnavailable = true;
         el('voice-activity').textContent = 'Microphone monitoring is not responding. Use Finish answer to continue; check your microphone before the next question.';
+        if (sinceMeter > 8000) {
+          notify('Microphone monitoring stopped. Your captured audio will be kept for review. Resume when ready.', true);
+          pauseSession(true); return;
+        }
       }
       if (sinceStart >= 10000 && (!activity || !activity.hasSpeech) && !noSpeechWarned) {
         noSpeechWarned = true;
