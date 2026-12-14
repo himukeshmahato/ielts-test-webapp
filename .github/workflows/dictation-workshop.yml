@@ -1,0 +1,27 @@
+name: Dictation workshop verification
+on:
+  push:
+    branches: [dictation-shadowing-workshop]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q writing/dictation.py writing/test_dictation.py
+      - run: node --check writing/static/writing/dictation.js
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test writing.test_dictation writing.test_listening_workshop writing.test_speaking_workshop writing.test_reading_workshop writing.test_writing_workshop --verbosity 2
+      - run: python manage.py collectstatic --noinput
