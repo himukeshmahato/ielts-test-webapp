@@ -1,0 +1,68 @@
+{% extends "writing/base.html" %}
+{% load static %}
+{% block title %}{% if skill %}{{ skill.title }}{% else %}Listening skills workshop{% endif %} - IELTS{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'writing/writing-workshop.css' %}">
+<link rel="stylesheet" href="{% static 'writing/listening-workshop.css' %}">
+<div id="listening-workshop" class="ww lw">
+<header class="ww-header">
+  <div><div class="ww-breadcrumb"><a href="{% url 'training' %}">Skills training</a> / <a href="{% url 'listening_workshop' %}">Listening</a>{% if skill %} / <a href="{% url 'listening_workshop' %}?skill={{ skill.key }}">{{ skill.title }}</a>{% endif %}</div>
+  <h1>{% if skill %}{{ skill.title }}{% else %}Listening skills workshop{% endif %}</h1>
+  <p class="muted">{% if item %}Exercise {{ position }} of {{ listing|length }} · {{ item.source }}{% elif skill %}{{ skill.detail }}{% else %}Train your ear one short clip at a time. Learn, listen, answer, review and replay the evidence.{% endif %}</p></div>
+  <a class="button button-ghost" href="{% url 'library' %}?skill=listening">Full Listening tests</a>
+</header>
+{% if not skill %}
+<section class="card ww-resume"><div><p class="ww-kicker">Your learning path</p><h2 id="lw-resume-title">Start with listening foundations</h2><p id="lw-resume-note" class="muted">Build accuracy with names and numbers before longer academic extracts.</p></div><a class="button" id="lw-resume" href="{% url 'listening_workshop' %}?skill=spelling">Start practising →</a></section>
+<nav class="ww-tabs" aria-label="Listening learning paths">{% for group in groups %}<a href="#group-{{ forloop.counter }}">{{ group.name }}</a>{% endfor %}</nav>
+{% for group in groups %}
+<section class="lw-group" id="group-{{ forloop.counter }}"><div class="ww-section-head"><h2>{{ group.name }}</h2><span class="muted">{{ group.cards|length }} skills</span></div>
+<div class="ww-card-grid">{% for card in group.cards %}
+<article class="card ww-skill-card" data-lw-skill="{{ card.key }}"><div class="ww-card-top"><span class="ww-index">{{ forloop.counter|stringformat:"02d" }}</span><span class="ww-muted-pill">{{ card.count }} exercises</span></div><h3>{{ card.title }}</h3><p>{{ card.detail }}</p><div class="ww-progress-line"><progress max="{{ card.count }}" value="0" aria-label="Exercises reviewed"></progress><span data-lw-progress>0 / {{ card.count }}</span></div><div class="ww-card-bottom"><span class="muted">Short audio drills</span><a class="button button-ghost" href="{{ card.url }}">Practise →</a></div></article>
+{% endfor %}</div></section>
+{% endfor %}
+<p class="ww-footnote muted">{{ total }} skill-specific exercise combinations. Some clips are reused across skills. Original scripts use your browser's English text-to-speech voices, not official IELTS recordings. Progress is saved in this browser.</p>
+<p><a href="{% url 'training' %}?skill=Listening&amp;view=lessons">Previous Listening lessons and question drills →</a></p>
+{% elif not item %}
+<section class="card ww-learn"><p class="ww-kicker">Learn the technique</p><h2>{{ skill.title }}</h2><p>{{ skill.detail }}</p><ol class="ww-steps">{% for step in skill.steps %}<li>{{ step }}</li>{% endfor %}</ol><div class="ww-worked"><strong>Example:</strong> {{ skill.example }}</div></section>
+<div class="ww-section-head"><div><h2>Practice exercises</h2><p class="muted" id="lw-list-count">{{ listing|length }} exercises</p></div><a class="button" id="lw-continue" href="{{ listing.0.url }}">Start practice →</a></div>
+<div class="card lw-filter"><label>Search<input type="search" id="lw-search" placeholder="Topic or practice book"></label><label>Part<select id="lw-part"><option value="">All parts</option>{% for n in "1234" %}<option value="{{ n }}">Part {{ n }}</option>{% endfor %}</select></label><label>Status<select id="lw-status-filter"><option value="all">All exercises</option><option value="new">Not started</option><option value="started">In progress</option><option value="wrong">Needs retry</option><option value="done">Correct / reviewed</option></select></label></div>
+<section class="card ww-exercise-list" aria-label="Exercise list">{% for x in listing %}
+<a class="ww-exercise-row" data-lw-exercise="{{ x.id }}" data-part="{{ x.part }}" data-search="{{ x.title }} {{ x.source }}" href="{{ x.url }}"><span class="ww-exercise-number">{{ x.number|stringformat:"02d" }}</span><span class="ww-exercise-name"><strong>{{ x.title }}</strong><small>{{ x.source }} · Part {{ x.part }}</small></span><span class="ww-state" data-lw-state>Not started</span><span class="ww-chevron" aria-hidden="true">→</span></a>
+{% endfor %}<p id="lw-empty" class="muted" hidden>No exercises match these filters.</p></section>
+<div class="lw-pagination" aria-label="Exercise pages"><button type="button" class="button button-ghost" id="lw-page-prev">← Previous page</button><span id="lw-page-label" class="muted"></span><button type="button" class="button button-ghost" id="lw-page-next">Next page →</button></div>
+{% else %}
+<nav class="ww-task-nav"><a class="button button-ghost" href="{% url 'listening_workshop' %}?skill={{ skill.key }}">← All {{ listing|length }} exercises</a><div>{% if previous %}<a class="button button-ghost" href="{{ previous.url }}">← Previous</a>{% endif %}{% if following %}<a class="button button-ghost" href="{{ following.url }}">Next →</a>{% endif %}</div></nav>
+<div class="ww-workspace">
+<section class="card ww-question"><p class="ww-kicker">01 · Learn &amp; listen</p><h2>{{ item.title }}</h2><p class="muted">Part {{ item.part }} · {{ skill.detail }}</p>
+<details class="ww-teach" {% if position == 1 %}open{% endif %}><summary>How to practise this skill</summary><ol class="ww-steps">{% for step in skill.steps %}<li>{{ step }}</li>{% endfor %}</ol><p><strong>Example:</strong> {{ skill.example }}</p></details>
+<div class="lw-audio"><div class="ww-section-head"><h3>Audio clip</h3><span id="lw-play-count" class="muted">0 plays</span></div><p class="ww-small muted">Listen to the short extract. The answer and transcript are revealed after checking.</p>
+<div class="lw-audio-controls"><label>Speed<select id="lw-rate"><option value="0.75">0.75×</option><option value="0.85" selected>0.85×</option><option value="1">1× normal</option><option value="1.1">1.1×</option></select></label><label>English voice<select id="lw-voice"><option value="">Browser default</option></select></label></div>
+<label class="lw-once"><input type="checkbox" id="lw-once"> One-play challenge (normal speed)</label>
+<div class="lw-play-buttons"><button type="button" class="button" id="lw-play">▶ Play clip</button><button type="button" class="button button-ghost" id="lw-pause" disabled>Pause</button><button type="button" class="button button-ghost" id="lw-stop" disabled>Stop</button></div><p role="status" id="lw-audio-status" class="ww-small muted">Ready to listen.</p><progress id="lw-audio-progress" max="{{ item.script|length }}" value="0" aria-label="Utterances played"></progress>
+<p class="ww-small muted">Audio is synthesized on your device. Available voices and accents depend on your browser.</p></div>
+{% if item.diagram %}<div class="diagram ww-diagram">{{ item.diagram|safe }}</div>{% endif %}
+{% if item.table %}<div class="table-wrap lw-table" role="region" aria-label="Completion table" tabindex="0"><table class="table"><thead><tr>{% for h in item.table.headers %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for row in item.table.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endif %}
+</section>
+<section class="card ww-editor"><p class="ww-kicker">02 · Answer</p><h2>Your response</h2><p class="ww-instruction" id="lw-question">{{ item.question }}</p>
+<form id="lw-answer-form">{% csrf_token %}
+{% if item.mode == "choice" or item.mode == "multi" %}
+<fieldset class="lw-choices"><legend class="muted ww-small">{% if item.mode == "multi" %}Select exactly two answers{% else %}Choose one answer{% endif %}</legend>{% for option in item.options %}<label class="lw-choice"><input type="{% if item.mode == 'multi' %}checkbox{% else %}radio{% endif %}" name="answer" value="{{ option.value }}"><span><strong>{{ option.value }}.</strong> {{ option.label }}</span></label>{% endfor %}</fieldset>
+{% elif item.mode == "dictation" %}<label for="lw-answer" class="ww-small">Type the sentence you heard</label><textarea id="lw-answer" name="answer" maxlength="2000" rows="5" placeholder="Type the full sentence..." autocomplete="off" spellcheck="false"></textarea>
+{% elif item.mode == "shadow" %}
+<div class="lw-shadow"><p>Repeat the clip aloud. Record your voice and listen back before reviewing.</p><div class="lw-play-buttons"><button type="button" class="button button-ghost" id="lw-record">Record my voice</button><button type="button" class="button button-ghost" id="lw-record-stop" disabled>Stop recording</button></div><p class="ww-small muted" id="lw-record-status" role="status">Recordings stay in this tab and are not uploaded.</p><audio id="lw-recording" controls hidden></audio><p class="ww-small muted">Self-review only; this does not measure pronunciation or assign a band.</p></div>
+{% else %}<label for="lw-answer" class="ww-small">Enter your answer</label><input type="text" id="lw-answer" name="answer" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="Your answer">
+{% endif %}
+<div class="lw-play-buttons"><button class="button" type="submit" id="lw-check">{% if item.mode == "shadow" %}Reveal transcript &amp; review{% else %}Check answer{% endif %}</button><button class="button button-ghost" type="button" id="lw-retry" hidden>Try again</button></div>
+</form>
+<p class="ww-status-text" id="lw-save-status" role="status"></p>
+<p class="ww-status-text" id="lw-check-status" role="status"></p>
+<section class="ww-review" id="lw-result" hidden aria-label="Answer review"><p class="ww-kicker">03 · Review &amp; replay</p><h3 id="lw-result-title"></h3><p id="lw-result-answer"></p><p id="lw-explanation"></p><div id="lw-diff" class="lw-diff" hidden></div>
+<h4>Transcript and evidence</h4><div id="lw-transcript"></div><button type="button" class="button button-ghost" id="lw-evidence">▶ Replay answer-bearing line</button><p class="ww-small muted">The highlighted line contains the evidence. Replay it at your selected speed.</p>
+{% if item.mode == "shadow" %}<button type="button" class="button" id="lw-shadow-done">Mark self-review complete</button>{% endif %}
+</section></section>
+</div><footer class="ww-task-nav"><a href="{% url 'listening_workshop' %}?skill={{ skill.key }}">Return to exercises</a>{% if following %}<a class="button" href="{{ following.url }}">Next exercise →</a>{% else %}<a class="button" href="{% url 'listening_workshop' %}">Choose another skill →</a>{% endif %}</footer>
+{% endif %}
+</div>
+{{ data|json_script:"lw-data" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'writing/listening-workshop.js' %}" defer></script>{% endblock %}
