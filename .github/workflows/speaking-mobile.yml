@@ -1,0 +1,33 @@
+name: Speaking VAD and mobile browser regression
+on:
+  push:
+    branches: [fix-dashboard-progress, main]
+    paths:
+      - 'writing/static/writing/**'
+      - 'writing/templates/writing/**'
+      - 'writing/test_mobile_browser.py'
+      - 'tests/make_vad_fixture.py'
+      - 'tests/speaking_vad.cjs'
+      - '.github/workflows/speaking-mobile.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update -qq && sudo apt-get install -y espeak-ng
+      - run: python tests/make_vad_fixture.py
+      - run: node tests/speaking_vad.cjs
+      - run: pip install -r requirements.txt playwright==1.56.0
+      - run: python -m playwright install chromium --with-deps
+      - run: python manage.py collectstatic --noinput
+      - run: python manage.py test writing.test_progress writing.test_tip_source writing.test_mobile_browser --verbosity 2
+      - run: python manage.py check
