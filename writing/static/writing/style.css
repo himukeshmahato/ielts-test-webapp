@@ -971,17 +971,18 @@ html[data-theme="dark"] .band-gauge {
    so the question, the writing and the feedback stand out.
    --------------------------------------------------------------- */
 :root {
-  --accent: #16324f;
-  --accent-hover: #0f2438;
-  --blue: #16324f;
-  --blue-dark: #16324f;
+  /* Light mode: soft greenish-yellow paper tones, easy on eyes. */
+  --accent: #4a6b2f;
+  --accent-hover: #3d5a27;
+  --blue: #4a6b2f;
+  --blue-dark: #3d5a27;
   --orange: #8a6d3b;
-  --ink: #1a1d21;
-  --muted: #5f6b76;
-  --border: #e2e5e9;
-  --bg: #f7f7f5;
-  --card: #ffffff;
-  --header: #ffffff;
+  --ink: #23281c;
+  --muted: #66705c;
+  --border: #dde2cc;
+  --bg: #f4f6e9;
+  --card: #fdfef7;
+  --header: #fdfef7;
   --green: #2f7d5b;
   --red: #b3402f;
 }
@@ -1119,7 +1120,7 @@ html[data-theme="dark"] .skill-overview-card.overall { color: #10151c; }
 
 /* Reading and writing surfaces: calm, roomy, serif-free. */
 .essay-text {
-  background: var(--bg);
+  background: #eef2dc;
   border-radius: 10px;
   padding: 0.6rem 1.15rem;
   line-height: 1.75;
@@ -1169,4 +1170,11 @@ html[data-theme="dark"] .data-table th { background: #23282f; }
   .page { padding: 1.25rem 1rem 2.5rem; }
   .card { padding: 1.1rem 1.05rem; }
   .band-big { font-size: 2.4rem; }
+}
+
+/* Dark mode: overall estimate card keeps readable contrast. */
+html[data-theme="dark"] .skill-overview-card.overall {
+  background: #232b36;
+  color: var(--ink);
+  border-color: var(--border);
 }
