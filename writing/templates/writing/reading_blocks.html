@@ -1,0 +1,20 @@
+{# Render only reviewed user-provided or authorized structured reading blocks. #}
+<div class="tip-rich-reading" data-complete-reading>
+  {% for block in reading.blocks %}
+    {% if block.kind == "paragraph" %}<p>{% if block.strong %}<strong>{{ block.text }}</strong>{% else %}{{ block.text }}{% endif %}</p>
+    {% elif block.kind == "heading" %}<h3>{{ block.text }}</h3>
+    {% elif block.kind == "quote" %}<blockquote>{{ block.text }}</blockquote>
+    {% elif block.kind == "ordered_list" %}<ol>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ol>
+    {% elif block.kind == "unordered_list" %}<ul>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ul>
+    {% elif block.kind == "table" %}
+      <div class="table-wrap tip-rich-table" role="region" aria-label="Complete supplied reading table" tabindex="0">
+        <table class="table">
+          <thead><tr>{% for column in block.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for row in block.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    {% elif block.kind == "image" %}
+      <figure class="tip-rich-figure"><img src="{{ block.url }}" alt="{{ block.alt }}" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% if block.caption %}<figcaption>{{ block.caption }}</figcaption>{% endif %}</figure>
+    {% endif %}
+  {% endfor %}
+</div>
