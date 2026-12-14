@@ -1,0 +1,23 @@
+name: Training studio regression
+on:
+  push:
+    branches: [training-studio-redesign]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright==1.56.0
+      - run: python manage.py collectstatic --noinput
+      - run: python manage.py test writing.test_training_studio writing.test_language_theory writing.test_full_tip_article writing.test_tip_source writing.test_speaking_studio writing.test_progress --verbosity 2
+      - run: python manage.py check
+      - run: sudo apt-get update -qq && sudo apt-get install -y espeak-ng
+      - run: python tests/make_vad_fixture.py
+      - run: python -m playwright install chromium --with-deps
+      - run: python manage.py test writing.test_mobile_browser.MobileSpeakingBrowserTests.test_training_studio_learning_flow --verbosity 2
