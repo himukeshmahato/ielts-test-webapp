@@ -369,6 +369,16 @@ a { color: var(--blue); }
 .criterion-card .descriptor { color: var(--muted); }
 :root[data-theme="dark"] .criterion-band { background: #1e3a5f; }
 
+/* Essay heading with its copy button on the right. */
+.essay-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.essay-head h2, .essay-head h3 { margin: 0.6rem 0; }
+
 /* Band 9 rewrite box under each essay on the result page. */
 .band9-box {
   margin-top: 1.2rem;

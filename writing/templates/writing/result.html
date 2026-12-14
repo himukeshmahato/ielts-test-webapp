@@ -143,8 +143,12 @@
     </div>
   {% endif %}
 
-  <h3>Your essay ({{ result.word_count }} words)</h3>
-  <div class="essay-text">{{ result.essay|linebreaks }}</div>
+  <div class="essay-head">
+    <h3>Your essay ({{ result.word_count }} words)</h3>
+    <button type="button" class="button button-secondary button-small copy-button"
+            data-copy-target="essay-task-{{ result.number }}">Copy my essay</button>
+  </div>
+  <div class="essay-text" id="essay-task-{{ result.number }}">{{ result.essay|linebreaks }}</div>
 
   {% include "writing/_band9.html" with task_number=result.number band9=result.band9 %}
 </section>
@@ -152,15 +156,23 @@
   {# Not marked: still show the writing so nothing feels lost. #}
   {% if attempt.essay_task1 %}
   <section class="card">
-    <h2>Task 1 ({{ attempt.word_count_task1 }} words)</h2>
-    <div class="essay-text">{{ attempt.essay_task1|linebreaks }}</div>
+    <div class="essay-head">
+      <h2>Task 1 ({{ attempt.word_count_task1 }} words)</h2>
+      <button type="button" class="button button-secondary button-small copy-button"
+              data-copy-target="essay-task-1">Copy my essay</button>
+    </div>
+    <div class="essay-text" id="essay-task-1">{{ attempt.essay_task1|linebreaks }}</div>
     {% include "writing/_band9.html" with task_number=1 band9=band9_task1 %}
   </section>
   {% endif %}
   {% if attempt.essay_task2 %}
   <section class="card">
-    <h2>Task 2 ({{ attempt.word_count_task2 }} words)</h2>
-    <div class="essay-text">{{ attempt.essay_task2|linebreaks }}</div>
+    <div class="essay-head">
+      <h2>Task 2 ({{ attempt.word_count_task2 }} words)</h2>
+      <button type="button" class="button button-secondary button-small copy-button"
+              data-copy-target="essay-task-2">Copy my essay</button>
+    </div>
+    <div class="essay-text" id="essay-task-2">{{ attempt.essay_task2|linebreaks }}</div>
     {% include "writing/_band9.html" with task_number=2 band9=band9_task2 %}
   </section>
   {% endif %}
@@ -182,4 +194,32 @@
   <a class="button button-secondary" href="{% url 'practice_list' %}">Practice a task</a>
   <a class="button button-secondary" href="{% url 'history' %}">History</a>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Copy buttons for "my essay" and the Band 9 answer. Copies the
+// plain text with paragraph breaks, ready to paste anywhere.
+document.querySelectorAll(".copy-button").forEach(function (button) {
+  button.addEventListener("click", async function () {
+    var target = document.getElementById(button.dataset.copyTarget);
+    if (!target) return;
+    var text = target.innerText.trim();
+    var original = button.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (err) {
+      // Older browsers / no clipboard permission: select-and-copy.
+      var area = document.createElement("textarea");
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    button.textContent = "Copied!";
+    setTimeout(function () { button.textContent = original; }, 2000);
+  });
+});
+</script>
 {% endblock %}

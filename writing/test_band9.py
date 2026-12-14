@@ -73,6 +73,7 @@ class Band9ButtonTests(TestCase):
         response = self.client.get(
             reverse("result", args=[self.attempt.pk]))
         self.assertContains(response, "Show Band 9 answer")
+        self.assertContains(response, "Copy my essay")
         # Category-by-category descriptor feedback is shown neatly.
         self.assertContains(response, "Band score by category")
         self.assertContains(response, "Task Response")
@@ -100,6 +101,7 @@ class Band9ButtonTests(TestCase):
         self.assertContains(page, "Band 9 answer")
         self.assertContains(page, "A much better essay.")
         self.assertContains(page, "Clearer position")
+        self.assertContains(page, "Copy Band 9 answer")
 
     @patch("writing.views.marking.band9_answer", return_value=FAKE)
     def test_second_press_uses_saved_answer_without_ai(self, mock_ai):
