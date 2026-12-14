@@ -17,7 +17,17 @@ jobs:
       - run: python manage.py collectstatic --noinput
       - run: python manage.py test writing.test_training_studio writing.test_language_theory writing.test_full_tip_article writing.test_tip_source writing.test_speaking_studio writing.test_progress --verbosity 2
       - run: python manage.py check
-      - run: sudo apt-get update -qq && sudo apt-get install -y espeak-ng
-      - run: python tests/make_vad_fixture.py
-      - run: python -m playwright install chromium --with-deps
+      - name: Create silent browser fixture (training tests do not record microphone audio)
+        run: |
+          python - <<'PY'
+          import pathlib, wave
+          path = pathlib.Path("tests/fixtures/vad-microphone.wav")
+          path.parent.mkdir(parents=True, exist_ok=True)
+          with wave.open(str(path), "wb") as f:
+              f.setnchannels(1)
+              f.setsampwidth(2)
+              f.setframerate(48000)
+              f.writeframes(bytes(96000))
+          PY
+      - run: python -m playwright install chromium
       - run: python manage.py test writing.test_mobile_browser.MobileSpeakingBrowserTests.test_training_studio_learning_flow --verbosity 2
