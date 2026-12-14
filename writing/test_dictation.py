@@ -36,6 +36,15 @@ class DictationWorkshopTests(TestCase):
                     self.assertTrue(all(row["speaker"] and row["text"] for row in lines))
                     self.assertEqual(stage_sentences(original, part, 1)[0], lines[:10])
 
+    def test_skill_training_has_visible_dictation_entry(self):
+        self.client.force_login(self.user)
+        overview = self.client.get(reverse("training"))
+        self.assertEqual(overview.status_code, 200)
+        self.assertContains(overview, 'data-skill-card="Dictation"')
+        self.assertContains(overview, reverse("dictation_workshop"))
+        listening = self.client.get(reverse("training"), {"skill": "Listening"})
+        self.assertContains(listening, "Dictation &amp; Shadowing")
+
     def test_invalid_input_is_404(self):
         self.client.force_login(self.user)
         base = reverse("dictation_workshop")
