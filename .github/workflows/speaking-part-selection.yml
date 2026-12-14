@@ -1,7 +1,7 @@
 name: Speaking part selection checks
 on:
   push:
-    branches: [speaking-part-selection]
+    branches: [speaking-part-selection, speaking-checkbox-selection]
 permissions:
   contents: read
 jobs:
