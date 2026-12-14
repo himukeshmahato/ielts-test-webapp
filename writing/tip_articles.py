@@ -71,7 +71,7 @@ ARTICLES = json.loads(r'''[
       "Reading",
       "Vocabulary"
     ],
-    "excerpt": "You can even draw something so that it can make you better memorize the new word.",
+    "excerpt": "Step 3: Wrap the box and write the new word outside the box",
     "verified_on": "2026-12-14",
     "published": "September 22, 2020"
   },
@@ -606,7 +606,7 @@ ARTICLES = json.loads(r'''[
       "Writing",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "Countable nouns have distinct singular and plural forms.",
     "verified_on": "2026-12-14"
   }
 ]''')
