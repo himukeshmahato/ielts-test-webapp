@@ -962,3 +962,211 @@ html[data-theme="dark"] .band-gauge {
   .chip { min-width: 38px; height: 38px; }
   .full-test-bar { flex-direction: column; align-items: stretch; text-align: center; }
 }
+
+/* ---------------------------------------------------------------
+   Focused professional theme (2026-12-14)
+   One calm accent colour, flat surfaces, generous whitespace.
+   Everything above still works; this layer only quietens it:
+   no rainbow skill colours, no gradients, no heavy shadows,
+   so the question, the writing and the feedback stand out.
+   --------------------------------------------------------------- */
+:root {
+  --accent: #16324f;
+  --accent-hover: #0f2438;
+  --blue: #16324f;
+  --blue-dark: #16324f;
+  --orange: #8a6d3b;
+  --ink: #1a1d21;
+  --muted: #5f6b76;
+  --border: #e2e5e9;
+  --bg: #f7f7f5;
+  --card: #ffffff;
+  --header: #ffffff;
+  --green: #2f7d5b;
+  --red: #b3402f;
+}
+html[data-theme="dark"] {
+  --accent: #7fb0d6;
+  --accent-hover: #9cc3e2;
+  --blue: #7fb0d6;
+  --blue-dark: #a8cbe8;
+  --ink: #e8eaed;
+  --muted: #9aa4ae;
+  --border: #2c3138;
+  --bg: #14171b;
+  --card: #1c2026;
+  --header: #1c2026;
+  --green: #6fc79c;
+  --red: #e08a7a;
+  --orange: #c9a86a;
+}
+
+body { line-height: 1.65; letter-spacing: 0.001em; }
+.page { max-width: 980px; padding: 2rem 1.25rem 3.5rem; }
+.footer { max-width: 980px; }
+
+h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; font-weight: 700; }
+h3 { font-size: 1rem; font-weight: 700; }
+
+/* Quiet header: no shadow, one row, small caps brand. */
+.topbar {
+  box-shadow: none;
+  padding: 0.65rem 1.25rem;
+}
+.brand {
+  color: var(--ink);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.topbar nav a { color: var(--muted); font-size: 0.95rem; }
+.topbar nav a:hover { color: var(--ink); }
+.profile-button { background: var(--accent); width: 2.1rem; height: 2.1rem; font-size: 0.9rem; }
+html[data-theme="dark"] .profile-button { color: #10151c; }
+.profile-dropdown { box-shadow: 0 8px 24px rgba(0,0,0,0.12); border-radius: 10px; }
+.theme-toggle { border-color: transparent; color: var(--muted); }
+
+/* Flat cards, consistent radius, more air. */
+.card {
+  border-radius: 12px;
+  padding: 1.35rem 1.45rem;
+  margin-bottom: 1.25rem;
+}
+.skill-card, .criterion-card, .criterion, .badge,
+.skill-overview-card, .mock-card {
+  border-radius: 12px;
+  border-top: 1px solid var(--border) !important;
+}
+.skill-card h3, .collection h2 { color: var(--ink) !important; }
+
+/* One button style: navy primary, outlined secondary. */
+.button {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.55rem 1.15rem;
+  font-weight: 600;
+}
+.button:hover { background: var(--accent-hover); }
+html[data-theme="dark"] .button { color: #10151c; }
+.button-secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+.button-secondary:hover { background: var(--bg); border-color: var(--muted); }
+html[data-theme="dark"] .button-secondary { background: transparent; color: var(--ink); }
+html[data-theme="dark"] .button-secondary:hover { background: #23282f; }
+.take-test, .record-btn, .button-large {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+html[data-theme="dark"] .take-test,
+html[data-theme="dark"] .record-btn,
+html[data-theme="dark"] .button-large { color: #10151c; }
+
+/* Neutral tags, chips and pills - colour only where it means
+   something (pass / needs work / correct / wrong). */
+.tag, .criteria-chip, .criterion-band, .mode-badge {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+html[data-theme="dark"] .tag,
+html[data-theme="dark"] .criteria-chip,
+html[data-theme="dark"] .criterion-band { background: #23282f; }
+.criteria-chip strong, .criterion-band { color: var(--ink); }
+.pill, .library-tab { border-color: var(--border); color: var(--muted); }
+.pill.active, .library-tab.active,
+.pill-listening.active, .pill-reading.active,
+.pill-writing.active, .pill-speaking.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+html[data-theme="dark"] .pill.active,
+html[data-theme="dark"] .library-tab.active { color: #10151c; }
+.q-number { background: var(--accent) !important; }
+html[data-theme="dark"] .q-number { color: #10151c; }
+.para-letter { color: var(--muted); }
+.chip.answered { background: var(--accent); border-color: var(--accent); }
+html[data-theme="dark"] .chip.answered { color: #10151c; }
+.test-chrome { border-bottom: 1px solid var(--border); }
+.test-chrome h2, .speaking-q h2 { color: var(--ink) !important; }
+.cue-card { border: 1px solid var(--border); background: var(--bg); }
+.full-test-bar {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.full-test-bar .button { background: var(--accent); color: #fff; }
+html[data-theme="dark"] .full-test-bar .button { color: #10151c; }
+.skill-overview-card.overall { background: var(--accent); color: #fff; }
+html[data-theme="dark"] .skill-overview-card.overall { color: #10151c; }
+.band-strip {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.badge-earned { border-color: var(--border); }
+.badge-earned .badge-name { color: var(--ink); }
+.badge-locked { opacity: 0.6; }
+.progress { height: 8px; }
+.progress-fill { background: var(--accent); }
+.stat-value { color: var(--ink); font-size: 1.8rem; }
+
+/* Reading and writing surfaces: calm, roomy, serif-free. */
+.essay-text {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 0.6rem 1.15rem;
+  line-height: 1.75;
+}
+html[data-theme="dark"] .essay-text { background: #171b20; }
+.band9-text { border-left: 3px solid var(--accent); }
+.essay-box {
+  border-color: var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+  line-height: 1.75;
+  background: var(--card);
+  color: var(--ink);
+}
+.essay-box:focus, .form-field input:focus, .form-field select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+.prompt { line-height: 1.7; }
+.diagram svg { border: 1px solid var(--border); border-radius: 10px; }
+
+/* Result page: quiet band hero, feedback cards stand out. */
+.band-hero { text-align: left; }
+.band-big { font-size: 2.9rem; color: var(--ink); }
+.criteria-summary { justify-content: flex-start; }
+.criterion-card { background: var(--card); }
+.correction .wrong { color: var(--red); }
+.correction .right { color: var(--green); }
+.notice { background: var(--card); }
+html[data-theme="dark"] .notice { background: #1c2026; }
+
+/* Tables: lighter rules, small muted headers. */
+.table th, .review-table th {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.78rem;
+}
+.data-table th { background: var(--bg); }
+html[data-theme="dark"] .data-table th { background: #23282f; }
+
+/* Landing: calmer hero, no shouting. */
+.hero { padding: 2.2rem 1rem 1.2rem; }
+.hero h1 { font-size: 2rem; letter-spacing: -0.015em; }
+
+@media (max-width: 720px) {
+  .page { padding: 1.25rem 1rem 2.5rem; }
+  .card { padding: 1.1rem 1.05rem; }
+  .band-big { font-size: 2.4rem; }
+}

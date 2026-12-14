@@ -60,14 +60,6 @@
       {% endif %}
     </nav>
   </header>
-  {% if user.is_authenticated %}
-  <div class="skill-bar">
-    <a class="skill-link skill-listening" href="{% url 'library' %}?skill=listening">Listening</a>
-    <a class="skill-link skill-reading" href="{% url 'library' %}?skill=reading">Reading</a>
-    <a class="skill-link skill-writing" href="{% url 'library' %}?skill=writing">Writing</a>
-    <a class="skill-link skill-speaking" href="{% url 'library' %}?skill=speaking">Speaking</a>
-  </div>
-  {% endif %}
 
   <main class="page">
     {% if messages %}
