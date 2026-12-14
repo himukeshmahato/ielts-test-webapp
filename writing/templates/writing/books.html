@@ -10,6 +10,10 @@
   <a href="https://www.cambridge.org/elt/insightielts/test.htm" target="_blank" rel="noopener noreferrer">Cambridge free sample test with four MP3 recordings</a> ·
   <a href="https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test" target="_blank" rel="noopener noreferrer">Official IELTS free samples</a> ·
   <a href="https://takeielts.britishcouncil.org/prepare/ielts-free-practice-mock-tests/academic/listening" target="_blank" rel="noopener noreferrer">British Council listening practice</a></p>
+  <p><strong>Private content pack:</strong> import a JSON pack once to prefill its available answer keys, task prompts and chart facts. It stays in this browser.</p>
+  <label>Import private study pack <input type="file" id="study-pack-file" accept="application/json,.json"></label>
+  <button type="button" class="button button-small button-ghost" id="study-pack-clear">Remove pack</button>
+  <p id="study-pack-status" data-key="{{ pack_key }}" role="status"></p>
   <label>Find a book <input type="search" id="book-filter" placeholder="e.g. 21" autocomplete="off"></label>
 </section>
 {% for book in books %}
@@ -33,6 +37,20 @@
 {% endblock %}
 {% block scripts %}
 <script>
+(function(){
+ const status=document.getElementById("study-pack-status"), key=status.dataset.key;
+ function show(){try{const pack=JSON.parse(localStorage.getItem(key)||"{}");status.textContent=pack.tests?Object.keys(pack.tests).length+" private test entries loaded.":"No private study pack imported."}catch(e){status.textContent="Study pack unavailable."}}
+ show();
+ document.getElementById("study-pack-file").addEventListener("change",async function(){
+  try{
+   const file=this.files[0];if(!file||file.size>2000000)throw Error("Select a JSON file under 2 MB.");
+   const data=JSON.parse(await file.text());
+   if(!data.tests||typeof data.tests!=="object"||Array.isArray(data.tests)||Object.keys(data.tests).some(k=>! /^(?:[1-9]|1[0-9]|2[01])-[1-4]$/.test(k)))throw Error("Invalid study pack format.");
+   localStorage.setItem(key,JSON.stringify(data));show();
+  }catch(e){status.textContent="Could not import: "+e.message}
+ });
+ document.getElementById("study-pack-clear").addEventListener("click",()=>{if(confirm("Remove the imported study pack? Saved responses are unaffected.")){localStorage.removeItem(key);show()}});
+})();
 document.getElementById("book-filter").addEventListener("input", function(){
   const q=this.value.trim();
   document.querySelectorAll(".book-collection").forEach(el => {

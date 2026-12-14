@@ -275,5 +275,7 @@ class FullTest(models.Model):
         """Recompute the overall band once all four skills are done."""
         bands = list(self.skill_bands().values())
         if all(band is not None for band in bands):
-            self.overall_band = round((sum(bands) / 4) * 2) / 2
+            self.overall_band = int((sum(bands) / 4) * 2 + 0.5) / 2
+        else:
+            self.overall_band = None
         return self.overall_band

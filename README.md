@@ -149,3 +149,9 @@ Official free sample and Cambridge One links are in the library.
 
 The existing independently authored four-skill mocks remain available.
 No new environment variables or database migration is required.
+
+A private study pack may also supply task prompts and diagram reference facts:
+`{"tests":{"21-1":{"writing":{"prompt1":"...","chart_data":"...","prompt2":"..."},"speaking":{"prompt":"..."}}}}`.
+Import once on My Cambridge books; question/answer content remains in browser
+storage. A remembered PDF is kept in browser IndexedDB (remove using the
+Forget saved PDF button). The browser may evict saved files; retain originals.

@@ -13,10 +13,10 @@ Listening, Reading, Writing and Speaking in exam order.</p>
     <span class="gauge-label">Overall band</span>
   </div>
   <div class="result-facts">
-    {% if complete %}
-      <p>All four skills complete. The overall band is the average of
-      the four skill bands, rounded to the nearest half band, like the
-      real test. It is a practice estimate, not an official result.</p>
+    {% if scored %}
+      <p>All four skill bands are available. The overall band is a practice estimate, not an official result.</p>
+    {% elif complete %}
+      <p>All four skills have been submitted. An overall IELTS band is unavailable until every skill has a valid score. Transcript-only Speaking feedback cannot assess pronunciation.</p>
     {% else %}
       <p>This full test is not finished yet. Continue with the next
       skill below; your finished skills are saved.</p>
@@ -32,7 +32,13 @@ Listening, Reading, Writing and Speaking in exam order.</p>
     <div class="skill-overview-card" style="border-top: 4px solid {{ row.color }}">
       <span class="stat-value">{% if row.band %}{{ row.band|floatformat:1 }}{% else %}-{% endif %}</span>
       <span class="stat-label">{{ row.label }}</span>
-      {% if not row.band %}
+      {% if row.done %}
+        <p>{% if row.skill == 'writing' %}
+          <a href="{% url 'result' row.attempt_id %}">Review attempt</a>
+        {% else %}
+          <a href="{% url 'skill_result' row.attempt_id %}">Review attempt</a>
+        {% endif %}</p>
+      {% else %}
         <p>
           {% if row.skill == 'writing' %}
             <a class="button button-small" href="{% url 'exam_mock' full.test_id %}?full={{ full.pk }}">Take now</a>

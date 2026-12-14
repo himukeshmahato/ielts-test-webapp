@@ -48,6 +48,19 @@ class BookWorkspaceTests(TestCase):
         self.assertIsNone(feedback["criteria"]["pronunciation"]["band"])
         self.assertEqual(feedback["transcript_estimate"], 7)
 
+    @patch("writing.views._run_marking", return_value=False)
+    def test_full_writing_links_exact_attempt(self, _mock):
+        full = FullTest.objects.create(user=self.user, test_id=1)
+        full.listening = SkillAttempt.objects.create(user=self.user, skill="listening", test_id=1)
+        full.reading = SkillAttempt.objects.create(user=self.user, skill="reading", test_id=1)
+        full.save()
+        response = self.client.post(reverse("exam_mock", args=[1]), {
+            "full": full.pk, "essay_task1": "A response.", "essay_task2": "An essay.",
+        })
+        full.refresh_from_db()
+        self.assertIsNotNone(full.writing_id)
+        self.assertIn("/library/speaking/1/", response.url)
+
     def test_unscored_skill_is_not_repeated_in_full_test(self):
         full = FullTest.objects.create(user=self.user, test_id=1)
         full.listening = SkillAttempt.objects.create(user=self.user, skill="listening", test_id=1)

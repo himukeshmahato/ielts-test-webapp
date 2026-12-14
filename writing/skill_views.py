@@ -371,10 +371,13 @@ def full_test_result(request, pk):
         "label": skills.SKILL_META[skill]["label"],
         "color": skills.SKILL_META[skill]["color"],
         "band": bands[skill],
+        "done": getattr(full, skill + "_id") is not None,
+        "attempt_id": getattr(full, skill + "_id"),
     } for skill in SKILL_ORDER]
     return render(request, "writing/full_test.html", {
         "full": full,
         "rows": rows,
-        "complete": all(band is not None for band in bands.values()),
+        "complete": all(row["done"] for row in rows),
+        "scored": all(band is not None for band in bands.values()),
         "gauge_percent": round((full.overall_band or 0) / 9 * 100),
     })

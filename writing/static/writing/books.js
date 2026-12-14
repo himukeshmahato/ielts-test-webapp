@@ -6,11 +6,21 @@ const {storage,skill,mode,book,test}=root.dataset, simulation=mode==="simulation
 const fields=[...root.querySelectorAll("[data-question],[data-save]")], notes=$("book-notes"), keyBox=$("book-key");
 let draft={};try{draft=JSON.parse(localStorage.getItem(storage)||"{}")||{}}catch(_){}
 const task=$("book-task");if(task && ["both","1","2"].includes(draft.task))task.value=draft.task;
+let entry=null;
+try{entry=JSON.parse(localStorage.getItem(root.dataset.pack)||"{}").tests?.[book+"-"+test]||null}catch(_){}
+const defaults=skill==="writing"?entry?.writing:skill==="speaking"?{speaking_prompt:entry?.speaking?.prompt}:null;
+if(entry?.[skill])$("book-pack-status").textContent="Private study pack available for this test.";
+else $("book-pack-status").textContent="No imported content for this test; use the original PDF.";
+if(entry?.pages?.[skill])$("book-page").value=entry.pages[skill];
 let started=Number(draft.started)||0, finished=!!draft.finished, baseMinutes=Number(root.dataset.minutes);
 function minutes(){return task?(task.value==="1"?20:task.value==="2"?40:60):baseMinutes}
 function fieldKey(f){return f.dataset.question||f.name}
-fields.forEach(f=>{if(!f.value && typeof draft.fields?.[fieldKey(f)]==="string")f.value=draft.fields[fieldKey(f)]});
-if(notes)notes.value=draft.notes||"";if(keyBox)keyBox.value=draft.key||"";
+fields.forEach(f=>{
+ if(!f.value && typeof draft.fields?.[fieldKey(f)]==="string")f.value=draft.fields[fieldKey(f)];
+ if(!f.value && typeof defaults?.[fieldKey(f)]==="string")f.value=defaults[fieldKey(f)];
+});
+if(notes)notes.value=draft.notes||"";
+if(keyBox)keyBox.value=draft.key||entry?.[skill]?.key||"";
 function save(){
  try{
  localStorage.setItem(storage,JSON.stringify({fields:Object.fromEntries(fields.map(f=>[fieldKey(f),f.value])),notes:notes?.value||"",key:keyBox?.value||"",started,finished,task:task?.value}));
@@ -46,6 +56,7 @@ if(task){
  const syncTask=()=>{$("book-writing1").hidden=task.value==="2";$("book-writing2").hidden=task.value==="1";tick();save()};
  task.addEventListener("change",()=>{if(started&&!finished){task.value=draft.task||"both";return}draft.task=task.value;syncTask()});syncTask();
  if(started)task.disabled=true;
+ $("book-start").addEventListener("click",()=>{task.disabled=true});
  $("book-ai-form").addEventListener("submit",()=>{task.disabled=false;save()});
 }
 root.addEventListener("input",()=>{refresh();save()});refresh();tick();setInterval(tick,1000);
@@ -58,10 +69,31 @@ function goPage(){
  $("book-frame").src=url;$("book-frame").hidden=false;$("book-pdf-hint").hidden=true;
  $("book-pdf-open").href=url;$("book-pdf-open").hidden=false;
 }
-$("book-pdf").addEventListener("change",e=>{
- const f=e.target.files[0];if(!f)return;
- if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(f);goPage();
+function openPdf(f){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(f);goPage()}
+const pdfKey=root.dataset.pack+":"+book;
+function pdfDb(){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB)return reject(Error("Local PDF storage unavailable."));
+  const req=indexedDB.open("ielts-private-pdfs",1);
+  req.onupgradeneeded=()=>req.result.createObjectStore("pdfs");
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+ });
+}
+async function pdfStore(action,file){
+ const db=await pdfDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("pdfs",action==="get"?"readonly":"readwrite"), store=tx.objectStore("pdfs");
+  const req=action==="get"?store.get(pdfKey):action==="put"?store.put(file,pdfKey):store.delete(pdfKey);
+  let result;req.onsuccess=()=>{result=req.result};tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error)};
+ });
+}
+let userSelected=false;
+pdfStore("get").then(f=>{if(f&&!userSelected){openPdf(f);$("book-pdf-hint").textContent="Saved local PDF loaded."}}).catch(()=>{});
+$("book-pdf").addEventListener("change",async e=>{
+ const f=e.target.files[0];if(!f)return;userSelected=true;openPdf(f);
+ if($("book-remember-pdf").checked){try{await pdfStore("put",f)}catch(e){$("book-save-status").textContent="Could not remember PDF (storage limit); current PDF remains open."}}
 });
+$("book-forget-pdf").addEventListener("click",async()=>{try{await pdfStore("delete");$("book-save-status").textContent="Saved PDF removed. Open PDF remains available until you leave."}catch(e){$("book-save-status").textContent="Could not remove saved PDF."}});
 $("book-page-go").addEventListener("click",goPage);
 ["book-key-page","book-task2-page"].forEach(id=>$(id)?.addEventListener("click",()=>{if(simulation&&!finished&&id==="book-key-page"){alert("Finish the test before opening the answer key.");return}$("book-page").value=$(id).dataset.page;goPage()}));
 const player=$("book-player"), track=$("book-track");let audioUrls=[], played=new Set(), position=0, correcting=false;
@@ -70,18 +102,31 @@ function selectTrack(i){
 }
 if(player){
  $("book-audio").addEventListener("change",e=>{
+  if(simulation&&played.size)return;
   player.pause();audioUrls.forEach(URL.revokeObjectURL);played.clear();track.replaceChildren();
   const fs=[...e.target.files];audioUrls=fs.map(f=>URL.createObjectURL(f));
   fs.forEach((f,i)=>{const o=document.createElement("option");o.value=i;o.textContent=f.name;track.append(o)});
   if(fs.length)selectTrack(0);
  });
  track.addEventListener("change",()=>selectTrack(Number(track.value)));
- player.addEventListener("play",()=>{if(simulation&&(finished||played.has(track.value))){player.pause();return}if(simulation){track.disabled=true;if(!started)$("book-start").click()}});
+ $("book-audio-start")?.addEventListener("click",()=>{
+   if(finished||!audioUrls.length){$("book-audio-status").textContent="Select the correct recording first.";return}
+   player.play().catch(()=>{$("book-audio-status").textContent="This audio file could not be played."});
+ });
+ $("book-volume")?.addEventListener("input",e=>{player.volume=Number(e.target.value)});
+ player.addEventListener("play",()=>{
+  if(simulation&&(finished||played.has(track.value))){player.pause();return}
+  if(simulation){track.disabled=true;$("book-audio").disabled=true;$("book-audio-start").disabled=true;$("book-audio-status").textContent="Playing track "+(Number(track.value)+1)+" of "+audioUrls.length;if(!started)$("book-start").click()}
+ });
  player.addEventListener("timeupdate",()=>{if(!player.seeking&&!correcting)position=player.currentTime});
  player.addEventListener("seeking",()=>{if(simulation&&Math.abs(player.currentTime-position)>1){correcting=true;player.currentTime=position}});
  player.addEventListener("seeked",()=>{correcting=false});
  player.addEventListener("ratechange",()=>{if(simulation&&player.playbackRate!==1)player.playbackRate=1});
- player.addEventListener("ended",()=>{played.add(track.value);if(simulation&&!finished&&Number(track.value)+1<audioUrls.length){selectTrack(Number(track.value)+1);player.play().catch(()=>{})}});
+ player.addEventListener("ended",()=>{
+  played.add(track.value);
+  if(simulation&&!finished&&Number(track.value)+1<audioUrls.length){selectTrack(Number(track.value)+1);player.play().catch(()=>{$("book-audio-start").disabled=false;$("book-audio-status").textContent="Press Play to continue to the next track."})}
+  else if(simulation){$("book-audio-status").textContent="Recording finished."}
+ });
 }
 function normalize(v){
  return String(v||"").normalize("NFKC").toLowerCase().trim().replace(/not\s*given/g,"not given").replace(/\s+/g," ").replace(/[’‘]/g,"'");

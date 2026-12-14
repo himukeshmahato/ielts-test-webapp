@@ -8,21 +8,30 @@
   <button class="button button-small" type="button" id="book-start">Start timer</button>
   <a href="{% url 'books' %}">Library</a>
 </div>
-<div id="book-workspace" data-storage="{{ storage_key }}" data-skill="{{ skill }}" data-mode="{{ mode }}" data-minutes="{{ minutes }}" data-book="{{ book }}" data-test="{{ test_id }}">
+<div id="book-workspace" data-storage="{{ storage_key }}" data-pack="{{ pack_key }}" data-skill="{{ skill }}" data-mode="{{ mode }}" data-minutes="{{ minutes }}" data-book="{{ book }}" data-test="{{ test_id }}">
 <section class="card">
   <h2>Source materials</h2>
   <p class="muted">Choose the original PDF on your device. It is displayed locally, not uploaded. Page hints are available for the inspected editions of books 19 and 21.</p>
   <label>PDF <input type="file" id="book-pdf" accept="application/pdf,.pdf"></label>
+  <label><input type="checkbox" id="book-remember-pdf" checked> Remember this book locally on this browser</label>
+  <button type="button" id="book-forget-pdf" class="button button-small button-ghost">Forget saved PDF</button>
   <label>PDF page <input type="number" id="book-page" value="{{ page }}" min="1" max="3000" style="max-width:7rem"></label>
   <button type="button" id="book-page-go" class="button button-small">Go to page</button>
-  <button type="button" id="book-key-page" class="button button-small button-ghost" data-page="{{ key_page }}">Answer key page</button>
+  {% if skill == 'reading' or skill == 'listening' %}
+  {% if pages %}<button type="button" id="book-key-page" class="button button-small button-ghost" data-page="{{ key_page }}">Answer key page</button>{% endif %}
+  {% endif %}
   {% if pages.task2 %}<button type="button" class="button button-small button-ghost" id="book-task2-page" data-page="{{ pages.task2 }}">Task 2 page</button>{% endif %}
   <a id="book-pdf-open" target="_blank" rel="noopener noreferrer" hidden>Open PDF in another tab</a>
   {% if skill == "listening" %}
   <p>Use the corresponding audio from your authorized copy. Do not use audio belonging to another test.</p>
   <label>Listening audio (choose a full test or multiple ordered tracks) <input type="file" id="book-audio" accept="audio/*,.mp3,.m4a,.wav" multiple></label>
   <label>Track <select id="book-track"></select></label>
-  <audio id="book-player" controls preload="metadata" style="width:100%"></audio>
+  <audio id="book-player" {% if mode == 'practice' %}controls{% endif %} preload="metadata" style="width:100%"></audio>
+  {% if mode == 'simulation' %}
+  <button type="button" id="book-audio-start" class="button">Play recording once</button>
+  <label>Volume <input type="range" id="book-volume" min="0" max="1" step=".1" value="1"></label>
+  <p id="book-audio-status" role="status" class="muted">Select your audio tracks before starting.</p>
+  {% endif %}
   <p class="muted">Practice permits seeking and replay. Simulation plays the selected tracks in order once; use your PDF to follow questions.</p>
   <p><a href="https://www.cambridgeone.org/" target="_blank" rel="noopener noreferrer">Get book audio via Cambridge One</a> · <a href="https://www.cambridge.org/elt/insightielts/test.htm" target="_blank" rel="noopener noreferrer">Free official Cambridge sample MP3s (separate test)</a></p>
   {% endif %}
@@ -105,6 +114,7 @@
       <ul>{% for item in speaking_feedback.priority_fixes %}<li>{{ item }}</li>{% endfor %}</ul>
     {% endif %}
   {% endif %}
+  <p class="muted" id="book-pack-status"></p>
   <p class="muted" id="book-save-status" role="status">Drafts are stored in this browser, not shared between devices.</p>
   <button type="button" id="book-reset" class="button button-small button-ghost">Reset local draft</button>
   </section>

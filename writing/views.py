@@ -17,7 +17,7 @@ from . import marking, questions, skills
 from .diagrams import render_diagram
 from .forms import AIProviderForm, ProfileForm, RegisterForm
 from .middleware import pin_matches
-from .models import AIProvider, Attempt, UserSettings
+from .models import AIProvider, Attempt, FullTest, UserSettings
 
 User = get_user_model()
 
@@ -321,6 +321,10 @@ def exam_mock(request, mock_id):
     mock = questions.get_mock(mock_id)
     if mock is None:
         raise Http404("Mock test not found")
+    full = None
+    full_id = request.POST.get("full") or request.GET.get("full")
+    if full_id and str(full_id).isdigit():
+        full = FullTest.objects.filter(pk=full_id, user=request.user, test_id=mock_id).first()
     if request.method == "POST":
         return _handle_submit(
             request,
@@ -330,13 +334,15 @@ def exam_mock(request, mock_id):
             prompt_title=f"{mock['title']}: {mock['task1']['title']} / {mock['task2']['title']}",
             prompts={1: questions.prompt_for_ai(mock["task1"]),
                      2: questions.prompt_for_ai(mock["task2"])},
+            full=full,
         )
     return render(request, "writing/exam.html", {
         "heading": mock["title"],
         "test_type_label": "Academic" if mock["test_type"] == "academic" else "General Training",
         "tasks": [_task_context(1, mock["task1"]), _task_context(2, mock["task2"])],
         "duration_minutes": 60,
-        "draft_key": f"mock-{mock['id']}",
+        "full": full,
+        "draft_key": f"mock-{mock['id']}" + (f"-full-{full.pk}" if full else ""),
         "draft_meta": {
             "mode": Attempt.MOCK,
             "test_type": mock["test_type"],
@@ -464,7 +470,7 @@ def _run_marking(request, attempt, prompts):
     return True
 
 
-def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts):
+def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts, full=None):
     essay1 = request.POST.get("essay_task1", "").strip()
     essay2 = request.POST.get("essay_task2", "").strip()
     try:
@@ -500,6 +506,12 @@ def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts)
     # AI marking. If anything goes wrong the attempt is already saved,
     # so the student never loses their writing.
     _run_marking(request, attempt, prompts)
+    if full is not None:
+        full.writing = attempt
+        full.refresh_overall()
+        full.save()
+        from .skill_views import _next_full_step
+        return _next_full_step(full)
     return redirect("result", pk=attempt.pk)
 
 

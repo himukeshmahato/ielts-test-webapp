@@ -5,7 +5,7 @@ assessment uses the existing authenticated evaluation workflow.
 """
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseBadRequest
-from django.shortcuts import render, redirect
+from django.shortcuts import render
 from .models import Attempt
 from .views import _handle_submit, _marking_chain
 from . import marking, skills
@@ -15,8 +15,8 @@ from . import marking, skills
 PAGE_HINTS = {
     19: {
         1: (9, 15, 29, 30, 31, 119, 120),
-        2: (32, 38, 51, 52, 53, 121, 122),
-        3: (54, 60, 74, 75, 76, 123, 124),
+        2: (32, 39, 51, 52, 53, 121, 122),
+        3: (54, 61, 74, 75, 76, 123, 124),
         4: (77, 83, 95, 96, 97, 125, 126),
     },
     21: {
@@ -33,6 +33,7 @@ SKILLS = ("listening", "reading", "writing", "speaking")
 def books(request):
     return render(request, "writing/books.html", {
         "books": range(21, 0, -1), "tests": range(1, 5), "skills": SKILLS,
+        "pack_key": f"ielts-book-pack-v1:{request.user.pk}",
     })
 
 
@@ -43,7 +44,8 @@ def book_exam(request, book, test_id, skill):
     mode = request.GET.get("mode", "simulation")
     if mode not in ("simulation", "practice"):
         mode = "simulation"
-    title = f"Cambridge IELTS {book} / Test {test_id}"
+    printed_test = test_id + 4 if book == 12 else test_id
+    title = f"Cambridge IELTS {book} / Test {printed_test}"
     hint = PAGE_HINTS.get(book, {}).get(test_id)
     pages = dict(zip(("listening", "reading", "writing", "task2", "speaking",
                       "listening_key", "reading_key"), hint)) if hint else {}
@@ -55,6 +57,7 @@ def book_exam(request, book, test_id, skill):
         "minutes": {"listening": 30, "reading": 60, "writing": 60, "speaking": 14}[skill],
         "numbers": range(1, 41),
         "storage_key": f"ielts-books-v1:{request.user.pk}:{book}:{test_id}:{skill}:{mode}",
+        "pack_key": f"ielts-book-pack-v1:{request.user.pk}",
     }
     if request.method == "POST":
         if skill == "writing":

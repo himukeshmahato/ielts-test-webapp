@@ -16,6 +16,7 @@
 
 <form id="exam-form" method="post" action="">
   {% csrf_token %}
+  {% if full %}<input type="hidden" name="full" value="{{ full.pk }}">{% endif %}
   <input type="hidden" name="attempt_id" id="attempt-id" value="">
   <input type="hidden" name="time_used_seconds" id="time-used" value="0">
 
