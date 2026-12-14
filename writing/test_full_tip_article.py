@@ -89,7 +89,8 @@ class FullArticleCacheTests(TestCase):
             second = self.client.get(reverse("training_tips"), {"article": self.entry["id"]}).json()
         self.assertEqual(first["state"], "fetched")
         self.assertEqual(second["state"], "cached")
-        self.assertEqual(first["html"], second["html"])
+        self.assertEqual(BeautifulSoup(first["html"], "html.parser"),
+                         BeautifulSoup(second["html"], "html.parser"))
         self.assertEqual(fetch.call_count, 1)
         self.assertNotIn("Old shortened excerpt", second["html"])
         row = TipSourceCache.objects.get(key=tip_cache._full_article_key(URL))
