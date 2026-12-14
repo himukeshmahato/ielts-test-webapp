@@ -21,5 +21,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
+      - run: python manage.py collectstatic --noinput
       - run: python manage.py test writing.test_progress --verbosity 2
       - run: python manage.py check
