@@ -33,7 +33,7 @@
 </style>
 <section class="tip-reader" aria-labelledby="tips-heading">
   <h1 id="tips-heading">Tips &amp; Tricks</h1>
-  <p class="tip-intro">IELTS Online Tests · Original article titles and short source excerpts.</p>
+  <p class="tip-intro">IELTS Online Tests · Live source index and cached original excerpts.</p>
   <form class="tip-filters" method="get" action="{% url 'training_tips' %}">
     <label for="tip-skill">Category
       <select name="skill" id="tip-skill">
@@ -42,8 +42,8 @@
         {% endfor %}
       </select>
     </label>
-    <label class="tip-search" for="tip-query">Search articles
-      <input id="tip-query" type="search" name="q" value="{{ query }}" maxlength="160" placeholder="e.g. maps, subject verb agreement">
+    <label class="tip-search" for="tip-query">Search article titles
+      <input id="tip-query" type="search" name="q" value="{{ query }}" maxlength="160" placeholder="Search titles…">
     </label>
     <button type="submit" class="button button-small">Apply</button>
     <a href="{% url 'training_tips' %}" class="button button-small button-ghost">Clear</a>
@@ -56,18 +56,15 @@
     <details class="tip-article" name="tip-article" id="{{ article.id }}">
       <summary>{{ article.title }}</summary>
       <div class="tip-body">
-        {% if article.published %}<p class="tip-date">{{ article.published }}</p>{% endif %}
-        {% if article.excerpt %}
-        <p class="tip-excerpt-label">Original excerpt</p>
-        <p class="tip-excerpt">{{ article.excerpt }}{% if article.excerpt_truncated %}…{% endif %}</p>
-        {% endif %}
+        <p class="tip-excerpt" data-source-excerpt aria-live="polite" hidden></p>
+        <p class="tip-excerpt-label" data-source-status role="status"></p>
         <a class="tip-original-link" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Read full original article ↗</a>
       </div>
     </details>
     {% endfor %}
   </section>
   {% empty %}
-  <p class="tip-empty">No articles match. <a href="{% url 'training_tips' %}">Show all articles</a>.</p>
+  <p class="tip-empty">{% if total %}No articles match. <a href="{% url 'training_tips' %}">Show all articles</a>.{% else %}The publisher index is currently unavailable. No replacement articles are shown. <a href="https://ieltsonlinetests.com/ielts-tips" target="_blank" rel="noopener noreferrer">Open the original tips index</a>.{% endif %}</p>
   {% endfor %}
 </section>
 {% endblock %}
@@ -75,16 +72,40 @@
 <script>
 (function(){
   "use strict";
-  // Fallback for browsers that do not implement named details groups.
   var articles=Array.from(document.querySelectorAll(".tip-reader details.tip-article"));
+  function load(article){
+    if(article.dataset.loaded==="true"||article.dataset.loading==="true")return;
+    article.dataset.loading="true";
+    var status=article.querySelector("[data-source-status]");
+    var excerpt=article.querySelector("[data-source-excerpt]");
+    status.textContent="Loading original source excerpt…";
+    var url=new URL("{% url 'training_tips' %}",window.location.origin);
+    url.searchParams.set("preview",article.id);
+    fetch(url.href,{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}})
+      .then(function(response){if(!response.ok)throw Error("Source unavailable");return response.json();})
+      .then(function(data){
+        if(data.state!=="cached"&&data.state!=="fetched")throw Error("Source unavailable");
+        // Plain text only. Never interpret publisher HTML as executable markup.
+        excerpt.textContent=data.excerpt||"";
+        if(data.excerpt_truncated&&data.excerpt)excerpt.textContent+="…";
+        excerpt.hidden=!data.excerpt;
+        status.textContent=data.excerpt?"Original excerpt":"Read the full original article below.";
+        article.dataset.loaded="true";
+      }).catch(function(){
+        status.textContent="Original excerpt unavailable. Open the original article below.";
+      }).finally(function(){article.dataset.loading="false";});
+  }
   articles.forEach(function(article){
     article.addEventListener("toggle",function(){
-      if(article.open)articles.forEach(function(other){if(other!==article&&other.open)other.open=false;});
+      if(article.open){
+        articles.forEach(function(other){if(other!==article&&other.open)other.open=false;});
+        load(article);
+      }
     });
   });
   if(window.location.hash){
     var requested=document.getElementById(window.location.hash.slice(1));
-    if(requested&&articles.includes(requested))requested.open=true;
+    if(requested&&articles.includes(requested)){requested.open=true;load(requested);}
   }
 })();
 </script>
