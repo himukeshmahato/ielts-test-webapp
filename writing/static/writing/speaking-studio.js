@@ -21,7 +21,7 @@
   var savedDraft = null, state, running = false, lastTick = Date.now(), lastSaved = 0, busy = false;
   var screen = 'setup', submitted = false, micReady = false, micSampleURL = '', recordingKey = null;
   var promptBlocked = false, microphoneBlocked = false, launching = false, transcriptReceived = false, voices = [];
-  var calibration = null, calibrationPassed = false, activity = null, turnDetector = null, lastVadAt = 0, answerStartedAt = 0, noSpeechWarned = false, meterUnavailable = false, lastVadPaint = 0;
+  var calibration = null, calibrationPassed = false, noiseProfile = null, activity = null, turnDetector = null, lastVadAt = 0, answerStartedAt = 0, noSpeechWarned = false, meterUnavailable = false, lastVadPaint = 0;
   var support = {recording: false, transcription: false, storage: false, levels: false, vad: false};
   var synth = window.speechSynthesis;
   var speechSupported = !!(synth && window.SpeechSynthesisUtterance);
@@ -122,9 +122,9 @@
       progress.max=silenceLimit()*1000;
       progress.value=Math.min(progress.max,activity.quietMs);
     }
-    if(!activity.hasSpeech)vadStatus('Waiting',noSpeechWarned?'No clear speech yet. Speak clearly when ready, or use Finish answer.':'Waiting for you to begin speaking. No answer will be skipped because of initial silence.');
+    if(!activity.hasSpeech)vadStatus('Waiting',event.noise?'Background noise detected. Waiting for your voice.':noSpeechWarned?'No clear speech yet. Speak clearly when ready, or use Finish answer.':'Waiting for you to begin speaking. No answer will be skipped because of initial silence.');
     else if(activity.voice||activity.quietMs<200)vadStatus('Speaking','Speech detected — continue naturally.');
-    else vadStatus('Pause','Moving on in '+activity.remaining+'s. Resume speaking to reset the countdown.');
+    else vadStatus('Pause',(event.noise?'Background noise ignored. ':'')+'Moving on in '+activity.remaining+'s. Resume speaking to reset the countdown.');
   }
   function scopeKey() { return config.sessionKey + ':' + state.sessionId; }
   async function ensureRecorder() {
@@ -427,7 +427,7 @@
 
   async function checkMicrophone() {
     if (busy) return false;
-    busy = true; cancelSpeech(); stopPlayback(); el('mic-test').disabled = true; el('begin').disabled = true;
+    busy = true; calibrationPassed = false; noiseProfile = null; cancelSpeech(); stopPlayback(); el('mic-test').disabled = true; el('begin').disabled = true;
     if (window.IELTSSpeakingRecorder && window.IELTSSpeakingRecorder.prepareLevels) window.IELTSSpeakingRecorder.prepareLevels();
     try {
       await ensureRecorder();
@@ -436,9 +436,10 @@
       if (!sample) return false;
       micReady = true; microphoneBlocked = false;
       var check = sample.vad || {};
-      calibrationPassed = !check.failed && check.frames >= 150 && check.speechFrames >= 12 && check.quietVoice <= 38;
+      noiseProfile = check.profile || null;
+      calibrationPassed = !check.failed && check.frames >= 150 && check.speechFrames >= 12 && !!noiseProfile;
       calibration = null;
-      el('mic-status').textContent = calibrationPassed ? 'Microphone and WebRTC speech detection passed. Play the recording to confirm your voice is clear.' : check.frames < 150 ? 'Recording works, but continuous voice detection is unavailable. Retry or choose manual Finish controls.' : check.quietVoice > 38 ? 'Too much speech or background noise during the quiet check. Retry in a quiet place.' : 'Recording works, but no clear speech was detected. Retry: stay quiet for one second, then say a full sentence.';
+      el('mic-status').textContent = calibrationPassed ? 'Microphone and WebRTC speech detection passed. Background noise calibrated. Play the recording to confirm your voice is clear.' : check.frames < 150 || !noiseProfile ? 'Recording works, but continuous voice detection is unavailable. Retry or choose manual Finish controls.' : 'Your voice was not clearly distinguishable from the background. Retry: stay quiet for one second, then speak at your normal volume close to the microphone.';
       if (sample.blob) {
         if (micSampleURL) URL.revokeObjectURL(micSampleURL);
         micSampleURL = URL.createObjectURL(sample.blob);
@@ -585,7 +586,7 @@
       if (!state.typed) {
         await ensureRecorder();
         recordingKey = q.key; transcriptReceived = false;
-        var result = await recorder.start(q.key, {transcription: transcribe.checked, language: 'en-GB', vad: state.handsFree});
+        var result = await recorder.start(q.key, {transcription: transcribe.checked, language: 'en-GB', vad: state.handsFree, noiseProfile: noiseProfile});
         if (token !== generation || !result) { recordingKey = null; return; }
         // A fresh take replaces its transcript. The recorder preserves the
         // previous audio until a valid new clip is available.
