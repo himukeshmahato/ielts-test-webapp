@@ -58,6 +58,7 @@
       <div class="tip-body">
         <p class="tip-excerpt" data-source-excerpt aria-live="polite" hidden></p>
         <p class="tip-excerpt-label" data-source-status role="status"></p>
+        <button type="button" class="button button-small button-ghost" data-source-retry hidden>Retry preview</button>
         <a class="tip-original-link" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Read full original article ↗</a>
       </div>
     </details>
@@ -78,12 +79,15 @@
     article.dataset.loading="true";
     var status=article.querySelector("[data-source-status]");
     var excerpt=article.querySelector("[data-source-excerpt]");
+    var retry=article.querySelector("[data-source-retry]");
+    retry.hidden=true;
     status.textContent="Loading original source excerpt…";
     var url=new URL("{% url 'training_tips' %}",window.location.origin);
     url.searchParams.set("preview",article.id);
     fetch(url.href,{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}})
       .then(function(response){if(!response.ok)throw Error("Source unavailable");return response.json();})
       .then(function(data){
+        if(data.state==="retry"){status.textContent="Source preview is being fetched or is temporarily delayed. Try again shortly.";retry.hidden=false;return;}
         if(data.state!=="cached"&&data.state!=="fetched")throw Error("Source unavailable");
         // Plain text only. Never interpret publisher HTML as executable markup.
         excerpt.textContent=data.excerpt||"";
@@ -92,10 +96,12 @@
         status.textContent=data.excerpt?"Original excerpt":"Read the full original article below.";
         article.dataset.loaded="true";
       }).catch(function(){
-        status.textContent="Original excerpt unavailable. Open the original article below.";
+        status.textContent="The publisher preview could not be loaded. Retry or open the source article.";
+        retry.hidden=false;
       }).finally(function(){article.dataset.loading="false";});
   }
   articles.forEach(function(article){
+    article.querySelector("[data-source-retry]").addEventListener("click",function(){load(article);});
     article.addEventListener("toggle",function(){
       if(article.open){
         articles.forEach(function(other){if(other!==article&&other.open)other.open=false;});
