@@ -130,7 +130,8 @@ def get_excerpt(entry):
             and "excerpt" in payload):
         return {"state": "cached", "excerpt": payload["excerpt"],
                 "excerpt_truncated": bool(payload.get("excerpt_truncated")),
-                "structure": payload.get("structure", {})}
+                "structure": payload.get("structure", {}),
+                "table_preview": payload.get("table_preview", [])}
     if not _claim(row):
         return _legacy_excerpt(entry) or {"state": "retry", "retry_after": 5}
     try:
