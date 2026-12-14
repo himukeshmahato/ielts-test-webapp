@@ -449,8 +449,40 @@
     finally { calibration = null; busy = false; el('mic-test').disabled = !support.recording; el('begin').disabled = launching; }
   }
 
+  var selectionForm = document.getElementById('speaking-selection-form');
+  function chosenParts() {
+    return selectionForm ? Array.from(selectionForm.querySelectorAll('input[name="parts"]:checked')).map(function (box) { return Number(box.value); }) : Flow.parts(config);
+  }
+  function selectionPending() {
+    if (!selectionForm) return false;
+    return JSON.stringify(chosenParts()) !== JSON.stringify(Flow.parts(config)) ||
+      document.getElementById('speaking-mode-choice').value !== config.mode;
+  }
+  function selectionStatus() {
+    if (!selectionForm) return;
+    var count = chosenParts().length, status = el('selection-status');
+    status.hidden = count > 0 && !selectionPending();
+    status.textContent = !count ? 'Select at least one part.' : selectionPending() ? 'Apply your selection before beginning.' : '';
+    el('apply-selection').disabled = !count;
+  }
+  function requireAppliedSelection() {
+    if (!selectionPending()) return true;
+    selectionStatus();
+    notify(chosenParts().length ? 'Apply your new part selection before beginning or resuming.' : 'Select at least one speaking part.', true);
+    if (chosenParts().length) el('apply-selection').focus();
+    else selectionForm.querySelector('input[name="parts"]').focus();
+    return false;
+  }
+  if (selectionForm) {
+    selectionForm.addEventListener('change', selectionStatus);
+    selectionForm.addEventListener('submit', function (event) {
+      if (!chosenParts().length) { event.preventDefault(); selectionStatus(); }
+    });
+    selectionStatus();
+  }
+
   async function begin(useSaved) {
-    if (busy || launching) return;
+    if (busy || launching || !requireAppliedSelection()) return;
     launching = true; el('begin').disabled = true; el('resume-button').disabled = true;
     if (window.IELTSSpeakingRecorder && window.IELTSSpeakingRecorder.prepareLevels) window.IELTSSpeakingRecorder.prepareLevels();
     try {
@@ -750,7 +782,7 @@
   });
   el('begin').addEventListener('click', function () { begin(false); });
   el('resume-button').addEventListener('click', function () { begin(true); });
-  el('review-saved').addEventListener('click', async function () { await ensureRecorder(); await showReview(); });
+  el('review-saved').addEventListener('click', async function () { if (!requireAppliedSelection()) return; await ensureRecorder(); await showReview(); });
   el('use-typed').addEventListener('click', async function () {
     if (busy || state.phase !== 'paused') return;
     typed.checked = true; state.typed = true; microphoneBlocked = false;
