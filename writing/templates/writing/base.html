@@ -18,6 +18,29 @@
       document.documentElement.dataset.theme = dark ? "dark" : "light";
     })();
   </script>
+  <style>
+    .topbar nav{overflow:visible;flex-wrap:wrap}
+    .studio-nav-menu{position:relative;margin:0}
+    .studio-nav-menu>summary{display:flex;align-items:center;gap:.42rem;list-style:none;cursor:pointer;padding:.42rem 0;color:var(--muted);font-size:.95rem;white-space:nowrap}
+    .studio-nav-menu>summary::-webkit-details-marker{display:none}
+    .studio-nav-menu>summary::after{content:"";width:.43em;height:.43em;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-.18em}
+    .studio-nav-menu[open]>summary{color:var(--ink)}
+    .studio-nav-menu[open]>summary::after{transform:rotate(225deg);margin-top:.22em}
+    .studio-nav-menu>summary:focus-visible,.studio-nav-dropdown a:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+    .studio-nav-dropdown{position:absolute;z-index:30;top:calc(100% + 5px);left:0;width:max-content;min-width:205px;max-width:min(310px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px #0002;padding:6px}
+    .studio-nav-menu:not([open])>.studio-nav-dropdown{display:none}
+    .topbar nav .studio-nav-dropdown a{display:block;color:var(--ink);padding:8px 12px;font-size:.88rem;border-radius:5px;white-space:normal;line-height:1.45}
+    .topbar nav .studio-nav-dropdown a:hover,.topbar nav .studio-nav-dropdown a:focus-visible{background:var(--bg);color:var(--blue)}
+    .studio-nav-separator{height:1px;background:var(--border);margin:5px 6px}
+    .studio-nav-menu:nth-last-of-type(1) .studio-nav-dropdown{left:auto;right:0}
+    @media(max-width:720px){
+      .topbar nav{overflow:visible;flex-wrap:wrap;gap:0 14px}
+      .studio-nav-menu>summary{min-height:42px}
+      .studio-nav-menu[open]{position:static}
+      .studio-nav-menu[open]>.studio-nav-dropdown{left:12px;right:12px;top:calc(100% - 2px);width:auto;min-width:0;max-width:none;max-height:65vh}
+      .topbar nav .studio-nav-dropdown a{padding:10px 12px}
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -25,11 +48,55 @@
     <nav>
       {% if user.is_authenticated %}
         <a href="{% url 'dashboard' %}">Dashboard</a>
-        <a href="{% url 'library' %}">Exam library</a>
-        <a href="{% url 'books' %}">Practice books</a>
-        <a href="{% url 'training' %}">Skills training</a>
-        <a href="{% url 'training_tips' %}">Tips &amp; resources</a>
-        <a href="{% url 'history' %}">History</a>
+        <details class="studio-nav-menu">
+          <summary>Exam library</summary>
+          <div class="studio-nav-dropdown">
+            <a href="{% url 'library' %}">All practice books</a>
+            <a href="{% url 'library' %}?skill=listening">Listening tests</a>
+            <a href="{% url 'library' %}?skill=reading">Reading tests</a>
+            <a href="{% url 'library' %}?skill=writing">Writing tests</a>
+            <a href="{% url 'library' %}?skill=speaking">Speaking tests</a>
+            <div class="studio-nav-separator"></div>
+            <a href="{% url 'practice_list' %}">Individual writing tasks</a>
+            <a href="{% url 'mock_list' %}">Earlier writing mocks / General Training</a>
+            <a href="{% url 'library' %}?collection=legacy">Earlier four-skill tests</a>
+            <a href="{% url 'private_books' %}">Private files</a>
+          </div>
+        </details>
+        <details class="studio-nav-menu">
+          <summary>Skills training</summary>
+          <div class="studio-nav-dropdown">
+            <a href="{% url 'training' %}">All training lessons</a>
+            <a href="{% url 'training' %}?skill=Listening">Listening practice</a>
+            <a href="{% url 'training' %}?skill=Reading">Reading practice</a>
+            <a href="{% url 'training' %}?skill=Writing">Writing practice</a>
+            <a href="{% url 'training' %}?skill=Speaking">Speaking practice</a>
+            <a href="{% url 'training' %}?skill=Grammar">Grammar exercises</a>
+            <a href="{% url 'training' %}?skill=Vocabulary">Vocabulary exercises</a>
+          </div>
+        </details>
+        <details class="studio-nav-menu">
+          <summary>Tips &amp; Tricks</summary>
+          <div class="studio-nav-dropdown">
+            <a href="{% url 'training_tips' %}">All tips &amp; tricks</a>
+            <a href="{% url 'training_tips' %}?skill=Listening">Listening tips</a>
+            <a href="{% url 'training_tips' %}?skill=Reading">Reading tips</a>
+            <a href="{% url 'training_tips' %}?skill=Speaking">Speaking tips</a>
+            <a href="{% url 'training_tips' %}?skill=Writing">Writing tips</a>
+            <a href="{% url 'training_tips' %}?skill=Grammar">IELTS grammar</a>
+            <a href="{% url 'training_tips' %}?skill=Vocabulary">IELTS vocabulary</a>
+          </div>
+        </details>
+        <details class="studio-nav-menu">
+          <summary>History</summary>
+          <div class="studio-nav-dropdown">
+            <a href="{% url 'history' %}">All saved attempts</a>
+            <a href="{% url 'history' %}?skill=listening">Listening history</a>
+            <a href="{% url 'history' %}?skill=reading">Reading history</a>
+            <a href="{% url 'history' %}?skill=writing">Writing history</a>
+            <a href="{% url 'history' %}?skill=speaking">Speaking history</a>
+          </div>
+        </details>
       {% else %}
         <a href="{% url 'login' %}">Log in</a>
         <a class="button button-small" href="{% url 'register' %}">Create account</a>
@@ -192,6 +259,32 @@
       }
     }
   })();
+  </script>
+  <script>
+    (function(){
+      "use strict";
+      var menus=Array.from(document.querySelectorAll(".studio-nav-menu"));
+      function close(menu,focus){menu.open=false;if(focus)menu.querySelector("summary").focus();}
+      menus.forEach(function(menu){
+        menu.addEventListener("toggle",function(){
+          if(!menu.open)return;
+          menus.forEach(function(other){if(other!==menu&&other.open)close(other,false);});
+          var profile=document.getElementById("profile-dropdown"),profileButton=document.getElementById("profile-button");
+          if(profile&&!profile.hidden){profile.hidden=true;if(profileButton)profileButton.setAttribute("aria-expanded","false");}
+          var panel=menu.querySelector(".studio-nav-dropdown");
+          if(!panel||window.innerWidth<=720)return;
+          panel.style.left="";panel.style.right="";
+          var bounds=panel.getBoundingClientRect();
+          if(bounds.right>window.innerWidth-8){panel.style.left="auto";panel.style.right="0";}
+          if(panel.getBoundingClientRect().left<8){panel.style.right="auto";panel.style.left="0";}
+        });
+        menu.addEventListener("keydown",function(event){
+          if(event.key==="Escape"&&menu.open){event.preventDefault();close(menu,true);}
+          else if(event.key==="ArrowDown"&&event.target===menu.querySelector("summary")){event.preventDefault();menu.open=true;var link=menu.querySelector("a");if(link)link.focus();}
+        });
+      });
+      document.addEventListener("click",function(event){menus.forEach(function(menu){if(menu.open&&!menu.contains(event.target))close(menu,false);});});
+    })();
   </script>
   {% block scripts %}{% endblock %}
 </body>
