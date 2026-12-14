@@ -44,6 +44,9 @@
           {% if card.skill == 'writing' %}
             <a class="button" style="background:{{ card.color }}" href="{{ card.url }}">Take both tasks</a>
             <p class="practice-sub-links"><a href="{{ card.task1_url }}">Task 1 only</a><a href="{{ card.task2_url }}">Task 2 only</a></p>
+          {% elif card.skill == 'speaking' %}
+            <button type="button" class="button practice-options" style="background:{{ card.color }}" data-start-test data-skill="{{ card.skill }}" data-url="{{ card.url }}" data-parts="{{ card.parts }}" data-title="{{ collection.title }} · {{ card.label }}">Choose speaking parts</button>
+            <a class="button button-ghost" href="{{ card.url }}?mode=practice&amp;parts=1,2,3">All three parts · practice</a>
           {% else %}
             <a class="button" style="background:{{ card.color }}" href="{{ card.url }}?mode=practice">Start practice</a>
             <button type="button" class="button button-ghost practice-options" data-start-test data-skill="{{ card.skill }}" data-url="{{ card.url }}" data-parts="{{ card.parts }}" data-title="{{ collection.title }} · {{ card.label }}">Timed test / choose parts</button>
