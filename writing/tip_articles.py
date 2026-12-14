@@ -1,8 +1,7 @@
-"""Source-only article directory for IELTS Online Tests.
+"""IELTS Online Tests source directory: exact headings and brief quotations.
 
-Titles and destinations were checked against the publisher's pages on
-2026-12-14. Optional excerpts are short verbatim passages, not generated
-advice. Full articles stay on the publisher's website.
+The full publisher articles are linked, not republished. No generated tips,
+examples, paraphrases or external page HTML are stored in this catalog.
 """
 import json
 
@@ -72,8 +71,9 @@ ARTICLES = json.loads(r'''[
       "Reading",
       "Vocabulary"
     ],
-    "excerpt": "",
-    "verified_on": "2026-12-14"
+    "excerpt": "You can even draw something so that it can make you better memorize the new word.",
+    "verified_on": "2026-12-14",
+    "published": "September 22, 2020"
   },
   {
     "id": "tip-07",
@@ -83,7 +83,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Reading"
     ],
-    "excerpt": "",
+    "excerpt": "If the fact you are given is clearly in the reading it is True",
     "verified_on": "2026-12-14"
   },
   {
@@ -94,7 +94,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Reading"
     ],
-    "excerpt": "",
+    "excerpt": "While solving this type of questions, the candidate should keep three C’s in mind.",
     "verified_on": "2026-12-14"
   },
   {
@@ -105,7 +105,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Reading"
     ],
-    "excerpt": "",
+    "excerpt": "You not only have to know lots of vocabulary but you have to know lots of synonyms",
     "verified_on": "2026-12-14"
   },
   {
@@ -150,7 +150,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Writing"
     ],
-    "excerpt": "",
+    "excerpt": "Step 3: Compare and Contrast to Find Important Highlights",
     "verified_on": "2026-12-14"
   },
   {
@@ -161,7 +161,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Writing"
     ],
-    "excerpt": "",
+    "excerpt": "Map: Read labels/check sites",
     "verified_on": "2026-12-14"
   },
   {
@@ -172,8 +172,9 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Speaking"
     ],
-    "excerpt": "The IELTS Speaking test assesses your spoken English skills through a structured interview format comprising three parts:",
-    "verified_on": "2026-12-14"
+    "excerpt": "The IELTS Speaking test assesses your spoken English skills through a structured interview format",
+    "verified_on": "2026-12-14",
+    "excerpt_truncated": true
   },
   {
     "id": "tip-16",
@@ -195,7 +196,7 @@ ARTICLES = json.loads(r'''[
       "Vocabulary",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "A rare opportunity\nA once-in-a-lifetime chance",
     "verified_on": "2026-12-14"
   },
   {
@@ -207,7 +208,7 @@ ARTICLES = json.loads(r'''[
       "Vocabulary",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "Travel plan\nItinerary",
     "verified_on": "2026-12-14"
   },
   {
@@ -247,7 +248,7 @@ ARTICLES = json.loads(r'''[
       "Writing",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "team, family, flock, herd, crowd, committee.",
     "verified_on": "2026-12-14"
   },
   {
@@ -271,7 +272,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Listening"
     ],
-    "excerpt": "",
+    "excerpt": "GO THROUGH ALL THE QUESTIONS",
     "verified_on": "2026-12-14"
   },
   {
@@ -294,8 +295,9 @@ ARTICLES = json.loads(r'''[
       "Listening",
       "Vocabulary"
     ],
-    "excerpt": "",
-    "verified_on": "2026-12-14"
+    "excerpt": "Knowing what kind of vocabulary to expect in IELTS listening can greatly improve your performance in the actual",
+    "verified_on": "2026-12-14",
+    "excerpt_truncated": true
   },
   {
     "id": "tip-26",
@@ -305,7 +307,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Listening"
     ],
-    "excerpt": "",
+    "excerpt": "if there is a double number, we say “double 7”",
     "verified_on": "2026-12-14"
   },
   {
@@ -317,7 +319,7 @@ ARTICLES = json.loads(r'''[
       "Reading",
       "Vocabulary"
     ],
-    "excerpt": "",
+    "excerpt": "Below is 110 common IELTS Words.",
     "verified_on": "2026-12-14"
   },
   {
@@ -361,7 +363,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Reading"
     ],
-    "excerpt": "",
+    "excerpt": "In this kind of question you are asked to match statements to paragraphs in the reading text.",
     "verified_on": "2026-12-14"
   },
   {
@@ -372,7 +374,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Reading"
     ],
-    "excerpt": "",
+    "excerpt": "Understand Question Well to Relate with Passage",
     "verified_on": "2026-12-14"
   },
   {
@@ -383,7 +385,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Reading"
     ],
-    "excerpt": "",
+    "excerpt": "TIP #2: Skimming through the title/heading, subheadings and illustrations",
     "verified_on": "2026-12-14"
   },
   {
@@ -394,7 +396,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Writing"
     ],
-    "excerpt": "",
+    "excerpt": "Don't attempt to describe every detail.",
     "verified_on": "2026-12-14"
   },
   {
@@ -407,7 +409,7 @@ ARTICLES = json.loads(r'''[
       "Grammar",
       "Vocabulary"
     ],
-    "excerpt": "",
+    "excerpt": "Embarasment – Incorrect\nEmbarrassment – Correct",
     "verified_on": "2026-12-14"
   },
   {
@@ -431,7 +433,7 @@ ARTICLES = json.loads(r'''[
       "Writing",
       "Grammar"
     ],
-    "excerpt": "",
+    "excerpt": "While you must write at least 250 words, you should also not write excessively.",
     "verified_on": "2026-12-14"
   },
   {
@@ -442,7 +444,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "Always speak directly to the Examiner, not to the recording equipment.",
     "verified_on": "2026-12-14"
   },
   {
@@ -454,7 +456,7 @@ ARTICLES = json.loads(r'''[
       "Vocabulary",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "The garden near my house is pretty spacious.",
     "verified_on": "2026-12-14"
   },
   {
@@ -466,7 +468,7 @@ ARTICLES = json.loads(r'''[
       "Vocabulary",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "Swimming is good for my physical and mental fitness.",
     "verified_on": "2026-12-14"
   },
   {
@@ -478,7 +480,7 @@ ARTICLES = json.loads(r'''[
       "Vocabulary",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "I couldn't go shopping frequently due to my tight budget.",
     "verified_on": "2026-12-14"
   },
   {
@@ -490,7 +492,7 @@ ARTICLES = json.loads(r'''[
       "Vocabulary",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "I really admire his strong-mindedness.",
     "verified_on": "2026-12-14"
   },
   {
@@ -501,7 +503,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "The trip took place a couple of years ago when I traveled to Kyoto, Japan.",
     "verified_on": "2026-12-14"
   },
   {
@@ -512,7 +514,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "Fitness plays a vital role in maintaining a healthy lifestyle and preventing various health issues.",
     "verified_on": "2026-12-14"
   },
   {
@@ -523,7 +525,7 @@ ARTICLES = json.loads(r'''[
     "tags": [
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "Describe a situation where you had to manage both work and academic commitments.",
     "verified_on": "2026-12-14"
   },
   {
@@ -537,7 +539,7 @@ ARTICLES = json.loads(r'''[
       "Writing",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "In open compounds, the words maintain their individual identity while functioning together to convey a specific meaning.",
     "verified_on": "2026-12-14"
   },
   {
@@ -551,7 +553,7 @@ ARTICLES = json.loads(r'''[
       "Writing",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "Hyphenated compound nouns are created by linking two or more words with hyphens (-) to form a single term.",
     "verified_on": "2026-12-14"
   },
   {
@@ -565,7 +567,7 @@ ARTICLES = json.loads(r'''[
       "Writing",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "The words are merged, creating a single word.",
     "verified_on": "2026-12-14"
   },
   {
@@ -578,7 +580,7 @@ ARTICLES = json.loads(r'''[
       "Writing",
       "Speaking"
     ],
-    "excerpt": "",
+    "excerpt": "Most nouns form their plural by adding \"-s\" to the singular form.",
     "verified_on": "2026-12-14"
   },
   {
