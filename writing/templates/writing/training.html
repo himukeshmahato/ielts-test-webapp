@@ -1,0 +1,397 @@
+{% extends "writing/base.html" %}
+{% block title %}{% if tips_page %}Tips &amp; resources{% else %}Skills Training{% endif %} - IELTS{% endblock %}
+{% block content %}
+<style>
+#training-hub{max-width:1180px;margin:auto}
+#training-hub [hidden]{display:none!important}
+.th-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.th-hero h1{font-size:clamp(1.65rem,3vw,2.4rem)}
+.th-kicker{font-size:.78rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.th-toolbar,.th-nav,.th-actions,.th-filters{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.th-nav{margin:14px 0}
+.th-nav a,.th-tag{border:1px solid #94a3b8;border-radius:999px;padding:7px 12px;text-decoration:none;color:inherit;font-size:.9rem}
+.th-nav a[aria-current="page"]{background:#1d4ed8;color:white;border-color:#1d4ed8}
+.th-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:13px}
+.th-module{display:flex;flex-direction:column;gap:8px;margin:0}
+.th-module h3{margin:0;font-size:1.03rem}
+.th-module .button{margin-top:auto;align-self:flex-start}
+.th-module p{margin:0;line-height:1.45}
+.th-module .th-progress{min-height:1.2em;font-size:.83rem}
+.th-layout{display:grid;grid-template-columns:minmax(195px,1fr) minmax(0,3.1fr);gap:17px;align-items:start}
+.th-sidebar{position:sticky;top:12px;max-height:80vh;overflow:auto}
+.th-sidebar a{display:block;padding:9px 5px;border-bottom:1px solid #94a3b844;text-decoration:none}
+.th-sidebar a[aria-current="page"]{font-weight:700;border-left:3px solid #2563eb;padding-left:10px}
+.th-item{border-top:1px solid #94a3b855;padding:16px 0}
+.th-item p{margin:0 0 8px}
+.th-item label{display:block;margin:5px 0}
+.th-item select,.th-item input[type=text]{width:100%;max-width:550px}
+.th-result{margin-top:8px;font-size:.94rem;line-height:1.5}
+.th-correct{color:#15803d;font-weight:600}
+.th-wrong{color:#b45309;font-weight:600}
+[data-theme="dark"] .th-correct{color:#86efac}
+[data-theme="dark"] .th-wrong{color:#fcd34d}
+.th-context{white-space:pre-line;line-height:1.7}
+.th-passage{max-height:500px;overflow:auto;padding-right:10px;line-height:1.75}
+.th-passage p{margin:0 0 14px}
+.th-quiz-head{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.th-quiz-head progress{width:150px;accent-color:#2563eb}
+.th-answerbox{width:100%;box-sizing:border-box}
+.th-clock{font-variant-numeric:tabular-nums;font-size:1.45rem;font-weight:700}
+.th-svg{max-width:100%;height:auto;background:#fff;color:#111827;border-radius:8px}
+.th-audio{padding:12px;border:1px solid #94a3b8;border-radius:8px;margin:12px 0}
+.th-audio details{margin:12px 0 0}
+.th-audio select{max-width:170px}
+.th-links{max-height:360px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:8px}
+.th-links a{border:1px solid #94a3b8;border-radius:8px;padding:10px;text-decoration:none;color:inherit}
+.th-links a:hover{border-color:#2563eb}
+.th-reader iframe{width:100%;height:75vh;border:1px solid #94a3b8;border-radius:8px;background:white}
+.th-reader p{line-height:1.55}
+.th-search{min-width:220px;flex:1}
+.th-scoreline{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.th-small{font-size:.88rem}
+@media(max-width:800px){.th-layout{grid-template-columns:1fr}.th-sidebar{position:static;max-height:220px}.th-hero{align-items:flex-start}.th-filters label{display:block}.th-passage{max-height:380px}}
+</style>
+<div id="training-hub">
+  <section class="card th-hero">
+    <div>
+      <p class="th-kicker">IELTS Practice Studio · Learning centre</p>
+      <h1>{% if tips_page %}Tips, strategies &amp; resources{% else %}Train each IELTS skill{% endif %}</h1>
+      {% if tips_page %}
+      <p>Learn a technique, practise it immediately, or open the original IELTS Online Tests advice and examples.</p>
+      {% else %}
+      <p>Short, targeted lessons for question types, exam techniques, writing, speaking, grammar and vocabulary.</p>
+      <p><strong>{{ total }} lessons · {{ question_total }} original starter questions</strong> · plus question-type practice from your 80 existing tests</p>
+      {% endif %}
+      <p id="th-progress-summary" class="muted" role="status"></p>
+    </div>
+    <div class="th-actions">
+      <a class="button{% if not tips_page %} button-ghost{% endif %}" href="{% url 'training' %}">Skills training</a>
+      <a class="button{% if tips_page %} button-ghost{% endif %}" href="{% url 'training_tips' %}">Tips &amp; resources</a>
+      <a class="button button-ghost" href="{% url 'library' %}">Full exam library</a>
+    </div>
+  </section>
+  <nav class="th-nav" aria-label="Training categories">
+    <a href="{% if tips_page %}{% url 'training_tips' %}{% else %}{% url 'training' %}{% endif %}" {% if skill == "All" %}aria-current="page"{% endif %}>All skills</a>
+    {% for name in skills %}
+    <a href="{% if tips_page %}{% url 'training_tips' %}{% else %}{% url 'training' %}{% endif %}?skill={{ name|urlencode }}" {% if skill == name %}aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if tips_page %}
+  <section class="card th-reader">
+    <h2>IELTS Online Tests · source library</h2>
+    <p>These links open the publisher's original pages. The optional embedded reader loads them directly from the external site, rather than copying the articles. The publisher may block embedded browsing, and certain pages may require an account or payment.</p>
+    <div class="th-grid">
+    {% for resource in resources %}
+      <article class="card th-module">
+        <span class="th-kicker">{{ resource.skill }}</span>
+        <h3>{{ resource.title }}</h3>
+        <p class="muted">{{ resource.note }}</p>
+        <div class="th-actions">
+          <button type="button" class="button button-ghost th-load-source" data-url="{{ resource.url }}" data-title="{{ resource.title }}">View here</button>
+          <a href="{{ resource.url }}" target="_blank" rel="noopener noreferrer">Open original ↗</a>
+        </div>
+      </article>
+    {% endfor %}
+    </div>
+    <section id="th-embedded" hidden>
+      <div class="th-quiz-head">
+        <h3 id="th-source-title">External resource</h3>
+        <div class="th-actions"><a id="th-source-link" target="_blank" rel="noopener noreferrer">Open original page ↗</a><button type="button" class="button button-ghost" id="th-close-source">Close reader</button></div>
+      </div>
+      <p class="muted">If the reader is blank, refused to connect, or asks you to sign in, use Open original page. Browser security settings are respected. Avoid entering account details into an embedded page.</p>
+      <iframe title="IELTS Online Tests original resource" id="th-source-frame" src="about:blank" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+    </section>
+  </section>
+  <section class="card">
+    <h2>Technique library</h2>
+    <p class="muted">Original study notes paired with short exercises. Use the category tabs to focus.</p>
+    <div class="th-grid">
+    {% for lesson in lessons %}
+      <article class="card th-module"><span class="th-kicker">{{ lesson.skill }}</span><h3>{{ lesson.title }}</h3><p>{{ lesson.tip }}</p><a class="button button-ghost" href="{% url 'training' %}?module={{ lesson.id }}">Practise technique</a></article>
+    {% endfor %}
+    </div>
+  </section>
+  {% elif module %}
+  <div class="th-layout">
+    <aside class="card th-sidebar">
+      <h2>{{ skill }} lessons</h2>
+      {% for lesson in lessons %}
+      <a href="{% url 'training' %}?module={{ lesson.id }}&amp;book={{ book }}&amp;test={{ number }}" {% if lesson.id == module.id %}aria-current="page"{% endif %}>{{ lesson.title }}</a>
+      {% endfor %}
+    </aside>
+    <div>
+      <section class="card">
+        <p class="th-kicker">{{ module.skill }} · Focused drill</p>
+        <h2>{{ module.title }}</h2>
+        <p><strong>Strategy:</strong> {{ module.tip }}</p>
+        <p><a href="{% url 'training_tips' %}?skill={{ module.skill }}">More tips and original source articles ↗</a></p>
+        {% if module.context %}<div class="th-context">{{ module.context }}</div>{% endif %}
+        {% if module.diagram == "map" %}
+        <figure>
+          <svg class="th-svg" viewBox="0 0 420 285" width="420" role="img" aria-label="North up. Entrance south, path north, A hall northwest, B northeast, C southwest, D southeast.">
+            <rect x="10" y="10" width="400" height="260" rx="12" fill="#f0fdf4" stroke="#94a3b8"/>
+            <path d="M210 260 V24" stroke="#94a3b8" stroke-width="21" stroke-linecap="round"/>
+            <g fill="#dbeafe" stroke="#475569"><rect x="44" y="45" width="129" height="72" rx="7"/><rect x="247" y="45" width="129" height="72" rx="7"/><rect x="44" y="151" width="129" height="72" rx="7"/><rect x="247" y="151" width="129" height="72" rx="7"/></g>
+            <g font-size="17" font-family="sans-serif" fill="#172554" text-anchor="middle"><text x="108" y="85">A · Hall</text><text x="312" y="85">B</text><text x="108" y="191">C</text><text x="312" y="191">D</text><text x="210" y="278" font-size="12">South entrance</text><text x="392" y="32">N ↑</text></g>
+          </svg>
+          <figcaption class="muted">North is at the top. Use the audio to identify B, C and D.</figcaption>
+        </figure>
+        {% elif module.diagram == "flow" or module.diagram == "seed" %}
+        <figure>
+          <svg class="th-svg" viewBox="0 0 660 112" width="660" role="img" aria-label="{% if module.id == 'w-process' %}Washing, cutting, drying, packaging{% else %}Three ordered steps with gaps{% endif %}">
+            {% if module.id == "w-process" %}
+            <g fill="#e0f2fe" stroke="#64748b"><rect x="5" y="22" width="135" height="64" rx="8"/><rect x="175" y="22" width="135" height="64" rx="8"/><rect x="345" y="22" width="135" height="64" rx="8"/><rect x="515" y="22" width="135" height="64" rx="8"/></g>
+            <g fill="#0f172a" text-anchor="middle" font-size="17"><text x="72" y="60">Washing</text><text x="242" y="60">Cutting</text><text x="412" y="60">Drying</text><text x="582" y="60">Packaging</text><text x="157" y="60">→</text><text x="327" y="60">→</text><text x="497" y="60">→</text></g>
+            {% else %}
+            <g fill="#e0f2fe" stroke="#64748b"><rect x="5" y="15" width="195" height="80" rx="8"/><rect x="232" y="15" width="195" height="80" rx="8"/><rect x="459" y="15" width="195" height="80" rx="8"/></g>
+            <g fill="#0f172a" text-anchor="middle" font-size="17"><text x="102" y="45">Step 1</text><text x="102" y="71">________</text><text x="329" y="45">Step 2</text><text x="329" y="71">________</text><text x="556" y="45">Step 3</text><text x="556" y="71">________</text><text x="216" y="61">→</text><text x="443" y="61">→</text></g>
+            {% endif %}
+          </svg>
+        </figure>
+        {% elif module.diagram == "mixed" %}
+        <figure>
+          <svg class="th-svg" viewBox="0 0 650 240" width="650" role="img" aria-label="Visitors rose from 200 to 400 thousand; spending per visitor fell from 50 to 30 pounds.">
+            <g font-family="sans-serif" fill="#1e293b" font-size="14" text-anchor="middle"><text x="166" y="20">Visitors (thousands)</text><text x="492" y="20">Spending per visitor (£)</text></g>
+            <g stroke="#94a3b8" stroke-width="1.5"><path d="M44 38V200H300"/><path d="M370 38V200H625"/></g>
+            <g fill="#2563eb"><rect x="85" y="120" width="65" height="80"/><rect x="200" y="40" width="65" height="160"/></g>
+            <g fill="#0f766e"><rect x="411" y="40" width="65" height="160"/><rect x="526" y="104" width="65" height="96"/></g>
+            <g fill="#1e293b" font-family="sans-serif" font-size="14" text-anchor="middle"><text x="117" y="114">200</text><text x="232" y="35">400</text><text x="443" y="35">50</text><text x="558" y="98">30</text><text x="117" y="221">Earlier</text><text x="232" y="221">Later</text><text x="443" y="221">Earlier</text><text x="558" y="221">Later</text></g>
+          </svg>
+        </figure>
+        {% endif %}
+        <div id="th-starter-audio"></div>
+        <div id="th-starter-quiz"></div>
+        <div id="th-open-drill"></div>
+      </section>
+      {% if module.bank %}
+      <section class="card">
+        <h2>More questions of this type</h2>
+        <p>Choose from your existing original practice collection. Only questions of the selected type appear below; the full passage or audio provides context.</p>
+        <form method="get" action="{% url 'training' %}" class="th-filters">
+          <input type="hidden" name="module" value="{{ module.id }}">
+          <label>Practice book <select name="book">{% for b in books %}<option value="{{ b }}" {% if b == book %}selected{% endif %}>Book {{ b|stringformat:"02d" }}</option>{% endfor %}</select></label>
+          <label>Test <select name="test">{% for n in numbers %}<option value="{{ n }}" {% if n == number %}selected{% endif %}>Test {{ n }}</option>{% endfor %}</select></label>
+          {% if module.skill == "Reading" %}<label>Passage <select name="part">{% for p in passages %}<option value="{{ p }}" {% if p == part %}selected{% endif %}>Passage {{ p }}</option>{% endfor %}</select></label>{% endif %}
+          <button class="button" type="submit">Load questions</button>
+        </form>
+        {% if bank %}
+        <h3>{{ bank.title }}</h3>
+        {% if bank.paragraphs %}<div class="th-passage">{% for paragraph in bank.paragraphs %}<p><strong>{% cycle "A" "B" "C" "D" "E" "F" "G" "H" "I" "J" %}.</strong> {{ paragraph }}</p>{% endfor %}</div>{% endif %}
+        {% if bank.diagram_svg %}<figure class="listening-map">{{ bank.diagram_svg|safe }}<figcaption>{{ bank.diagram_description }}</figcaption></figure>{% endif %}
+        <div id="th-bank-audio"></div>
+        <div id="th-bank-quiz"></div>
+        <p><a class="button button-ghost" href="{{ bank.url }}">Practise the entire passage or part</a></p>
+        {% else %}<p class="muted">This selection does not contain this question type. Try another passage or test; your starter drill above is still available.</p>{% endif %}
+      </section>
+      {% endif %}
+      {% if writing_links %}
+      <section class="card"><h2>Full writing tasks of this type ({{ writing_links|length }})</h2><p>Open a matching original task for the complete diagram or essay prompt, word counter, timed writing and configured AI feedback.</p>
+        <div class="th-links">{% for item in writing_links %}<a href="{{ item.url }}"><strong>{{ item.title }}</strong><br><span class="muted">Book {{ item.book|stringformat:"02d" }} · Test {{ item.test }}</span></a>{% endfor %}</div>
+      </section>
+      {% endif %}
+      {% if module.skill == "Speaking" %}
+      <section class="card"><h2>Full speaking interview</h2><p>Use the hands-free examiner for all three parts, headphone and microphone checks, automatic question transitions and transcript-based coaching.</p><a class="button" href="{% url 'library' %}?skill=speaking">Choose a full speaking test</a></section>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card th-toolbar">
+    <label for="th-search">Find a lesson</label>
+    <input type="search" id="th-search" class="th-search" placeholder="Try map, overview, articles, matching headings">
+    <label><input type="checkbox" id="th-unfinished"> Not completed only</label>
+    <span id="th-filter-count" class="muted" role="status"></span>
+  </div>
+  <div class="th-grid" id="th-catalog">
+  {% for lesson in lessons %}
+    <article class="card th-module" data-lesson="{{ lesson.id }}" data-search="{{ lesson.skill }} {{ lesson.title }} {{ lesson.tip }}">
+      <span class="th-kicker">{{ lesson.skill }}</span>
+      <h3>{{ lesson.title }}</h3>
+      <p>{{ lesson.tip }}</p>
+      <p class="th-progress muted" data-lesson-progress="{{ lesson.id }}"></p>
+      <a class="button button-ghost" href="{% url 'training' %}?module={{ lesson.id }}">Start lesson</a>
+    </article>
+  {% endfor %}
+  </div>
+  <p class="muted th-small">Lesson progress is stored in this browser for your account. Full exam attempts and AI evaluations continue to use the site's existing account history. Short drills are learning checks, not band scores.</p>
+  {% endif %}
+</div>
+{{ lesson_data|json_script:"th-data" }}
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const root=$("training-hub");
+if(!root||!$("th-data"))return;
+const data=JSON.parse($("th-data").textContent);
+const key="ielts-training-v1:"+String(data.user);
+let progress={};
+try{const saved=JSON.parse(localStorage.getItem(key)||"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved))progress=saved;}catch(e){}
+function element(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function btn(text,handler,secondary=true){const b=element("button",text,"button"+(secondary?" button-ghost":""));b.type="button";b.addEventListener("click",handler);return b;}
+function stats(id){return progress[id]||{};}
+function updateSummary(){const completed=Object.values(progress).filter(p=>p&&p.completed).length;$("th-progress-summary").textContent=completed+" lessons completed on this browser";}
+function save(id,patch){progress[id]={...stats(id),...patch,updated:Date.now()};try{localStorage.setItem(key,JSON.stringify(progress));}catch(e){}updateSummary();}
+updateSummary();
+const search=$("th-search"),unfinished=$("th-unfinished");
+function filterCatalog(){
+ if(!search)return;const term=search.value.trim().toLowerCase();let visible=0;
+ root.querySelectorAll("[data-lesson]").forEach(card=>{const p=stats(card.dataset.lesson);card.hidden=(!card.dataset.search.toLowerCase().includes(term))||(unfinished.checked&&p.completed);if(!card.hidden)visible++;const label=card.querySelector("[data-lesson-progress]");if(label)label.textContent=p.completed?"Completed"+(p.best!==undefined?" · best "+p.best+"/"+p.total:""):p.attempts?"In progress":"Not started";});$("th-filter-count").textContent=visible+" lessons";
+}
+if(search){search.addEventListener("input",filterCatalog);unfinished.addEventListener("change",filterCatalog);filterCatalog();}
+root.querySelectorAll(".th-load-source").forEach(button=>button.addEventListener("click",()=>{
+ const url=new URL(button.dataset.url);if(url.origin!=="https://ieltsonlinetests.com")return;
+ $("th-source-title").textContent=button.dataset.title;
+ $("th-source-link").href=url.href;$("th-source-frame").src=url.href;
+ $("th-embedded").hidden=false;$("th-embedded").scrollIntoView({block:"start",behavior:"smooth"});
+}));
+if($("th-close-source"))$("th-close-source").addEventListener("click",()=>{$("th-source-frame").src="about:blank";$("th-embedded").hidden=true;});
+const m=data.module;
+if(!m)return;
+const normal=value=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").replace(/^the /,"").trim();
+function isCorrect(item,value){
+ if(item.multi){const a=value.slice().sort().join("|"),b=item.answer.split("|").sort().join("|");return a===b;}
+ if(item.max_words&&String(value).trim().split(/\s+/).length>item.max_words)return false;
+ const given=normal(value);return !!given&&item.answer.split("/").some(a=>normal(a)===given);
+}
+function displayAnswer(item){if(item.multi)return item.answer.split("|").join(" and ");if(item.options.length){return item.answer.split("/").map(a=>{const match=item.options.find(o=>o.value===a);return match?match.label:a;}).join(" / ");}return item.answer;}
+function createQuiz(target,items,label,isStarter){
+ if(!target||!items||!items.length)return;
+ const rows=[],results=new Map(),head=element("div",undefined,"th-quiz-head"),summary=element("p","0 / "+items.length+" checked","muted"),meter=element("progress");meter.max=items.length;meter.value=0;meter.setAttribute("aria-label","Questions checked");head.append(element("h3",label),summary,meter);target.append(head);
+ const controls=element("div",undefined,"th-actions");
+ function refresh(){
+  const correct=[...results.values()].filter(Boolean).length;
+  summary.textContent=correct+" correct · "+results.size+"/"+items.length+" checked";meter.value=results.size;
+  if(results.size===items.length&&isStarter){
+    const old=stats(m.id);
+    save(m.id,{attempts:(old.attempts||0)+1,best:Math.max(old.best||0,correct),total:items.length,quizPassed:correct===items.length,completed:!!old.completed||correct===items.length&&(!m.open||!!old.openDone)});
+  }
+ }
+ function check(row,shouldRefresh=true){
+  const value=row.read();
+  if(Array.isArray(value)?!value.length:!String(value).trim()){row.feedback.textContent="Enter an answer first.";row.feedback.className="th-result muted";return false;}
+  const correct=isCorrect(row.item,value);results.set(row.index,correct);
+  row.feedback.replaceChildren(element("strong",correct?"Correct.":"Not quite. Expected: "+displayAnswer(row.item),correct?"th-correct":"th-wrong"),element("p",row.item.explanation));
+  if(shouldRefresh)refresh();return correct;
+ }
+ items.forEach((item,index)=>{
+  const row=element("div",undefined,"th-item");const labelId=target.id+"-label-"+index;const title=element("p",(index+1)+". "+item.text);title.id=labelId;row.append(title);
+  let read,clear;
+  if(item.multi){
+   const checks=item.options.map(option=>{const label=element("label"),input=element("input");input.type="checkbox";input.value=option.value;input.setAttribute("aria-describedby",labelId);label.append(input,document.createTextNode(" "+option.label));row.append(label);return input;});
+   read=()=>checks.filter(i=>i.checked).map(i=>i.value);clear=()=>checks.forEach(i=>i.checked=false);
+  }else if(item.options.length){
+   const select=element("select");select.setAttribute("aria-labelledby",labelId);const blank=element("option","Choose your answer");blank.value="";select.append(blank);
+   item.options.forEach(option=>{const o=element("option",option.label);o.value=option.value;select.append(o);});row.append(select);read=()=>select.value;clear=()=>select.value="";
+  }else{
+   const input=element("input");input.type="text";input.autocomplete="off";input.placeholder="Enter answer";input.setAttribute("aria-labelledby",labelId);row.append(input);read=()=>input.value;clear=()=>input.value="";
+  }
+  const feedback=element("div",undefined,"th-result");feedback.setAttribute("role","status");
+  const entry={row,item,index,read,clear,feedback};
+  row.append(element("div",undefined,"th-actions"));row.lastChild.append(btn("Check answer",()=>check(entry)));row.append(feedback);target.append(row);rows.push(entry);
+ });
+ controls.append(btn("Check all",()=>{rows.forEach(row=>check(row,false));refresh();},false),
+  btn("Retry mistakes",()=>{rows.forEach(row=>{row.row.hidden=results.get(row.index)===true;if(!row.row.hidden){row.clear();row.feedback.textContent="";results.delete(row.index);}});refresh();}),
+  btn("Reset all",()=>{rows.forEach(row=>{row.row.hidden=false;row.clear();row.feedback.textContent="";});results.clear();refresh();}));
+ target.append(controls);
+}
+const synth=window.speechSynthesis;
+let speechGeneration=0,speechReset=null;
+function cancelSpeech(){speechGeneration++;if(synth)synth.cancel();if(speechReset){speechReset();speechReset=null;}}
+function playLines(lines,onStatus,rate=1,done=()=>{}){
+ cancelSpeech();
+ if(!synth||!window.SpeechSynthesisUtterance){onStatus("Speech playback is unavailable. Open the transcript instead.");return;}
+ const generation=speechGeneration;const speakers=[...new Set(lines.map(l=>l.speaker))];
+ let voices=synth.getVoices().filter(v=>/^en(-|$)/i.test(v.lang));
+ voices.sort((a,b)=>Number(b.lang==="en-GB")-Number(a.lang==="en-GB"));
+ let index=0;
+ function next(){
+  if(generation!==speechGeneration)return;
+  if(index>=lines.length){speechReset=null;onStatus("Playback finished.");done();return;}
+  const line=lines[index++],speakerIndex=speakers.indexOf(line.speaker);
+  const utterance=new SpeechSynthesisUtterance(line.text);
+  utterance.lang="en-GB";utterance.rate=rate;
+  const voice=voices[speakerIndex%Math.max(voices.length,1)];
+  if(voice){utterance.voice=voice;utterance.lang=voice.lang;}
+  if(voices.length<2&&speakers.length>1)utterance.pitch=speakerIndex%2?1.1:0.9;
+  utterance.onend=next;utterance.onerror=()=>{if(generation===speechGeneration){speechReset=null;onStatus("Playback interrupted. Try Play again or read the transcript.");}};
+  onStatus("Playing: "+line.speaker);
+  try{if(synth.paused)synth.resume();synth.speak(utterance);}catch(e){onStatus("Unable to play audio.");}
+ }
+ speechReset=()=>onStatus("Stopped.");next();
+}
+function audioPlayer(target,lines){
+ if(!target||!lines||!lines.length)return;
+ const wrap=element("div",undefined,"th-audio");const bar=element("div",undefined,"th-actions");
+ const status=element("p","Listen before checking your answers. Synthetic voices depend on your browser.","muted");status.setAttribute("role","status");
+ const speed=element("select");speed.setAttribute("aria-label","Playback speed");[["0.85","Slow"],["1","Normal"],["1.15","Fast"]].forEach(([v,t])=>{const o=element("option",t);o.value=v;speed.append(o);});speed.value="1";
+ bar.append(btn("▶ Play / replay",()=>playLines(lines,t=>status.textContent=t,Number(speed.value)),false),btn("Pause / resume",()=>{if(synth&&synth.speaking){if(synth.paused){synth.resume();status.textContent="Resumed.";}else{synth.pause();status.textContent="Paused.";}}}),btn("Stop",cancelSpeech),speed);
+ const transcript=element("details");transcript.append(element("summary","Show transcript"));
+ lines.forEach(l=>{const p=element("p");p.append(element("strong",l.speaker+": "),document.createTextNode(l.text));transcript.append(p);});
+ wrap.append(bar,status,transcript);target.append(wrap);
+}
+audioPlayer($("th-starter-audio"),m.script);
+createQuiz($("th-starter-quiz"),m.items,"Quick practice",true);
+if(data.bank){audioPlayer($("th-bank-audio"),data.bank.script);createQuiz($("th-bank-quiz"),data.bank.items,"Targeted questions",false);}
+const open=m.open,target=$("th-open-drill");
+if(open&&target){
+ const wrap=element("section",undefined,"th-item");wrap.append(element("h3",open.speak?"Speaking workout":"Write your own answer"),element("p",open.prompt,"th-context"));
+ const clock=element("span","Ready","th-clock"),status=element("p","Start when you are ready.","muted");status.setAttribute("role","status");
+ const controls=element("div",undefined,"th-actions");
+ let timer=null,recording=null,stream=null,chunks=[],recordUrl=null,recordingPending=false,disposed=false;
+ const notes=element("textarea");notes.className="th-answerbox";notes.rows=open.speak?4:7;notes.placeholder=open.speak?"Preparation notes or your answer transcript":"Write a short response here";notes.setAttribute("aria-label",open.speak?"Speaking notes or transcript":"Writing response");
+ const draftKey=key+":draft:"+m.id;
+ try{notes.value=sessionStorage.getItem(draftKey)||"";}catch(e){}
+ const count=element("p","0 words","muted");function countWords(){const words=notes.value.trim().split(/\s+/).filter(Boolean).length;count.textContent=words+" words";try{sessionStorage.setItem(draftKey,notes.value);}catch(e){}}notes.addEventListener("input",countWords);countWords();
+ const playback=element("audio");playback.controls=true;playback.hidden=true;
+ function stopTracks(s){if(s)s.getTracks().forEach(t=>t.stop());}
+ function stopRecording(){if(recording&&recording.state==="recording")recording.stop();else if(stream){stopTracks(stream);stream=null;}}
+ function clearClock(){if(timer){clearInterval(timer);timer=null;}}
+ function startTimer(seconds,next){
+  clearClock();const end=Date.now()+seconds*1000;
+  const tick=()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));clock.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(!left){clearClock();if(next)next();}};
+  timer=setInterval(tick,200);tick();
+ }
+ const record=btn("Record answer",async()=>{
+  if(recording&&recording.state==="recording"){stopRecording();return;}
+  if(recordingPending)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){status.textContent="Microphone recording is unavailable. Use your notes or the full speaking simulator.";return;}
+  recordingPending=true;record.disabled=true;cancelSpeech();
+  try{
+   const acquired=await navigator.mediaDevices.getUserMedia({audio:true,echoCancellation:true});
+   if(disposed){stopTracks(acquired);return;}
+   stream=acquired;chunks=[];const current=new MediaRecorder(acquired);recording=current;
+   current.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+   current.onstop=()=>{stopTracks(acquired);if(stream===acquired)stream=null;if(recording===current)recording=null;
+    if(!disposed&&chunks.length){if(recordUrl)URL.revokeObjectURL(recordUrl);recordUrl=URL.createObjectURL(new Blob(chunks,{type:current.mimeType||"audio/webm"}));playback.src=recordUrl;playback.hidden=false;}
+    record.textContent="Record again";record.disabled=false;status.textContent="Recording finished. Listen back and use the self-check.";};
+   current.onerror=()=>{stopRecording();status.textContent="Recording interrupted.";};
+   current.start();record.textContent="Stop recording";status.textContent="Recording in progress.";
+   startTimer(open.seconds,()=>{stopRecording();status.textContent="Speaking time finished.";});
+  }catch(e){stopTracks(stream);stream=null;recording=null;status.textContent="Microphone access failed. Check browser settings.";}
+  finally{recordingPending=false;record.disabled=false;}
+ },false);
+ if(open.speak){
+   controls.append(btn("Hear prompt",()=>{if(recording&&recording.state==="recording"){status.textContent="Stop recording before replaying the prompt.";return;}playLines([{speaker:"Examiner",text:open.prompt}],t=>status.textContent=t);}));
+   if(open.prep)controls.append(btn("Start "+open.prep+"s preparation",()=>{if(recording&&recording.state==="recording")return;cancelSpeech();status.textContent="Preparation: note key ideas.";startTimer(open.prep,()=>status.textContent="Preparation finished. Start recording when ready.");}));
+   controls.append(record);
+ }else{controls.append(btn("Start practice timer",()=>{status.textContent="Writing time in progress.";startTimer(open.seconds,()=>status.textContent="Time is up. Review and edit your response.");},false));}
+ controls.append(btn("Stop timer",()=>{clearClock();stopRecording();clock.textContent="Stopped";}));
+ const review=element("div");review.append(element("h3","Self-check"));
+ const checks=open.checklist.map(text=>{const label=element("label"),input=element("input");input.type="checkbox";label.append(input,document.createTextNode(" "+text));review.append(label);return input;});
+ const example=element("details");example.append(element("summary","See an original sample response"),element("p",open.example,"th-context"));
+ const completed=element("p","","muted");
+ const finish=btn("Mark workout complete",()=>{
+  if(!checks.every(c=>c.checked)){completed.textContent="Review your answer against every self-check item first.";return;}
+  if(!notes.value.trim()&&(!open.speak||!recordUrl)){completed.textContent="Write a response or record an answer first.";return;}
+  const old=stats(m.id);save(m.id,{openDone:true,completed:!!old.completed||(!m.items.length||old.quizPassed)});completed.textContent="Workout recorded on this browser. "+(m.items.length&&!old.quizPassed?"Finish the quick quiz to complete this lesson.":"Lesson completed.");
+ },false);
+ wrap.append(controls,clock,status,notes,count,playback,review,example,finish,completed);target.append(wrap);
+ window.addEventListener("pagehide",()=>{disposed=true;clearClock();stopRecording();if(stream)stopTracks(stream);if(recordUrl)URL.revokeObjectURL(recordUrl);});
+}
+window.addEventListener("pagehide",cancelSpeech);
+})();
+</script>
+{% endblock %}
