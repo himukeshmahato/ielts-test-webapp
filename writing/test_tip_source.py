@@ -46,6 +46,27 @@ class SourceParsingTests(SimpleTestCase):
         self.assertTrue(result["excerpt_truncated"])
         self.assertLessEqual(len(result["excerpt"].split()) + len("Exact source heading".split()), 25)
 
+    def test_current_publisher_layout_ignores_generic_fields(self):
+        html = """<div class="field--name-body"><p>Unrelated top promotional text must not be extracted.</p></div>
+        <article class="tip-article tip-article-detail">
+        <h3>Example source heading</h3><div class="ta-meta"><p>12,345 votes</p></div>
+        <div class="ta-content"><div class="standfirst"><p>This paragraph is the actual original article text.</p></div>
+        <p>Additional unrelated paragraph.</p></div></article>
+        <div class="field--name-body"><p>Generic company footer text should never appear.</p></div>"""
+        result = source.parse_article(html, source.ORIGIN + "/reading-tips/a", "Example source heading")
+        self.assertEqual(result["excerpt"], "This paragraph is the actual original article text.")
+
+    def test_punctuation_normalization_and_plain_body(self):
+        html = """<article class="tip-article-detail"><h3>Reading tips — example</h3>
+        <div class="ta-content">This is a verified plain text article body.</div></article>"""
+        result = source.parse_article(html, source.ORIGIN + "/reading-tips/a", "Reading tips - example")
+        self.assertEqual(result["excerpt"], "This is a verified plain text article body.")
+
+    def test_unrelated_global_body_is_not_article(self):
+        with self.assertRaises(source.SourceUnavailable):
+            source.parse_article('<h3>Expected title</h3><div class="field--name-body"><p>Unrelated website footer content should not appear.</p></div>',
+                                 source.ORIGIN + "/reading-tips/a", "Expected title")
+
     def test_fail_closed_on_incorrect_page(self):
         with self.assertRaises(source.SourceUnavailable):
             source.parse_article("<h1>Log in</h1><p>This is an unrelated page.</p>",
