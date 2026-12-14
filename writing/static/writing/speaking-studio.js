@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var source = document.getElementById('speaking-config');
-  var Flow = window.IELTSSpeakingFlow;
+  var Flow = window.IELTSSpeakingFlow, VAD = window.IELTSSpeakingVAD;
   if (!source || !Flow) return;
   var config;
   try { config = JSON.parse(source.textContent); } catch (_) { return; }
@@ -21,8 +21,8 @@
   var savedDraft = null, state, running = false, lastTick = Date.now(), lastSaved = 0, busy = false;
   var screen = 'setup', submitted = false, micReady = false, micSampleURL = '', recordingKey = null;
   var promptBlocked = false, microphoneBlocked = false, launching = false, transcriptReceived = false, voices = [];
-  var calibration = null, calibrationPassed = false, noiseGate = 0.012, activity = null, lastMeterAt = 0, answerStartedAt = 0, noSpeechWarned = false, meterUnavailable = false;
-  var support = {recording: false, transcription: false, storage: false, levels: false};
+  var calibration = null, calibrationPassed = false, activity = null, turnDetector = null, lastVadAt = 0, answerStartedAt = 0, noSpeechWarned = false, meterUnavailable = false, lastVadPaint = 0;
+  var support = {recording: false, transcription: false, storage: false, levels: false, vad: false};
   var synth = window.speechSynthesis;
   var speechSupported = !!(synth && window.SpeechSynthesisUtterance);
   if (!config.fresh) {
@@ -87,30 +87,44 @@
       updatedAt: clip.updatedAt || ''};
   }
   function updateMeter(level) {
-    var now = Date.now(); lastMeterAt = now;
-    var percent = Math.max(0, Math.min(100, Math.round((Number(level) || 0) * 100)));
+    var now = Date.now();
+    var percent = Math.max(0, Math.min(100, Math.round(Math.sqrt(Math.max(0, Number(level) || 0)) * 100)));
     el('mic-meter').setAttribute('aria-valuenow', String(percent));
     el('mic-meter').querySelector('span').style.width = percent + '%';
     el('live-meter').setAttribute('aria-valuenow', String(percent));
     el('live-meter').querySelector('span').style.width = percent + '%';
-    if (calibration) {
-      if (now - calibration.startedAt < 1000) calibration.quiet.push(Number(level) || 0);
-      else {
-        calibration.speaking.push(Number(level) || 0);
-        el('mic-status').textContent = 'Now say: I am ready for my speaking practice.';
-      }
+    if (calibration && now - calibration.startedAt >= 1000) {
+      el('mic-status').textContent = 'Now say: I am ready for my speaking practice.';
     }
-    if (screen !== 'session' || state.phase !== 'response' || state.typed || !state.handsFree || !running || busy) return;
-    meterUnavailable = false;
-    activity = Flow.voiceActivity(activity, Number(level) || 0, now, noiseGate, current().part === 2 ? Math.max(5, state.silenceSeconds) : state.silenceSeconds);
-    if (!activity.hasSpeech) {
-      el('voice-activity').textContent = noSpeechWarned ? 'No clear speech detected. Speak closer to the microphone, or use Finish answer.' : 'Waiting for your voice. Your answer will not be skipped before you speak.';
-    } else if (activity.run >= 160) el('voice-activity').textContent = 'Voice detected — listening.';
-    else el('voice-activity').textContent = 'Moving on in ' + activity.remainingSeconds + 's. Keep speaking to stay on this question.';
+  }
+  function silenceLimit() { return current().part === 2 ? Math.max(5, state.silenceSeconds) : state.silenceSeconds; }
+  function vadStatus(label, message) {
+    var status=el('voice-activity'), badge=el('vad-state');
+    if(status.textContent!==message)status.textContent=message;
+    if(badge&&badge.textContent!==label){badge.textContent=label;badge.dataset.state=label.toLowerCase();}
+  }
+  function onVadFrame(event) {
+    if (event.kind === 'test') return;
+    if (event.questionKey !== recordingKey || screen !== 'session' || state.phase !== 'response' ||
+        state.typed || !state.handsFree || !running || busy || !turnDetector) return;
+    var now=Date.now();
+    lastVadAt=now;meterUnavailable=false;
+    activity=turnDetector.push(event.voice);
     if (activity.complete) {
-      el('voice-activity').textContent = 'Answer complete — saving and moving on automatically.';
-      finishAnswer();
+      vadStatus('Saving','Answer complete — saving and moving to the next question.');
+      finishAnswer('vad');return;
     }
+    if(now-lastVadPaint<100)return;
+    lastVadPaint=now;
+    var progress=el('silence-progress');
+    if(progress){
+      progress.hidden=!activity.hasSpeech;
+      progress.max=silenceLimit()*1000;
+      progress.value=Math.min(progress.max,activity.quietMs);
+    }
+    if(!activity.hasSpeech)vadStatus('Waiting',noSpeechWarned?'No clear speech yet. Speak clearly when ready, or use Finish answer.':'Waiting for you to begin speaking. No answer will be skipped because of initial silence.');
+    else if(activity.voice||activity.quietMs<200)vadStatus('Speaking','Speech detected — continue naturally.');
+    else vadStatus('Pause','Moving on in '+activity.remaining+'s. Resume speaking to reset the countdown.');
   }
   function scopeKey() { return config.sessionKey + ':' + state.sessionId; }
   async function ensureRecorder() {
@@ -129,17 +143,14 @@
         meterUnavailable = !event.available;
         if (!event.available) el('voice-activity').textContent = event.message || 'Voice monitoring unavailable. Use Finish answer.';
       },
-      onSpeech: function (event) {
-        if (creationScope !== recorderScope || event.questionKey !== recordingKey || !state.handsFree || screen !== 'session' || state.phase !== 'response' || busy) return;
-        var now = Date.now();
-        activity = Flow.speechSignal(activity, event.kind || 'start', now);
-        el('voice-activity').textContent = event.kind === 'end' ? 'Answer pause detected — waiting for the silence threshold.' : 'Voice detected — listening.';
+      onVadFrame: function (event) {
+        if (creationScope === recorderScope) onVadFrame(event);
       },
       onState: function (event) {
         if (creationScope !== recorderScope) return;
         if (event.state === 'requesting') el('mic-status').textContent = 'Allow microphone access when your browser asks.';
         if (event.state === 'testing') {
-          calibration = {startedAt: Date.now(), quiet: [], speaking: []};
+          calibration = {startedAt: Date.now()};
           el('mic-status').textContent = 'Stay quiet for one second while we check the background level…';
         }
         if (event.state === 'recording') el('mic-status').textContent = 'Microphone is recording your answer.';
@@ -212,7 +223,7 @@
       transcribe.checked = false; transcribe.disabled = true;
       el('transcription-note').textContent = 'Live transcription is unavailable in this browser. You can record and then type your transcript in review.';
     }
-    handsFree.disabled = !support.recording || !support.levels || !speechSupported;
+    handsFree.disabled = !support.recording || !support.vad || !VAD;
     if (handsFree.disabled) {
       handsFree.checked = false;
       el('hands-free-note').textContent = 'Hands-free voice detection is unavailable in this browser. Use Finish answer; timed simulation limits still work.';
@@ -395,18 +406,20 @@
     el('clock-label').textContent = state.durationSeconds ? 'Time remaining' : 'Time used';
     el('clock').textContent = Flow.formatTime(state.durationSeconds ? remaining : state.elapsed);
     el('clock').parentElement.classList.toggle('is-low', state.durationSeconds > 0 && remaining < 60);
-    var timed = state.phase === 'preparation' || (state.phase === 'response' && (simulation || current().part === 2));
+    var timed = state.phase === 'preparation' || (state.phase === 'response' && (current().part === 2 || simulation && !state.handsFree));
     el('phase-clock-label').textContent = state.phase === 'preparation' ? 'Preparation time' : timed ? 'Time for this answer' : state.phase === 'prompt' ? 'Examiner' : 'Answer time';
     el('phase-clock').textContent = state.phase === 'prompt' ? '—' : Flow.formatTime(timed ? state.phaseRemaining : state.phaseElapsed);
   }
   async function stopMedia() {
     cancelSpeech();
     stopPlayback();
+    var captured = null;
     if (recorder) {
-      try { await recorder.stop(); } catch (_) {}
+      try { captured = await recorder.stop(); } catch (_) {}
     }
     recordingKey = null;
     updateMeter(0);
+    return captured;
   }
   function stopPlayback() {
     studio.querySelectorAll('audio').forEach(function (player) { player.pause(); });
@@ -422,9 +435,10 @@
       var sample = await recorder.testMicrophone();
       if (!sample) return false;
       micReady = true; microphoneBlocked = false;
-      var checked = Flow.calibrateLevels(calibration ? calibration.quiet : [], calibration ? calibration.speaking : []);
-      noiseGate = checked.threshold; calibrationPassed = checked.passed; calibration = null;
-      el('mic-status').textContent = calibrationPassed ? 'Microphone and voice detection ready. Play your sample to check that your voice is clear.' : 'Recording is ready. For hands-free mode, retry: stay quiet for one second, then speak clearly. You can also continue with manual Finish controls.';
+      var check = sample.vad || {};
+      calibrationPassed = !check.failed && check.frames >= 150 && check.speechFrames >= 12 && check.quietVoice <= 38;
+      calibration = null;
+      el('mic-status').textContent = calibrationPassed ? 'Microphone and WebRTC speech detection passed. Play the recording to confirm your voice is clear.' : check.frames < 150 ? 'Recording works, but continuous voice detection is unavailable. Retry or choose manual Finish controls.' : check.quietVoice > 38 ? 'Too much speech or background noise during the quiet check. Retry in a quiet place.' : 'Recording works, but no clear speech was detected. Retry: stay quiet for one second, then say a full sentence.';
       if (sample.blob) {
         if (micSampleURL) URL.revokeObjectURL(micSampleURL);
         micSampleURL = URL.createObjectURL(sample.blob);
@@ -457,8 +471,8 @@
     await ensureRecorder();
     var oldPhase = state.phase;
     if (useSaved && (['review', 'submitted'].includes(oldPhase) || (state.durationSeconds > 0 && state.elapsed >= state.durationSeconds))) { await showReview(); return; }
-    if (state.handsFree && (!soundConfirm.checked || !readPrompts.checked)) {
-      notify('For hands-free practice, play the examiner sound check, confirm that you heard it, and keep Read questions aloud enabled.', true);
+    if (state.handsFree && speechSupported && readPrompts.checked && !soundConfirm.checked) {
+      notify('Play the examiner sound check and confirm that you heard it before beginning.', true);
       return;
     }
     if (!state.typed && !micReady && !(await checkMicrophone())) {
@@ -539,7 +553,7 @@
       if (!state.typed) {
         await ensureRecorder();
         recordingKey = q.key; transcriptReceived = false;
-        var result = await recorder.start(q.key, {transcription: transcribe.checked, language: 'en-GB'});
+        var result = await recorder.start(q.key, {transcription: transcribe.checked, language: 'en-GB', vad: state.handsFree});
         if (token !== generation || !result) { recordingKey = null; return; }
         // A fresh take replaces its transcript. The recorder preserves the
         // previous audio until a valid new clip is available.
@@ -548,10 +562,13 @@
         state.sources[q.key] = 'recorded';
       } else state.sources[q.key] = 'typed';
       var left = rows.slice(state.current).filter(function (row) { return row.part === q.part; }).length;
-      state.phaseRemaining = Flow.responseSeconds(q, state.partRemaining[q.part], left, simulation);
+      // Individual Part 1/3 windows must never drive hands-free progression.
+      state.phaseRemaining = state.handsFree && q.part !== 2 ? 0 : Flow.responseSeconds(q, state.partRemaining[q.part], left, simulation);
       state.phaseElapsed = 0; state.phase = 'response'; promptBlocked = false; microphoneBlocked = false; activity = null;
-      answerStartedAt = Date.now(); lastMeterAt = answerStartedAt; noSpeechWarned = false; meterUnavailable = false;
-      el('voice-activity').textContent = state.handsFree ? 'Waiting for your voice…' : 'Use Finish answer when you are ready.';
+      answerStartedAt = Date.now(); lastVadAt = answerStartedAt; noSpeechWarned = false; meterUnavailable = false; lastVadPaint=0;
+      turnDetector=state.handsFree&&!state.typed?VAD.turn(silenceLimit()):null;
+      var silenceBar=el('silence-progress');if(silenceBar){silenceBar.hidden=true;silenceBar.value=0;}
+      vadStatus(state.handsFree?'Waiting':'Manual',state.handsFree?'Waiting for your voice…':'Use Finish answer when you are ready.');
       notify(''); startClock(); saveDraft();
       if (state.typed) answer.focus();
     } catch (_) {
@@ -561,13 +578,18 @@
     } finally { busy = false; renderPhase(); }
   }
 
-  async function finishAnswer() {
+  async function finishAnswer(reason) {
     if (busy || state.phase !== 'response') return;
     var token = ++generation, q = current();
     stopClock(); busy = true; renderPhase();
     if (state.typed) state.answers[q.key] = answer.value;
-    await stopMedia();
+    var captured = await stopMedia();
     if (token !== generation) return;
+    if (reason === 'vad' && !state.typed && (!captured || !captured.size)) {
+      busy=false;state.phase='paused';state.resumePhase='prompt';microphoneBlocked=true;
+      notify('Speech ended, but no usable recording was saved. Resume to retry this question rather than skipping it.',true);
+      renderPhase();renderNavigation();saveDraft();return;
+    }
     if (!state.completed.includes(q.key)) state.completed.push(q.key);
     if (state.typed) state.durations[q.key] = state.phaseElapsed;
     saveDraft(); busy = false;
@@ -591,7 +613,7 @@
     ++generation; stopClock(); busy = true;
     if (state.typed && phase === 'response') state.answers[current().key] = answer.value;
     await stopMedia();
-    if (phase === 'response' && (!problem || (activity && activity.hasSpeech) || state.answers[current().key].trim())) {
+    if (phase === 'response' && !problem) {
       if (!state.completed.includes(current().key)) state.completed.push(current().key);
       if (state.typed) state.durations[current().key] = state.phaseElapsed;
     }
@@ -797,34 +819,33 @@
       notify('The sitting’s time limit has ended. Review and save your answers.');
       showReview(); return;
     }
-    if (simulation && current().part !== 2 && state.partRemaining[current().part] <= 0) { nextPart(); return; }
+    if (simulation && current().part !== 2 && state.partRemaining[current().part] <= 0 && !(state.phase === 'response' && state.handsFree)) { nextPart(); return; }
     if (state.phase === 'preparation' && state.phaseRemaining <= 0) { startAnswer(); return; }
-    if (state.phase === 'response' && (simulation || current().part === 2) && state.phaseRemaining <= 0) { finishAnswer(); return; }
+    if (state.phase === 'response' && (current().part === 2 || simulation && !state.handsFree) && state.phaseRemaining <= 0) { finishAnswer('time'); return; }
     if (state.phase === 'response' && state.handsFree && !state.typed) {
-      var now = Date.now(), sinceStart = now - answerStartedAt, sinceMeter = now - lastMeterAt;
-      if (sinceMeter > 2200) {
-        meterUnavailable = true;
-        el('voice-activity').textContent = 'Microphone monitoring is not responding. Use Finish answer to continue; check your microphone before the next question.';
-        if (sinceMeter > 8000) {
-          notify('Microphone monitoring stopped. Your captured audio will be kept for review. Resume when ready.', true);
-          pauseSession(true); return;
+      var now = Date.now(), sinceStart = now - answerStartedAt, sinceFrame = now - lastVadAt;
+      if (sinceFrame > 1800) {
+        meterUnavailable=true;
+        vadStatus('Checking','Voice monitoring stopped receiving audio. Checking the microphone…');
+        if(sinceFrame>5000){
+          notify('The voice detector stopped receiving microphone frames. Your captured audio is kept. Resume to retry this question.',true);
+          pauseSession(true);return;
         }
       }
-      if (sinceStart >= 10000 && (!activity || !activity.hasSpeech) && !noSpeechWarned) {
-        noSpeechWarned = true;
-        if (!meterUnavailable) el('voice-activity').textContent = 'No clear speech detected. Speak closer to your microphone or use Finish answer.';
+      if(sinceStart>=10000&&(!activity||!activity.hasSpeech)&&!noSpeechWarned){
+        noSpeechWarned=true;
+        if(!meterUnavailable)vadStatus('Waiting','No clear speech yet. Speak clearly when ready, or use Finish answer.');
       }
-      // No speech must never silently skip a question. In untimed practice
-      // stop waiting after a generous grace period and offer a deliberate retry.
-      if (!simulation && sinceStart >= 25000 && (!activity || !activity.hasSpeech) && (!state.answers[current().key] || !state.answers[current().key].trim())) {
-        notify('No clear speech was detected. Review the captured audio, then resume or retry this question.', true);
-        pauseSession(true); return;
-      }
+      // Initial silence is not a completed answer. Never count wall time
+      // without captured PCM as silence; wait for actual frames or pause safely.
     }
     if (Date.now() - lastSaved > 5000) { saveDraft(); lastSaved = Date.now(); }
   }, 250);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden && screen === 'session' && running && !busy) pauseSession(false);
+    if (document.hidden && screen === 'session' && running && !busy) {
+      notify('Session paused because the browser was hidden. Resume to retry the current question.');
+      pauseSession(true);
+    }
   });
   window.addEventListener('beforeunload', function (event) {
     syncTime();
