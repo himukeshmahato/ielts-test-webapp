@@ -110,6 +110,87 @@
       });
     })();
   </script>
+  <style>
+    .exam-extra-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0}
+    .exam-extra-tools label{display:flex;gap:6px;align-items:center}
+    .exam-extra-tools select{max-width:160px}
+    .exam-display-large .passage,.exam-display-large .question-text,.exam-display-large .options,.exam-display-large .prompt,.exam-display-large .essay-box,.exam-display-large .answer-input{font-size:19px}
+    .exam-display-xl .passage,.exam-display-xl .question-text,.exam-display-xl .options,.exam-display-xl .prompt,.exam-display-xl .essay-box,.exam-display-xl .answer-input{font-size:22px}
+    .exam-flag{display:inline-block;margin-bottom:8px;border:1px solid #999;border-radius:7px;background:transparent;color:inherit;padding:4px 9px;cursor:pointer;font-size:13px}
+    .exam-flag[aria-pressed=true],.chip.exam-flagged{outline:2px solid #d97706;outline-offset:2px}
+    mark.exam-highlight{background:#fde68a;color:#422006}
+    #extra-notes{width:100%;box-sizing:border-box}
+  </style>
+  <script>
+  (function(){
+    "use strict";
+    var skill=document.getElementById("test-form"),writing=document.getElementById("exam-form");
+    var main=document.querySelector("main.page");
+    if((skill||writing)&&main){
+      var toolbar=document.createElement("div");
+      toolbar.className="card exam-extra-tools";
+      toolbar.innerHTML='<button type="button" class="button button-ghost" data-extra="fullscreen">Full screen</button><label>Text size <select data-extra="font"><option value="normal">Normal</option><option value="large">Large</option><option value="xl">Extra large</option></select></label><button type="button" class="button button-ghost" data-extra="highlight">Highlight selected text</button><button type="button" class="button button-ghost" data-extra="clear">Clear highlights</button><span data-extra="status" role="status" class="muted"></span>';
+      var heading=main.querySelector(".test-chrome,.exam-head");
+      if(heading)heading.insertAdjacentElement("afterend",toolbar);else main.prepend(toolbar);
+      function el(name){return toolbar.querySelector('[data-extra="'+name+'"]');}
+      var status=el("status"), selection=null;
+      function say(message){status.textContent=message;}
+      el("fullscreen").addEventListener("click",async function(){try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else say("Full screen is not supported.");}catch(e){say("Full screen is unavailable.");}});
+      document.addEventListener("fullscreenchange",function(){el("fullscreen").textContent=document.fullscreenElement?"Exit full screen":"Full screen";});
+      el("font").addEventListener("change",function(){main.classList.remove("exam-display-large","exam-display-xl");if(this.value!=="normal")main.classList.add("exam-display-"+this.value);});
+      var highlightAreas=".passage,.question-text,.prompt";
+      function captureSelection(){
+        var sel=window.getSelection();
+        if(!sel||!sel.rangeCount||sel.isCollapsed)return null;
+        var range=sel.getRangeAt(0);
+        if(range.startContainer!==range.endContainer||range.startContainer.nodeType!==3)return null;
+        var parent=range.startContainer.parentElement;
+        return parent&&parent.closest(highlightAreas)&&!parent.closest("mark.exam-highlight")?range.cloneRange():null;
+      }
+      el("highlight").addEventListener("pointerdown",function(){selection=captureSelection();});
+      el("highlight").addEventListener("click",function(){
+        var range=selection||captureSelection();selection=null;
+        if(!range||range.collapsed||!range.startContainer.isConnected){say("Select a phrase within a passage, question or writing prompt first.");return;}
+        try{var mark=document.createElement("mark");mark.className="exam-highlight";range.surroundContents(mark);window.getSelection().removeAllRanges();say("Text highlighted.");}catch(e){say("Select a shorter phrase within one paragraph.");}
+      });
+      el("clear").addEventListener("click",function(){main.querySelectorAll("mark.exam-highlight").forEach(function(mark){var parent=mark.parentNode;mark.replaceWith(document.createTextNode(mark.textContent));parent.normalize();});say("Highlights cleared.");});
+      if(skill){
+        var flagged=new Set(), questions=Array.from(skill.querySelectorAll(".question[data-number]"));
+        var next=document.createElement("button");next.type="button";next.className="button button-ghost";next.textContent="Next flagged (0)";next.disabled=true;
+        toolbar.insertBefore(next,status);
+        var last=null;
+        questions.forEach(function(q){
+          var num=q.dataset.number, button=document.createElement("button");
+          button.type="button";button.className="exam-flag";button.textContent="Flag for review";button.setAttribute("aria-pressed","false");
+          button.addEventListener("click",function(){if(flagged.has(num))flagged.delete(num);else flagged.add(num);var on=flagged.has(num);button.setAttribute("aria-pressed",String(on));button.textContent=on?"Flagged — remove":"Flag for review";var chip=document.querySelector('[data-chip="'+num+'"]');if(chip)chip.classList.toggle("exam-flagged",on);next.textContent="Next flagged ("+flagged.size+")";next.disabled=flagged.size===0;say(on?"Question "+num+" flagged.":"Question "+num+" unflagged.");});
+          q.prepend(button);
+        });
+        next.addEventListener("click",function(){var items=questions.filter(q=>flagged.has(q.dataset.number));if(!items.length)return;var i=items.findIndex(q=>q.dataset.number===last), q=items[(i+1)%items.length];last=q.dataset.number;q.scrollIntoView({block:"center",behavior:"smooth"});q.querySelector(".exam-flag").focus({preventScroll:true});say("Flagged question "+last+".");});
+      }
+      if(writing){
+        var notes=document.createElement("details");notes.className="card";notes.innerHTML='<summary>Writing notepad (not submitted)</summary><label for="extra-notes">Planning notes</label><textarea id="extra-notes" rows="4" placeholder="Outline your overview, comparisons or essay ideas."></textarea>';
+        toolbar.insertAdjacentElement("afterend",notes);
+      }
+      if(document.getElementById("audio-speed")){
+        var volume=document.createElement("label");
+        volume.innerHTML='Listening volume <input type="range" id="exam-listening-volume" min="0" max="1" step="0.1" value="1" aria-label="Listening volume">';
+        // The listening engine reads the setting before each new utterance.
+        toolbar.insertBefore(volume,status);
+      }
+    }
+    var table=document.querySelector(".review-table");
+    if(table){
+      var body=table.tBodies[0],rows=body?Array.from(body.rows):[];
+      if(rows.length){
+        var filter=document.createElement("div");filter.className="exam-extra-tools";filter.innerHTML='<label>Show answers <select><option value="all">All questions</option><option value="wrong">Incorrect only</option><option value="blank">Unanswered only</option><option value="correct">Correct only</option></select></label><span role="status" class="muted"></span>';
+        table.closest(".table-wrap").insertAdjacentElement("beforebegin",filter);
+        var select=filter.querySelector("select"),status=filter.querySelector("span");
+        function apply(){var n=0;rows.forEach(function(row){var value=select.value,blank=row.cells[2]&&row.cells[2].textContent.includes("(blank)"),correct=row.classList.contains("row-correct");row.hidden=!(value==="all"||value==="blank"&&blank||value==="correct"&&correct||value==="wrong"&&!correct);if(!row.hidden)n++;});status.textContent=n+" of "+rows.length+" questions";}
+        select.addEventListener("change",apply);apply();
+      }
+    }
+  })();
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
