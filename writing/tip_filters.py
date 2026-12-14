@@ -1,6 +1,7 @@
 """Filter the publisher-only article directory without authored lessons."""
 import re
 import unicodedata
+from .supplied_readings import inline_reading
 
 CATEGORIES = ("Listening", "Reading", "Writing", "Speaking", "Grammar", "Vocabulary")
 ALIASES = {"all": "All", "all tips": "All", "all skills": "All",
@@ -28,8 +29,9 @@ def catalog(articles):
         if source["url"] in seen:
             continue
         seen.add(source["url"])
-        entries.append({key: source[key] for key in
-                        ("id", "skill", "title", "url", "tags")})
+        entry = {key: source[key] for key in ("id", "skill", "title", "url", "tags")}
+        entry["supplied"] = inline_reading(entry["url"])
+        entries.append(entry)
     return entries
 
 
