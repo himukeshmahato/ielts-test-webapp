@@ -15,6 +15,9 @@ except ImportError:
     sync_playwright = None
 
 from .models import Attempt, SkillAttempt, TipSourceCache
+from .test_full_tip_article import URL, TITLE, INTRO, ROWS, ARTICLE
+from .tip_article import parse_full_article
+from .tip_source import article_id
 
 
 @skipUnless(sync_playwright is not None and Path("tests/fixtures/vad-microphone.wav").exists(),
@@ -30,6 +33,13 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
         for name in ("listening", "reading", "writing", "speaking", "grammar", "vocabulary"):
             TipSourceCache.objects.create(key="source-v1:index:" + name, payload={"entries": []},
                                           fetched_at=timezone.now(), next_fetch_at=timezone.now()+timedelta(hours=1))
+        if self._testMethodName == "test_full_article_expands_without_truncation":
+            entry = {"id": article_id(URL), "url": URL, "title": TITLE,
+                     "skill": "Speaking", "tags": ["Speaking"]}
+            TipSourceCache.objects.filter(key="source-v1:index:speaking").update(payload={"entries": [entry]})
+            TipSourceCache.objects.create(key="source-v4:article:" + article_id(URL),
+                payload={"url": URL, "title": TITLE, "format": "sanitized-article-v1",
+                         **parse_full_article(ARTICLE, URL, TITLE)}, fetched_at=timezone.now())
         # Start Playwright after synchronous Django fixtures have been created.
         # Close its event loop before Django flushes the test database.
         self.pw = sync_playwright().start()
@@ -122,3 +132,25 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
         self.assertEqual(draft["current"],1)
         self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),392)
         self.assertEqual(self.errors,[])
+
+
+    def test_full_article_expands_without_truncation(self):
+        self.page.route("https://ieltsonlinetests.com/**", lambda route: route.abort())
+        self.go("/tips/?skill=Speaking")
+        p = self.page
+        article = p.locator("details#" + article_id(URL))
+        self.assertFalse(article.locator("[data-source-body]").is_visible())
+        article.locator("summary").click()
+        p.wait_for_function("(id) => document.getElementById(id).dataset.loaded === 'true'", arg=article_id(URL))
+        content = article.locator("[data-source-body]")
+        self.assertEqual(content.locator("strong").inner_text(), INTRO)
+        self.assertEqual(content.locator("tbody tr").count(), 8)
+        for index, row in enumerate(ROWS):
+            self.assertEqual(content.locator("tbody tr").nth(index).locator("td").all_text_contents(), row)
+        self.assertEqual(content.locator("img").get_attribute("src"),
+                         "https://ieltsonlinetests.com/sites/default/files/lesson.jpg")
+        self.assertEqual(content.locator("figcaption").inner_text(), "Original caption")
+        self.assertEqual(content.locator(".tip-source-table-wrap").count(), 1)
+        self.assertEqual(article.locator("[data-source-status]").inner_text(), "")
+        self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), 392)
+        self.assertEqual(self.errors, [])
