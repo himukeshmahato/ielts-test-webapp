@@ -114,6 +114,7 @@
         transcription: !!Recognition,
         storage: !!root.indexedDB,
         levels: !!(root.AudioContext || root.webkitAudioContext),
+        vad: !!(root.IELTSSpeakingVAD && root.IELTSSpeakingVAD.supported()),
       };
     }
     function key(questionKey) { return JSON.stringify([sessionKey, String(questionKey)]); }
@@ -177,7 +178,40 @@
       // The shared context remains unlocked, with no microphone attached.
       emit('onLevel', 0);
     }
+    async function attachVad(run) {
+      var api = root.IELTSSpeakingVAD;
+      if (!api || !api.supported() || !(await prepareLevels())) return false;
+      var handle, abandoned = false, timeout;
+      try {
+        handle = await Promise.race([
+          api.attach(levelContext, run.stream, function (frame) {
+            if (active !== run || !run.startedAt || run.finished || run.stopRequested) return;
+            run.vadFrames += 1;
+            if (frame.voice) {
+              if (run.vadFrames <= 50) run.quietVoiceFrames += 1;
+              else run.speechFrames += 1;
+            }
+            if (run.vadFrames % 4 === 0) emit('onLevel', frame.level);
+            emit('onVadFrame', {questionKey: run.questionKey, voice: frame.voice,
+              durationMs: frame.durationMs, kind: run.kind});
+          }, function (error) {
+            if (active !== run || run.finished || run.stopRequested) return;
+            run.vadFailed = true;
+            emit('onLevelStatus', {available: false, message: 'Voice detector stopped. Your recording is safe; retry this question.'});
+          }).then(function (value) {
+            if (abandoned || run.finished || run.stopRequested || active !== run) { value.close(); return null; }
+            return value;
+          }),
+          new Promise(function (resolve) { timeout = root.setTimeout(function () { abandoned = true; resolve(null); }, 6000); })
+        ]);
+      } catch (_) { abandoned = true; return false; }
+      finally { root.clearTimeout(timeout); }
+      if (!handle) return false;
+      run.vad = handle;
+      return true;
+    }
     function cleanupStream(run) {
+      if (run.vad) { run.vad.close(); run.vad = null; }
       cleanupMeter(run);
       if (run.stream && run.stream.getTracks) run.stream.getTracks().forEach(function (track) {
         if (track.removeEventListener && run.trackEnded) track.removeEventListener('ended', run.trackEnded);
@@ -288,6 +322,7 @@
         cancelled: false, finished: false, stopRequested: false, finalising: false,
         finalText: '', completedText: '', finalSegments: new Map(), interimSegments: new Map(),
         recognition: null, recognitionActive: false, recognitionRestarts: 0, recognitionFailed: false,
+        vad: null, vadFrames: 0, speechFrames: 0, quietVoiceFrames: 0, vadFailed: false,
       };
       run.started = new Promise(function (resolve, reject) { run.resolveStarted = resolve; run.rejectStarted = reject; });
       run.finishedPromise = new Promise(function (resolve) { run.resolveFinished = resolve; });
@@ -311,7 +346,8 @@
         if (run.kind === 'test') {
           // Preflight audio is returned directly for local playback. It is
           // never added to the answer collection or persistent storage.
-          var sample = run.testCompleted && blob.size ? {working: true, blob: blob, mimeType: mimeType, durationSeconds: duration} : null;
+          var sample = run.testCompleted && blob.size ? {working: true, blob: blob, mimeType: mimeType, durationSeconds: duration,
+            vad: {frames: run.vadFrames, quietVoice: run.quietVoiceFrames, speechFrames: run.speechFrames, failed: run.vadFailed}} : null;
           settleStarted(run, sample); completeRun(run, sample); return sample;
         }
         if (!run.startSettled) settleStarted(run, null);
@@ -361,14 +397,22 @@
     }
     function stop() { generation += 1; return stopRun(active); }
     function acquire(run, ticket) {
-      var constraints = {echoCancellation: true, noiseSuppression: true, autoGainControl: false};
+      var constraints = {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1};
       if (calibratedDevice && run.kind !== 'test') constraints.deviceId = {exact: calibratedDevice};
-      root.navigator.mediaDevices.getUserMedia({audio: constraints}).then(function (stream) {
+      root.navigator.mediaDevices.getUserMedia({audio: constraints}).then(async function (stream) {
         if (run.cancelled || released || generation !== ticket || active !== run) { stopTracks(stream); return; }
         run.stream = stream;
         if (run.kind === 'test' && stream.getAudioTracks) {
           var track = stream.getAudioTracks()[0], settings = track && track.getSettings ? track.getSettings() : {};
           calibratedDevice = settings.deviceId || '';
+        }
+        if (run.kind === 'test' || run.settings.vad) {
+          var ready = await attachVad(run);
+          if (run.cancelled || released || generation !== ticket || active !== run) { cleanupStream(run); return; }
+          if (!ready && run.settings.vad && run.kind !== 'test') {
+            var failure = new Error('Continuous voice detection could not start. Retry the microphone check or switch to manual answers.');
+            settleStarted(run, null, failure); report('vad-unavailable', failure.message, failure); completeRun(run, null); return;
+          }
         }
         try { run.recorder = chooseRecorder(stream); }
         catch (error) {
@@ -380,9 +424,11 @@
         recorder.onstart = function () {
           if (run.cancelled || released || active !== run || run.stopRequested) { stopRun(run); return; }
           run.startedAt = new Date().toISOString(); run.startedMonotonic = now();
-          meter(run); setState(run.kind === 'test' ? 'testing' : 'recording', run);
+          root.clearTimeout(run.startTimeout);
+          if (!run.vad) meter(run);
+          setState(run.kind === 'test' ? 'testing' : 'recording', run);
           if (run.kind === 'test') {
-            run.testTimeout = root.setTimeout(function () { run.testCompleted = true; stopRun(run); }, 3000);
+            run.testTimeout = root.setTimeout(function () { run.testCompleted = true; stopRun(run); }, 5000);
           } else {
             startRecognition(run);
             settleStarted(run, {questionKey: run.questionKey, startedAt: run.startedAt, mimeType: recorder.mimeType});
@@ -402,13 +448,13 @@
         };
         stream.getTracks().forEach(function (track) { if (track.addEventListener) track.addEventListener('ended', run.trackEnded); });
         try {
-          recorder.start(1000);
           run.startTimeout = root.setTimeout(function () {
             if (!run.startSettled) {
               var error = new Error('Audio recording did not start.');
               settleStarted(run, null, error); report('recording-error', error.message, error); stopRun(run);
             }
           }, 5000);
+          recorder.start(250);
         } catch (error) {
           settleStarted(run, null, error); cleanupStream(run); completeRun(run, null);
           var failure = recordingError(error); report(failure[0], failure[1], error);
