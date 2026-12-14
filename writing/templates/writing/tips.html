@@ -22,14 +22,18 @@
 .tip-article[open] summary{border-bottom:1px solid #94a3b840}
 .tip-body{padding:6px 19px 17px;font-size:1rem;line-height:1.75;overflow-wrap:anywhere}
 .tip-body p{margin:12px 0}
-.tip-body .tip-example{padding:0 0 0 13px;border-left:2px solid #94a3b890}
+.tip-body .tip-excerpt{white-space:pre-line;font-size:1rem;line-height:1.75;margin:9px 0 14px}
+.tip-body .tip-date{font-size:.8rem;color:var(--muted);margin:8px 0 12px}
+.tip-body .tip-excerpt-label{font-size:.76rem;color:var(--muted);margin:10px 0 0}
+.tip-body .tip-original-link{display:inline-block;text-underline-offset:3px;font-size:.9rem}
+.tip-body .tip-original-link:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 .tip-body .tip-source{font-size:.76rem;line-height:1.5;color:var(--muted);margin:16px 0 0}
 .tip-body .tip-source a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 @media(max-width:600px){.tip-article summary{padding:12px}.tip-body{padding:4px 13px 15px}}
 </style>
 <section class="tip-reader" aria-labelledby="tips-heading">
   <h1 id="tips-heading">Tips &amp; Tricks</h1>
-  <p class="tip-intro">Select a heading to read study notes. {{ source_total }} source-based summaries and {{ study_total }} original study guides.</p>
+  <p class="tip-intro">IELTS Online Tests · Original article titles and short source excerpts.</p>
   <form class="tip-filters" method="get" action="{% url 'training_tips' %}">
     <label for="tip-skill">Category
       <select name="skill" id="tip-skill">
@@ -38,13 +42,13 @@
         {% endfor %}
       </select>
     </label>
-    <label class="tip-search" for="tip-query">Search all notes and headings
+    <label class="tip-search" for="tip-query">Search articles
       <input id="tip-query" type="search" name="q" value="{{ query }}" maxlength="160" placeholder="e.g. maps, subject verb agreement">
     </label>
     <button type="submit" class="button button-small">Apply</button>
     <a href="{% url 'training_tips' %}" class="button button-small button-ghost">Clear</a>
   </form>
-  <p class="tip-filter-count" role="status">{{ shown }} of {{ total }} study notes{% if query %} matching “{{ query }}”{% endif %}. Related notes are included in each relevant category.</p>
+  <p class="tip-filter-count" role="status">{{ shown }} of {{ total }} articles{% if query %} matching “{{ query }}”{% endif %}</p>
   {% for group in groups %}
   <section class="tip-category" aria-labelledby="category-{{ group.skill|lower }}">
     <h2 id="category-{{ group.skill|lower }}">{{ group.skill }}</h2>
@@ -52,15 +56,18 @@
     <details class="tip-article" name="tip-article" id="{{ article.id }}">
       <summary>{{ article.title }}</summary>
       <div class="tip-body">
-        {% for note in article.notes %}<p>{{ note }}</p>{% endfor %}
-        {% if article.example %}<p class="tip-example"><strong>Example:</strong> {{ article.example }}</p>{% endif %}
-        <p class="tip-source">{{ article.kind }}{% if article.url %} · <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Original article on IELTS Online Tests</a>{% elif article.module_id %} · <a href="{% url 'training' %}?module={{ article.module_id }}">Practise this technique</a>{% endif %}</p>
+        {% if article.published %}<p class="tip-date">{{ article.published }}</p>{% endif %}
+        {% if article.excerpt %}
+        <p class="tip-excerpt-label">Original excerpt</p>
+        <p class="tip-excerpt">{{ article.excerpt }}{% if article.excerpt_truncated %}…{% endif %}</p>
+        {% endif %}
+        <a class="tip-original-link" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Read full original article ↗</a>
       </div>
     </details>
     {% endfor %}
   </section>
   {% empty %}
-  <p class="tip-empty">No notes match these filters. Try fewer keywords or <a href="{% url 'training_tips' %}">show all study notes</a>.</p>
+  <p class="tip-empty">No articles match. <a href="{% url 'training_tips' %}">Show all articles</a>.</p>
   {% endfor %}
 </section>
 {% endblock %}
