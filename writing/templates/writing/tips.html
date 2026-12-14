@@ -45,10 +45,18 @@
 .tip-rich-figure{max-width:100%;margin:16px 0}
 .tip-rich-figure img{display:block;max-width:100%;height:auto;margin:auto}
 .tip-rich-figure figcaption{font-size:.85rem;color:var(--muted)}
+.tip-full-link{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 17px;min-height:48px;color:var(--ink);text-decoration:none;font-size:1rem;font-weight:600;line-height:1.45}
+.tip-full-link:hover{border-color:var(--blue);color:var(--blue);text-decoration:none}
+.tip-full-link:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.tip-full-link:target{border-color:var(--blue)}
+.tip-full-link span:first-child{min-width:0;overflow-wrap:anywhere}
+.tip-link-arrow{flex:none;color:var(--muted)}
+.tip-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:600px){.tip-full-link{padding:12px}}
 </style>
 <section class="tip-reader" aria-labelledby="tips-heading">
   <h1 id="tips-heading">Tips &amp; Tricks</h1>
-  <p class="tip-intro">IELTS Online Tests · Source readings. Supplied readings appear in full; other entries include a source preview and a link to the original.</p>
+  <p class="tip-intro">IELTS Online Tests · Complete readings. Titles marked ↗ open the original article.</p>
   <form class="tip-filters" method="get" action="{% url 'training_tips' %}">
     <label for="tip-skill">Category
       <select name="skill" id="tip-skill">
@@ -68,22 +76,21 @@
   <section class="tip-category" aria-labelledby="category-{{ group.skill|lower }}">
     <h2 id="category-{{ group.skill|lower }}">{{ group.skill }}</h2>
     {% for article in group.articles %}
-    <details class="tip-article" name="tip-article" id="{{ article.id }}"{% if article.supplied %} data-loaded="true"{% endif %}>
+    {% if article.supplied %}
+    <details class="tip-article" name="tip-article" id="{{ article.id }}" data-loaded="true">
       <summary>{{ article.title }}</summary>
       <div class="tip-body">
-        {% if article.supplied %}
         {% include "writing/reading_blocks.html" with reading=article.supplied only %}
         <p class="tip-source">Passage and table supplied by you.</p>
-        {% else %}
-        <p class="tip-excerpt" data-source-excerpt aria-live="polite" hidden></p>
-        <p class="tip-excerpt-label" data-source-status role="status"></p>
-        <div class="table-wrap tip-table-preview" data-source-table hidden role="region" aria-label="Short source table preview" tabindex="0"></div>
-        <p class="tip-excerpt-label" data-source-structure hidden></p>
-        <button type="button" class="button button-small button-ghost" data-source-retry hidden>Retry preview</button>
-        {% endif %}
         <a class="tip-original-link" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Original article ↗</a>
       </div>
     </details>
+    {% else %}
+    <a class="tip-article tip-full-link" id="{{ article.id }}" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">
+      <span>{{ article.title }}</span><span class="tip-link-arrow" aria-hidden="true">↗</span>
+      <span class="tip-visually-hidden"> (opens complete original article in a new tab)</span>
+    </a>
+    {% endif %}
     {% endfor %}
   </section>
   {% empty %}
@@ -95,58 +102,15 @@
 <script>
 (function(){
   "use strict";
-  var articles=Array.from(document.querySelectorAll(".tip-reader details.tip-article"));
-  function load(article){
-    if(article.dataset.loaded==="true"||article.dataset.loading==="true")return;
-    article.dataset.loading="true";
-    var status=article.querySelector("[data-source-status]");
-    var excerpt=article.querySelector("[data-source-excerpt]");
-    var retry=article.querySelector("[data-source-retry]");
-    retry.hidden=true;
-    status.textContent="Loading original source excerpt…";
-    var url=new URL("{% url 'training_tips' %}",window.location.origin);
-    url.searchParams.set("preview",article.id);
-    fetch(url.href,{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}})
-      .then(function(response){if(!response.ok)throw Error("Source unavailable");return response.json();})
-      .then(function(data){
-        if(data.state==="retry"){status.textContent="Source preview is being fetched or is temporarily delayed. Try again shortly.";retry.hidden=false;return;}
-        if(data.state!=="cached"&&data.state!=="fetched")throw Error("Source unavailable");
-        // Plain text only. Never interpret publisher HTML as executable markup.
-        excerpt.textContent=data.excerpt||"";
-        if(data.excerpt_truncated&&data.excerpt)excerpt.textContent+="…";
-        excerpt.hidden=!data.excerpt;
-        var tableWrap=article.querySelector("[data-source-table]"), rows=data.table_preview;
-        tableWrap.replaceChildren();tableWrap.hidden=true;
-        if(Array.isArray(rows)&&rows.length>1&&rows.every(function(row){return Array.isArray(row)&&row.length===rows[0].length;})){
-          var table=document.createElement("table"),head=document.createElement("thead"),body=document.createElement("tbody");table.className="table";
-          rows.forEach(function(cells,i){var row=document.createElement("tr");cells.forEach(function(value){var cell=document.createElement(i===0?"th":"td");if(i===0)cell.scope="col";cell.textContent=String(value);row.append(cell);});(i===0?head:body).append(row);});table.append(head,body);tableWrap.append(table);tableWrap.hidden=false;
-        }
-        status.textContent=!tableWrap.hidden?"Short original table preview — full table at source.":data.excerpt?"Short source preview — the complete article is linked below.":"Read the full original article below.";
-        var meta=article.querySelector("[data-source-structure]"), s=data.structure||{}, parts=[];
-        if(Number.isInteger(s.tables)&&s.tables>0)parts.push(s.tables+" table"+(s.tables===1?"":"s"));
-        if(Number.isInteger(s.images)&&s.images>0)parts.push(s.images+" illustration"+(s.images===1?"":"s"));
-        if(Number.isInteger(s.headings)&&s.headings>0)parts.push(s.headings+" section"+(s.headings===1?"":"s"));
-        meta.textContent=parts.length?"Original page includes "+parts.join(", ")+". Open it to view them in full.":"";
-        meta.hidden=!parts.length;
-        article.dataset.loaded="true";
-      }).catch(function(){
-        status.textContent="The publisher preview could not be loaded. Retry or open the source article.";
-        retry.hidden=false;
-      }).finally(function(){article.dataset.loading="false";});
-  }
-  articles.forEach(function(article){
-    var retry=article.querySelector("[data-source-retry]");
-    if(retry)retry.addEventListener("click",function(){load(article);});
+  var readings=Array.from(document.querySelectorAll(".tip-reader details.tip-article"));
+  readings.forEach(function(article){
     article.addEventListener("toggle",function(){
-      if(article.open){
-        articles.forEach(function(other){if(other!==article&&other.open)other.open=false;});
-        load(article);
-      }
+      if(article.open)readings.forEach(function(other){if(other!==article&&other.open)other.open=false;});
     });
   });
   if(window.location.hash){
     var requested=document.getElementById(window.location.hash.slice(1));
-    if(requested&&articles.includes(requested)){requested.open=true;load(requested);}
+    if(requested&&readings.includes(requested))requested.open=true;
   }
 })();
 </script>
