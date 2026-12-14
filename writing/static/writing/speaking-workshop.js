@@ -80,6 +80,7 @@ function invalidate(){
 }
 answer.addEventListener("input",()=>{invalidate();count();save();});
 if(notes)notes.addEventListener("input",save);checks.forEach(c=>c.addEventListener("change",save));
+audio.addEventListener("play",()=>{if(phase!=="idle")audio.pause();});
 function refresh(){
  const active=phase==="recording",locked=phase!=="idle";
  startBtn.disabled=locked||busyAI||!support.recording;finish.disabled=!(active||phase==="requesting");
@@ -187,6 +188,7 @@ if($("sw-feedback"))$("sw-feedback").addEventListener("click",async()=>{
 });
 $("sw-complete").addEventListener("click",()=>{
  if(phase!=="idle"||busyAI)return;
+ if(data.kind==="pronunciation"&&!clip){$("sw-review-status").textContent="Record and listen back before completing a pronunciation drill.";return;}
  if(!clip&&!answer.value.trim()){$("sw-review-status").textContent="Record an answer or enter your transcript first.";return;}
  if(!checks.every(c=>c.checked)){$("sw-review-status").textContent="Complete the checklist after comparing your response.";return;}
  draft.reviewed=true;
