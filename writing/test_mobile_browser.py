@@ -34,7 +34,8 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
         # Close its event loop before Django flushes the test database.
         self.pw = sync_playwright().start()
         self.addCleanup(self.pw.stop)
-        fixture = Path("tests/fixtures/vad-microphone.wav").resolve()
+        fixture_name = "vad-microphone-noisy.wav" if self._testMethodName == "test_noisy_audio_vad_auto_advances" else "vad-microphone.wav"
+        fixture = Path("tests/fixtures", fixture_name).resolve()
         self.browser = self.pw.chromium.launch(headless=True, args=[
             "--use-fake-device-for-media-stream",
             "--use-fake-ui-for-media-stream",
@@ -88,6 +89,12 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
         self.assertEqual(self.errors,[])
 
     def test_real_audio_vad_auto_advances(self):
+        self.exercise_audio_auto_advance()
+
+    def test_noisy_audio_vad_auto_advances(self):
+        self.exercise_audio_auto_advance()
+
+    def exercise_audio_auto_advance(self):
         self.go("/library/speaking/1011/?mode=practice&parts=1&fresh=1")
         p=self.page
         p.wait_for_function("window.IELTSSpeakingVAD && document.querySelector('#speaking-hands-free').disabled === false")
