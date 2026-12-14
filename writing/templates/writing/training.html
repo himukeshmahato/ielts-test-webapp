@@ -273,7 +273,7 @@
   {% endif %}
   {% if skill != "All" %}
     <section class="th-path-intro"><div><p class="th-kicker">{{ skill }} learning path</p><h2>Build your skills in order</h2><p class="muted">Follow the lessons or jump directly to a technique you need.</p></div>
-    {% if skill == "Writing" %}<a class="button" href="{% url 'writing_workshop' %}">Open Writing workshop →</a>{% elif skill == "Speaking" %}<a class="button button-ghost" href="{% url 'library' %}?skill=speaking">Speaking tests →</a>{% elif skill == "Listening" %}<a class="button" href="{% url 'listening_workshop' %}">Open Listening workshop →</a>{% elif skill == "Reading" %}<a class="button button-ghost" href="{% url 'library' %}?skill=reading">Reading passage tests →</a>{% endif %}</section>
+    {% if skill == "Writing" %}<a class="button" href="{% url 'writing_workshop' %}">Open Writing workshop →</a>{% elif skill == "Speaking" %}<a class="button button-ghost" href="{% url 'library' %}?skill=speaking">Speaking tests →</a>{% elif skill == "Listening" %}<a class="button" href="{% url 'listening_workshop' %}">Open Listening workshop →</a>{% elif skill == "Reading" %}<a class="button" href="{% url 'reading_workshop' %}">Open Reading workshop →</a>{% endif %}</section>
   {% endif %}
   <div class="card th-toolbar">
     <label for="th-search">Find a lesson</label>
