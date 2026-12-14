@@ -1,0 +1,83 @@
+{% extends "writing/base.html" %}
+{% load static %}
+{% block title %}{% if exercise %}{{ skill.title }} · {{ exercise.title }}{% else %}Writing skills workshop{% endif %} - IELTS{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'writing/writing-workshop.css' %}">
+<main id="writing-workshop" class="ww">
+  <header class="ww-header">
+    <div><div class="ww-breadcrumb"><a href="{% url 'training' %}">Skills training</a><span> / </span><a href="{% url 'writing_workshop' %}?task={{ task }}">Writing</a>{% if skill %}<span> / </span><a href="{% url 'writing_workshop' %}?skill={{ skill.key }}">{{ skill.title }}</a>{% endif %}</div>
+    <h1>{% if exercise %}{{ skill.title }}{% elif skill %}{{ skill.title }}{% else %}Writing skills workshop{% endif %}</h1>
+    <p class="muted">{% if exercise %}Exercise {{ position }} of {{ listing|length }} · {{ exercise.title }}{% elif skill %}{{ skill.description }}{% else %}Master one part of your answer at a time, then apply your skills to a complete IELTS task.{% endif %}</p></div>
+    <a class="button button-ghost" href="{% url 'library' %}?skill=writing">Full Writing tests</a>
+  </header>
+  {% if not exercise %}
+  <nav class="ww-tabs" aria-label="Writing task">
+    <a href="{% url 'writing_workshop' %}?task=1" {% if task == 1 %}aria-current="page"{% endif %}>Task 1 · Academic</a>
+    <a href="{% url 'writing_workshop' %}?task=2" {% if task == 2 %}aria-current="page"{% endif %}>Task 2 · Essays</a>
+  </nav>
+  {% endif %}
+  {% if not skill %}
+  <section class="ww-resume card" id="ww-resume">
+    <div><p class="ww-kicker">Your learning path</p><h2 id="ww-resume-title">Start with the foundations</h2><p class="muted" id="ww-resume-note">Learn a technique, write a short response, then compare and revise.</p></div>
+    <a class="button" id="ww-resume-link" href="{% url 'writing_workshop' %}?skill={% if task == 1 %}a-paraphrase{% else %}e-paraphrase{% endif %}">Start practising →</a>
+  </section>
+  <div class="ww-section-head"><h2>{% if task == 1 %}Academic report skills{% else %}Essay-writing skills{% endif %}</h2><span class="muted" id="ww-task-total"></span></div>
+  <section class="ww-card-grid" aria-label="Writing techniques">
+    {% for card in cards %}
+    <article class="card ww-skill-card" data-skill-card="{{ card.key }}">
+      <div class="ww-card-top"><span class="ww-index">{{ forloop.counter|stringformat:"02d" }}</span><span class="ww-muted-pill">{{ card.count }} exercises</span></div>
+      <h3>{{ card.title }}</h3><p>{{ card.description }}</p>
+      <div class="ww-progress-line"><progress max="{{ card.count }}" value="0" aria-label="Reviewed exercises"></progress><span data-skill-progress>0 / {{ card.count }}</span></div>
+      <div class="ww-card-bottom"><span class="muted">6 min / exercise</span><a class="button button-ghost" href="{% url 'writing_workshop' %}?skill={{ card.key }}">Start →</a></div>
+    </article>
+    {% endfor %}
+  </section>
+  <p class="ww-footnote muted">{{ chart_count }} distinct original chart contexts · {{ essay_count }} original essay topics · {{ total }} skill-specific exercises across both tasks. Different skills reuse the same visual or topic so you can practise each component separately. Progress is stored in this browser.</p>
+  <p><a href="{% url 'training' %}?skill=Writing&amp;view=lessons">Previous writing lessons, chart-type drills and grammar review →</a></p>
+  {% elif not exercise %}
+  <section class="ww-learn card">
+    <p class="ww-kicker">Learn the technique</p><h2>{{ skill.title }}</h2><p>{{ skill.description }}</p>
+    <ol class="ww-steps">{% for step in skill.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    <div class="ww-worked"><span class="ww-kicker">Worked example</span><p><strong>Prompt:</strong> {{ skill.demo }}</p><p><strong>Model:</strong> {{ skill.model }}</p><p class="muted"><strong>Why it works:</strong> {{ skill.why }}</p></div>
+    <p class="ww-target"><strong>Response target:</strong> {{ skill.target }} · 6-minute suggested practice timer</p>
+  </section>
+  <div class="ww-section-head"><div><h2>Practice exercises</h2><p class="muted" id="ww-list-count">{{ listing|length }} exercises</p></div><a class="button" id="ww-continue" href="{{ listing.0.url }}">Start exercise 1 →</a></div>
+  <section class="card ww-filter"><label>Search topics<input type="search" id="ww-search" placeholder="Find a topic"></label><label>Type<select id="ww-kind"><option value="">All types</option>{% if task == 1 %}<option value="line">Line graph</option><option value="bar">Bar chart</option><option value="pie">Pie chart</option><option value="table">Table</option><option value="maps">Maps</option><option value="process">Process</option>{% else %}<option value="opinion">Agree / disagree</option><option value="discussion">Discussion</option><option value="advantages">Advantages / disadvantages</option><option value="causes">Causes / problems / solutions</option><option value="two-part">Two-part question</option><option value="positive-negative">Positive / negative</option>{% endif %}</select></label><label>Status<select id="ww-status"><option value="all">All exercises</option><option value="new">Not started</option><option value="started">In progress</option><option value="done">Reviewed</option></select></label></section>
+  <section class="card ww-exercise-list" aria-label="Exercises">
+    {% for item in listing %}<a class="ww-exercise-row" data-exercise="{{ item.id }}" data-kind="{{ item.kind }}" data-title="{{ item.title }}" href="{{ item.url }}"><span class="ww-exercise-number">{{ item.number|stringformat:"02d" }}</span><span class="ww-exercise-name"><strong>{{ item.title }}</strong><small>{{ item.kind|title }} · {{ item.source }}</small></span><span class="ww-state" data-state>Not started</span><span class="ww-chevron" aria-hidden="true">→</span></a>{% endfor %}
+    <p id="ww-empty" hidden class="muted">No exercises match your filters.</p>
+  </section>
+  {% else %}
+  <nav class="ww-task-nav" aria-label="Exercise navigation"><a class="button button-ghost" href="{% url 'writing_workshop' %}?skill={{ skill.key }}">← All {{ listing|length }} exercises</a><div>{% if previous %}<a class="button button-ghost" href="{{ previous.url }}">← Previous</a>{% endif %}{% if following %}<a class="button button-ghost" href="{{ following.url }}">Next →</a>{% endif %}</div></nav>
+  <div class="ww-workspace">
+    <section class="card ww-question">
+      <div class="ww-section-head"><p class="ww-kicker">01 · Learn &amp; analyze</p><span class="ww-muted-pill">{{ skill.target }}</span></div>
+      <h2>{{ exercise.title }}</h2><p class="ww-instruction">{{ skill.instruction }}</p>
+      <div class="ww-prompt"><p class="ww-kicker">Original practice prompt</p><p>{{ exercise.statement|linebreaksbr }}</p></div>
+      {% if diagram_html %}<div class="diagram ww-diagram">{{ diagram_html|safe }}</div>{% endif %}
+      {% if exercise.focus %}<div class="ww-focus"><strong>Focus for this exercise</strong><p>{{ exercise.focus|linebreaksbr }}</p></div>{% endif %}
+      <details class="ww-teach" {% if position == 1 %}open{% endif %}><summary>How to do this task</summary><ol class="ww-steps">{% for step in skill.steps %}<li>{{ step }}</li>{% endfor %}</ol><div class="ww-worked"><p><strong>Example:</strong> {{ skill.demo }}</p><p><strong>Model:</strong> {{ skill.model }}</p><p class="muted">{{ skill.why }}</p></div></details>
+      {% if exercise.hint %}<details class="ww-teach"><summary>Show a hint</summary><p>{{ exercise.hint }}</p></details>{% endif %}
+      <p class="ww-footnote muted">{{ exercise.source }} · independently authored practice material.</p>
+    </section>
+    <section class="card ww-editor">
+      <div class="ww-section-head"><div><p class="ww-kicker">02 · Write your answer</p><h2>Your response</h2></div><div class="ww-timer"><strong id="ww-clock">06:00</strong><button type="button" class="button button-small button-ghost" id="ww-pause">Pause</button></div></div>
+      <p class="muted ww-small" id="ww-timer-note">Timer starts when you begin typing. You can keep writing after time expires.</p>
+      <form id="ww-form">{% csrf_token %}<label class="ww-editor-label" for="ww-answer">{{ skill.target }}</label><textarea id="ww-answer" maxlength="5000" rows="10" placeholder="Write only the requested part here..." spellcheck="true"></textarea></form>
+      <div class="ww-editor-meta"><span id="ww-words">0 words</span><span id="ww-saved" role="status">Draft saved in this browser</span></div>
+      <div class="ww-editor-actions"><button class="button" type="button" id="ww-feedback">Get AI feedback</button><button class="button button-ghost" type="button" id="ww-model-button">Compare with model</button><button class="button button-ghost" type="button" id="ww-reset">Reset timer</button></div>
+      <p class="muted ww-small">AI review uses your configured provider and sends this practice response for review. It evaluates this short skill, not an official IELTS band.</p>
+      <p id="ww-feedback-status" role="status" class="ww-status-text"></p>
+      <section id="ww-ai" class="ww-review" hidden aria-label="AI feedback"><h3>Individual skill feedback</h3><p id="ww-ai-summary"></p><div id="ww-ai-checks"></div><div id="ww-ai-annotated"></div><div id="ww-ai-corrections"></div><h4>Suggested improved response</h4><p id="ww-ai-improved" class="ww-pre"></p><p id="ww-ai-next"></p></section>
+      <section id="ww-model" class="ww-review" hidden><p class="ww-kicker">03 · Review &amp; revise</p><h3>One possible model response</h3><p class="ww-pre ww-model-text">{{ exercise.sample }}</p><p class="muted"><strong>Why this works:</strong> {{ exercise.sample_why }}</p><p class="muted ww-small">This is a reference response, not the only correct answer. Compare the meaning, facts and organization with your own work.</p>
+      <fieldset class="ww-checklist"><legend>Self-review checklist</legend>{% for check in skill.checks %}<label><input type="checkbox" data-review-check value="{{ forloop.counter0 }}"> <span>{{ check }}</span></label>{% endfor %}</fieldset>
+      <button type="button" class="button" id="ww-complete">Mark reviewed &amp; save</button><p class="ww-status-text" id="ww-review-status" role="status"></p></section>
+      <section id="ww-history" class="ww-review" hidden><h3>Previous reviews</h3><div id="ww-history-list"></div></section>
+    </section>
+  </div>
+  <footer class="ww-task-nav ww-bottom-nav"><a href="{% url 'writing_workshop' %}?skill={{ skill.key }}">Return to exercise list</a>{% if following %}<a class="button" href="{{ following.url }}">Next exercise →</a>{% else %}<a class="button" href="{% url 'writing_workshop' %}?task={{ task }}">Choose another skill →</a>{% endif %}</footer>
+  {% endif %}
+</main>
+{{ data|json_script:"ww-data" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'writing/writing-workshop.js' %}" defer></script>{% endblock %}
