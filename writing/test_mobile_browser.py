@@ -250,3 +250,68 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
                          "/training/writing/?skill=a-map&exercise=b1022"):
                 self.assert_width(path,width)
         self.assertEqual(self.errors,[])
+
+
+    def test_listening_workshop_clip_review_and_dictation(self):
+        # Headless Chromium may have no OS voices. Simulate speech events,
+        # including playback completion and the exact utterances sent to TTS.
+        self.page.add_init_script("""
+          window.__utterances=[];
+          let generation=0;
+          Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+            paused:false,getVoices:()=>[],addEventListener:()=>{},
+            cancel(){generation++;},resume(){this.paused=false;},pause(){this.paused=true;},
+            speak(u){const g=generation;window.__utterances.push({text:u.text,rate:u.rate});
+              setTimeout(()=>{if(g!==generation)return;if(u.onstart)u.onstart();setTimeout(()=>{if(g===generation&&u.onend)u.onend();},30);},20);}
+          }});
+        """)
+        self.go("/training/?skill=Listening")
+        p=self.page
+        self.assertIn("/training/listening/",p.url)
+        self.assertEqual(p.locator("[data-lw-skill]").count(),21)
+        p.locator('[data-lw-skill="numbers"] a').click()
+        self.assertEqual(p.locator("[data-lw-exercise]").count(),340)
+        self.assertEqual(p.locator("[data-lw-exercise]:visible").count(),30)
+        p.locator("#lw-search").fill("Correct the quantity")
+        self.assertEqual(p.locator("[data-lw-exercise]:visible").count(),20)
+        p.locator('[data-lw-exercise="x01"]').click()
+        p.locator("#lw-once").check()
+        p.locator("#lw-play").click()
+        p.wait_for_function("document.getElementById('lw-audio-status').textContent==='Playback complete.'")
+        self.assertEqual(p.locator("#lw-play-count").inner_text(),"1 play")
+        self.assertTrue(p.locator("#lw-play").is_disabled())
+        self.assertEqual(p.evaluate("window.__utterances[0].rate"),1)
+        p.locator("#lw-answer").fill("14")
+        p.locator("#lw-check").click()
+        p.wait_for_selector("#lw-result")
+        self.assertIn("40",p.locator("#lw-result-answer").inner_text())
+        self.assertIn("Make that 40 tickets",p.locator('[data-evidence="true"]').inner_text())
+        p.locator("#lw-evidence").click()
+        p.wait_for_function("document.getElementById('lw-audio-status').textContent==='Playback complete.'")
+        self.assertIn("Make that 40 tickets",p.evaluate("window.__utterances.at(-1).text"))
+        p.locator("#lw-retry").click()
+        p.locator("#lw-answer").fill("40")
+        p.locator("#lw-check").click()
+        p.wait_for_selector("#lw-result")
+        self.assertEqual(p.locator("#lw-result-title").inner_text(),"Correct")
+        self.go("/training/listening/?skill=numbers")
+        p.locator("#lw-status-filter").select_option("done")
+        self.assertEqual(p.locator("[data-lw-exercise]:visible").count(),1)
+        self.go("/training/listening/?skill=numbers&exercise=x01")
+        self.assertEqual(p.locator("#lw-answer").input_value(),"40")
+        self.assertTrue(p.locator("#lw-result").is_visible())
+        self.go("/training/listening/?skill=dictation&exercise=x01")
+        p.locator("#lw-answer").fill("the library closes nine thirteen")
+        p.locator("#lw-check").click()
+        p.wait_for_selector("#lw-diff")
+        self.assertEqual(p.locator('[data-status="missed"]').count(),1)
+        self.assertEqual(p.locator('[data-status="changed"]').count(),1)
+        self.assertIn("4 of 6 words correct",p.locator("#lw-explanation").inner_text())
+        for width in (320,390,1280):
+            for path in ("/training/listening/","/training/listening/?skill=notes",
+                         "/training/listening/?skill=maps&exercise=b1011-p2-q4",
+                         "/training/listening/?skill=tables&exercise=x01",
+                         "/training/listening/?skill=choose-two&exercise=x01",
+                         "/training/listening/?skill=shadow&exercise=x01"):
+                self.assert_width(path,width)
+        self.assertEqual(self.errors,[])
