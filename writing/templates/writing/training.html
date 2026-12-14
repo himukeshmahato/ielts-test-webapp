@@ -263,7 +263,7 @@
   {% if skill == "All" %}
     <section class="th-resume" id="th-resume">
       <div><p class="th-kicker">Your next step</p><h2 id="th-resume-title">Start a learning path</h2><p id="th-resume-note" class="muted">Choose a skill below. Each lesson combines a technique and a short exercise.</p></div>
-      <a class="button" id="th-resume-link" href="{% url 'training' %}?skill=Writing">Explore Writing</a>
+      <a class="button" id="th-resume-link" href="{% url 'writing_workshop' %}">Explore Writing</a>
     </section>
     <section class="th-overview-section"><div class="th-quiz-head"><h2>Choose your skill</h2><span class="muted th-small">{{ total }} lessons · {{ workout_total }} writing and speaking exercises</span></div>
     <div class="th-skill-grid">{% for item in skill_cards %}
@@ -273,7 +273,7 @@
   {% endif %}
   {% if skill != "All" %}
     <section class="th-path-intro"><div><p class="th-kicker">{{ skill }} learning path</p><h2>Build your skills in order</h2><p class="muted">Follow the lessons or jump directly to a technique you need.</p></div>
-    {% if skill == "Writing" %}<a class="button button-ghost" href="{% url 'library' %}?skill=writing">Full Writing practice →</a>{% elif skill == "Speaking" %}<a class="button button-ghost" href="{% url 'library' %}?skill=speaking">Speaking tests →</a>{% elif skill == "Listening" %}<a class="button button-ghost" href="{% url 'library' %}?skill=listening">Listening part tests →</a>{% elif skill == "Reading" %}<a class="button button-ghost" href="{% url 'library' %}?skill=reading">Reading passage tests →</a>{% endif %}</section>
+    {% if skill == "Writing" %}<a class="button" href="{% url 'writing_workshop' %}">Open Writing workshop →</a>{% elif skill == "Speaking" %}<a class="button button-ghost" href="{% url 'library' %}?skill=speaking">Speaking tests →</a>{% elif skill == "Listening" %}<a class="button button-ghost" href="{% url 'library' %}?skill=listening">Listening part tests →</a>{% elif skill == "Reading" %}<a class="button button-ghost" href="{% url 'library' %}?skill=reading">Reading passage tests →</a>{% endif %}</section>
   {% endif %}
   <div class="card th-toolbar">
     <label for="th-search">Find a lesson</label>
