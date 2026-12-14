@@ -25,7 +25,7 @@ def _key_index(skill):
 
 
 def _key_article(url):
-    return VERSION + "article:" + source.article_id(url)
+    return "source-v2:article:" + source.article_id(url)
 
 
 def _claim(row):
@@ -89,7 +89,7 @@ def refresh_index():
     try:
         rules = source.robots_rules()
     except Exception as exc:
-        log.warning("Source tips index unavailable: %s", type(exc).__name__)
+        log.warning("Source tips index unavailable: %s: %s", type(exc).__name__, str(exc)[:200])
         for _, row in rows:
             _defer(row)
         return cached_index()
@@ -98,7 +98,7 @@ def refresh_index():
         try:
             return source.discover(skill, rules)
         except Exception as exc:
-            log.warning("Source tips category %s unavailable: %s", skill, type(exc).__name__)
+            log.warning("Source tips category %s unavailable: %s: %s", skill, type(exc).__name__, str(exc)[:200])
             return None
 
     # Bounded network concurrency; no ORM connections opened in threads.
@@ -131,13 +131,13 @@ def get_excerpt(entry):
         return {"state": "cached", "excerpt": payload["excerpt"],
                 "excerpt_truncated": bool(payload.get("excerpt_truncated"))}
     if not _claim(row):
-        return {"state": "unavailable"}
+        return {"state": "retry", "retry_after": 5}
     try:
         parsed = source.parse_article(source.fetch_html(url), url, entry["title"])
         result = {"url": url, "title": entry["title"], **parsed}
         _save(row, result, INDEX_TTL)
         return {"state": "fetched", **parsed}
     except Exception as exc:
-        log.warning("Source tip excerpt unavailable for %s: %s", source.article_id(url), type(exc).__name__)
+        log.warning("Source tip excerpt unavailable for %s: %s: %s", source.article_id(url), type(exc).__name__, str(exc)[:200])
         _defer(row)
         return {"state": "unavailable"}
