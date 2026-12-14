@@ -69,6 +69,82 @@
       close:function(){if(ptr){runtime._free(buffer);runtime._fvad_free(ptr);ptr=0;}}
     };
   }
+  // Speech is not just a loud signal. Measure energy across speech bands
+  // after a gentle high-pass filter, and compare with the actual room profile.
+  // These features are used only for turn-taking; the recorded audio is unchanged.
+  function featureExtractor(){
+    var prev=0, hp=0, lo=0, mid=0, hi=0;
+    var aHP=Math.exp(-2*Math.PI*85/RATE);
+    var aLo=1-Math.exp(-2*Math.PI*400/RATE);
+    var aMid=1-Math.exp(-2*Math.PI*1500/RATE);
+    var aHi=1-Math.exp(-2*Math.PI*3800/RATE);
+    return function(pcm){
+      var powers=[0,0,0,0], total=0;
+      for(var i=0;i<pcm.length;i++){
+        var x=pcm[i]/32768; total+=x*x;
+        hp=aHP*(hp+x-prev);prev=x;
+        lo+=aLo*(hp-lo);mid+=aMid*(hp-mid);hi+=aHi*(hp-hi);
+        var b0=lo,b1=mid-lo,b2=hi-mid,b3=hp-hi;
+        powers[0]+=b0*b0;powers[1]+=b1*b1;powers[2]+=b2*b2;powers[3]+=b3*b3;
+      }
+      var bands=powers.map(function(p){return Math.sqrt(p/pcm.length);});
+      return {bands:bands, energy:voiceEnergy(bands), level:Math.min(1,Math.sqrt(total/pcm.length)*3)};
+    };
+  }
+  function voiceEnergy(bands){
+    return Math.sqrt(.65*bands[0]*bands[0]+bands[1]*bands[1]+bands[2]*bands[2]+.35*bands[3]*bands[3]);
+  }
+  function percentile(values,fraction){
+    var sorted=values.filter(function(v){return Number.isFinite(v)&&v>=0;}).slice().sort(function(a,b){return a-b;});
+    return sorted.length?sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*fraction))]:0;
+  }
+  function noiseProfile(frames, speechFrames){
+    var usable=frames.filter(function(f){return f&&Array.isArray(f.bands)&&f.bands.length===4&&f.bands.every(Number.isFinite);});
+    if(usable.length<30)return null;
+    var floors=[0,1,2,3].map(function(i){return Math.max(.00012,percentile(usable.map(function(f){return f.bands[i];}),.85));});
+    return {bands:floors, speechLevel:percentile((speechFrames||[]).map(function(f){return f.energy;}),.65)};
+  }
+  function noiseGate(profile){
+    var floor=profile&&Array.isArray(profile.bands)&&profile.bands.length===4&&profile.bands.every(function(x){return Number.isFinite(x)&&x>=0;})?profile.bands.map(function(x){return Math.max(.00012,x);}):[.00025,.00025,.00025,.00025];
+    var reference=profile&&Number.isFinite(profile.speechLevel)?profile.speechLevel:0;
+    var recent=[], count=0, stationary=false;
+    function process(frame, rawVoice){
+      var bands=frame.bands, energy=frame.energy;
+      if(!Array.isArray(bands)||bands.length!==4||!bands.every(Number.isFinite)||!Number.isFinite(energy))return {voice:false,noise:false};
+      recent.push(frame);if(recent.length>60)recent.shift();count++;
+      var baseline=voiceEnergy(floor);
+      // Learn a newly arrived steady background, but only when its spectral
+      // shape and amplitude remain stable and it is below the calibrated voice.
+      // Never raise the floor simply because speech has continued for a while.
+      if(recent.length===60&&count%10===0){
+        var levels=recent.map(function(f){return f.energy;});
+        var low=percentile(levels,.1), high=percentile(levels,.9);
+        var stable=high<=Math.max(.0005,low*1.30);
+        var candidate=[0,1,2,3].map(function(i){return Math.max(.00012,percentile(recent.map(function(f){return f.bands[i];}),.85));});
+        for(var i=0;i<4;i++){
+          var bandLevels=recent.map(function(f){return f.bands[i];});
+          var bandLow=percentile(bandLevels,.1),bandHigh=percentile(bandLevels,.9);
+          if(candidate[i]>.15*high&&bandHigh>Math.max(.00035,bandLow*1.55))stable=false;
+        }
+        var ceiling=Math.max(.004,baseline*2.5,reference*.75);
+        stationary=stable&&high<=ceiling;
+        if(stationary){
+          floor=floor.map(function(v,i){return Math.max(.00012,candidate[i],v*.97);});
+          baseline=voiceEnergy(floor);
+        }
+      }
+      var ratios=bands.map(function(v,i){return v/(floor[i]+.00012);});
+      var above=energy>=Math.max(.0010,baseline*1.45+.00028);
+      var shape=Math.max(ratios[1],ratios[2])>=1.5 ||
+          (ratios[0]>=2.2&&Math.max(ratios[1],ratios[2],ratios[3])>=1.25);
+      var voice=!!rawVoice&&above&&shape;
+      // A genuine new onset must be allowed immediately even if the preceding
+      // window was stationary. A stationary result only updates the floor.
+      return {voice:voice,noise:!voice&&(!!rawVoice||energy>Math.max(.001,baseline*.65)),
+              energy:energy,noiseLevel:baseline,stationary:stationary};
+    }
+    return {process:process,profile:function(){return {bands:floor.slice(),speechLevel:reference};}};
+  }
   // Only actual classified audio frames advance the end-of-answer countdown.
   // Missing frames, recognizer callbacks and question timers cannot fabricate silence.
   function turn(seconds){
@@ -84,9 +160,15 @@
           seen=true;quiet=0;pending=0;
         }else if(seen){
           if(votes>=3){quiet=0;pending=0;}
-          else if(voice){pending=100;quiet+=FRAME_MS;}
-          else{quiet+=FRAME_MS;pending=Math.max(0,pending-FRAME_MS);}
-          if(quiet>=limit&&!pending)done=true;
+          else {
+            quiet+=FRAME_MS;
+            // A lone click or brief noise spike must not keep delaying the
+            // transition. Give a plausible resumed voice only a bounded grace.
+            if(quiet>=limit){
+              if(votes>=2&&pending<120)pending+=FRAME_MS;
+              else done=true;
+            }
+          }
         }
         return {complete:done,hasSpeech:seen,quietMs:quiet,
           remaining:Math.max(0,Math.ceil((limit-quiet)/1000)),voice:votes>=3||!!voice};
@@ -102,12 +184,12 @@
       if(failed||stopped)return;failed=true;
       if(onFailure)onFailure(error);
     }
+    var extractFeatures=featureExtractor();
     var resampler=new Resampler(context.sampleRate,function(frame){
       if(stopped||failed)return;
       try{
-        var voice=detector.process(frame), sum=0;
-        for(var i=0;i<frame.length;i++){var n=frame[i]/32768;sum+=n*n;}
-        onFrame({voice:voice,level:Math.min(1,Math.sqrt(sum/frame.length)*3),durationMs:FRAME_MS});
+        var voice=detector.process(frame), features=extractFeatures(frame);
+        onFrame({voice:voice,level:features.level,features:features,durationMs:FRAME_MS});
       }catch(e){fail(e);}
     });
     function close(){
@@ -138,5 +220,5 @@
       return {close:close,type:type};
     }catch(e){close();throw e;}
   }
-  return {supported:supported,prepare:prepare,attach:attach,Resampler:Resampler,classifier:classifier,turn:turn,FRAME_MS:FRAME_MS};
+  return {supported:supported,prepare:prepare,attach:attach,Resampler:Resampler,classifier:classifier,featureExtractor:featureExtractor,noiseProfile:noiseProfile,noiseGate:noiseGate,turn:turn,FRAME_MS:FRAME_MS};
 });
