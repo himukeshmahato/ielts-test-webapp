@@ -10,13 +10,9 @@ import re
 SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 PART_BUDGETS = {1: 270, 2: 180, 3: 300}
 PART_SELECTIONS = (
-    ([1], "Part 1 only — Interview"),
-    ([2], "Part 2 only — Cue card"),
-    ([3], "Part 3 only — Discussion"),
-    ([1, 2], "Parts 1 + 2"),
-    ([1, 3], "Parts 1 + 3"),
-    ([2, 3], "Parts 2 + 3"),
-    ([1, 2, 3], "All three parts"),
+    (1, "Part 1 — Interview"),
+    (2, "Part 2 — Cue card"),
+    (3, "Part 3 — Discussion"),
 )
 
 
@@ -26,9 +22,8 @@ def simulation_duration(parts):
 
 
 def part_choices(parts):
-    return [{"value": ",".join(map(str, selection)), "label": label,
-             "selected": selection == parts, "seconds": simulation_duration(selection)}
-            for selection, label in PART_SELECTIONS]
+    return [{"value": str(part), "label": label, "selected": part in parts}
+            for part, label in PART_SELECTIONS]
 
 
 def session_key(user_id, test_id, mode, parts, full_id=None):
