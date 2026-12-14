@@ -154,3 +154,49 @@ class MobileSpeakingBrowserTests(LiveServerTestCase):
         self.assertEqual(article.locator("[data-source-status]").inner_text(), "")
         self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), 392)
         self.assertEqual(self.errors, [])
+
+
+    def test_training_studio_learning_flow(self):
+        self.go("/training/")
+        p = self.page
+        self.assertEqual(p.locator("[data-skill-card]").count(), 6)
+        self.assertEqual(p.locator("[data-lesson]").count(), 83)
+        p.locator("#th-search").fill("Paraphrase the question")
+        self.assertEqual(p.locator("[data-lesson]:visible").count(), 1)
+        p.locator("[data-lesson]:visible [data-lesson-link]").click()
+        p.wait_for_selector("#th-open-drill textarea")
+        p.locator("#th-open-drill textarea").fill("The graph compares household broadband access.")
+        p.locator('[data-workout="2"]').click()
+        p.wait_for_selector("#th-open-drill textarea")
+        self.assertEqual(p.locator("#th-open-drill textarea").input_value(), "")
+        p.locator("#th-open-drill textarea").fill("The table compares water use by sector.")
+        for checkbox in p.locator(".th-workout-review input[type=checkbox]").all():
+            checkbox.check()
+        p.get_by_role("button", name="Mark workout complete").click()
+        self.assertEqual(p.locator('[data-workout="2"]').get_attribute("data-done"), "true")
+        p.locator('[data-workout="1"]').click()
+        p.wait_for_selector("#th-open-drill textarea")
+        self.assertEqual(p.locator("#th-open-drill textarea").input_value(), "The graph compares household broadband access.")
+        self.go("/training/?module=g-agree")
+        quiz = p.locator("#th-starter-quiz")
+        p.wait_for_selector("#th-starter-quiz .th-choice")
+        self.assertEqual(quiz.locator(".th-item:visible").count(), 1)
+        for i in range(5):
+            quiz.locator(".th-item:visible input[type=radio]").first.check()
+            quiz.locator(".th-item:visible").get_by_role("button", name="Check answer").click()
+            if i < 4:
+                quiz.get_by_role("button", name="Next →").click()
+        self.assertIn("Practice result:", quiz.locator(".th-quiz-complete").inner_text())
+        self.go("/training/?skill=Writing")
+        p.locator("#th-status-filter").select_option("started")
+        self.assertEqual(p.locator("[data-lesson]:visible").count(), 1)
+        self.assertEqual(p.locator("[data-lesson]:visible").get_attribute("data-lesson"), "w-t1-paraphrase")
+        self.go("/training/")
+        self.assertGreaterEqual(p.locator("#th-recent a").count(), 2)
+        for width in (320, 390, 1280):
+            for path in ("/training/", "/training/?skill=Writing",
+                         "/training/?module=w-t1-features&exercise=2",
+                         "/training/?module=s-part2&exercise=3",
+                         "/training/?module=g-agree"):
+                self.assert_width(path, width)
+        self.assertEqual(self.errors, [])
