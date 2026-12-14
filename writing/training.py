@@ -6,7 +6,7 @@ loaded only on explicit user request, and are never scraped or proxied.
 import json
 import re
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from . import original_bank
 from .tip_filters import build_context
 from .language_theory import THEORY, EXTRA_MODULES
@@ -118,6 +118,8 @@ def training(request):
     if skill not in ["All", *SKILLS]:
         skill = "All"
     module = BY_ID.get(request.GET.get("module"))
+    if skill == "Writing" and not module and request.GET.get("view") != "lessons":
+        return redirect("writing_workshop")
     exercise = 1
     if module:
         skill = module["skill"]
