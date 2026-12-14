@@ -1,0 +1,143 @@
+"""Persistent cache backed by the same Supabase Postgres used by Django.
+
+Only actual publisher metadata and short source excerpts may enter the cache.
+There is no static article catalog, AI fallback, or full-page HTML storage.
+"""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+import logging
+
+from django.db.models import Q
+from django.utils import timezone
+
+from .models import TipSourceCache
+from . import tip_source as source
+
+log = logging.getLogger(__name__)
+INDEX_TTL = timedelta(hours=6)
+FAILURE_TTL = timedelta(minutes=15)
+CLAIM_TTL = timedelta(minutes=2)
+VERSION = "source-v1:"
+
+
+def _key_index(skill):
+    return VERSION + "index:" + skill.lower()
+
+
+def _key_article(url):
+    return VERSION + "article:" + source.article_id(url)
+
+
+def _claim(row):
+    now = timezone.now()
+    return TipSourceCache.objects.filter(key=row.key).filter(
+        Q(next_fetch_at__isnull=True) | Q(next_fetch_at__lte=now)
+    ).update(next_fetch_at=now + CLAIM_TTL) == 1
+
+
+def _save(row, payload, ttl):
+    now = timezone.now()
+    TipSourceCache.objects.filter(key=row.key).update(
+        payload=payload, fetched_at=now, next_fetch_at=now + ttl,
+    )
+
+
+def _defer(row):
+    TipSourceCache.objects.filter(key=row.key).update(next_fetch_at=timezone.now() + FAILURE_TTL)
+
+
+def _entries(row):
+    entries = row.payload.get("entries", []) if isinstance(row.payload, dict) else []
+    result = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        url = source.article_url(entry.get("url"))
+        title = entry.get("title")
+        if not url or not isinstance(title, str) or not title.strip():
+            continue
+        tags = source.tags_for(url, title)
+        if not tags:
+            continue
+        result.append({"id": source.article_id(url), "title": title,
+                       "url": url, "skill": tags[0], "tags": tags})
+    return result
+
+
+def cached_index():
+    entries = {}
+    keys = [_key_index(skill) for skill in source.CATEGORY_PATHS]
+    for row in TipSourceCache.objects.filter(key__in=keys):
+        for entry in _entries(row):
+            entries[entry["url"]] = entry
+    return list(entries.values())
+
+
+def refresh_index():
+    """Refresh missing or stale category pages, retaining previously seen URLs.
+
+    Database leases prevent duplicate fetches across concurrent requests.
+    Source failures preserve cached entries rather than fabricating content.
+    """
+    rows = []
+    for skill in source.CATEGORY_PATHS:
+        row, _ = TipSourceCache.objects.get_or_create(key=_key_index(skill))
+        if _claim(row):
+            rows.append((skill, row))
+    if not rows:
+        return cached_index()
+    try:
+        rules = source.robots_rules()
+    except Exception as exc:
+        log.warning("Source tips index unavailable: %s", type(exc).__name__)
+        for _, row in rows:
+            _defer(row)
+        return cached_index()
+
+    def load(skill):
+        try:
+            return source.discover(skill, rules)
+        except Exception as exc:
+            log.warning("Source tips category %s unavailable: %s", skill, type(exc).__name__)
+            return None
+
+    # Bounded network concurrency; no ORM connections opened in threads.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = [(row, pool.submit(load, skill)) for skill, row in rows]
+        for row, job in jobs:
+            incoming = job.result()
+            if incoming is None:
+                _defer(row)
+                continue
+            # Keep older real source titles even if the publisher's first
+            # listing page has since rolled forward.
+            merged = {entry["url"]: entry for entry in _entries(row)}
+            for entry in incoming:
+                merged[entry["url"]] = entry
+            _save(row, {"entries": list(merged.values())}, INDEX_TTL)
+    return cached_index()
+
+
+def get_excerpt(entry):
+    """Cache-first. Fetch an individual publisher page only on a cache miss."""
+    url = source.article_url(entry["url"])
+    if not url:
+        return {"state": "unavailable"}
+    row, _ = TipSourceCache.objects.get_or_create(key=_key_article(url))
+    payload = row.payload if isinstance(row.payload, dict) else {}
+    if (row.fetched_at and payload.get("url") == url
+            and payload.get("title") == entry["title"]
+            and "excerpt" in payload):
+        return {"state": "cached", "excerpt": payload["excerpt"],
+                "excerpt_truncated": bool(payload.get("excerpt_truncated"))}
+    if not _claim(row):
+        return {"state": "unavailable"}
+    try:
+        parsed = source.parse_article(source.fetch_html(url), url, entry["title"])
+        result = {"url": url, "title": entry["title"], **parsed}
+        _save(row, result, INDEX_TTL)
+        return {"state": "fetched", **parsed}
+    except Exception as exc:
+        log.warning("Source tip excerpt unavailable for %s: %s", source.article_id(url), type(exc).__name__)
+        _defer(row)
+        return {"state": "unavailable"}
