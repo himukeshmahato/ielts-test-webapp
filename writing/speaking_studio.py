@@ -8,6 +8,27 @@ import math
 import re
 
 SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+PART_BUDGETS = {1: 270, 2: 180, 3: 300}
+PART_SELECTIONS = (
+    ([1], "Part 1 only — Interview"),
+    ([2], "Part 2 only — Cue card"),
+    ([3], "Part 3 only — Discussion"),
+    ([1, 2], "Parts 1 + 2"),
+    ([1, 3], "Parts 1 + 3"),
+    ([2, 3], "Parts 2 + 3"),
+    ([1, 2, 3], "All three parts"),
+)
+
+
+def simulation_duration(parts):
+    selected = sorted(set(parts or [1, 2, 3]))
+    return 780 if selected == [1, 2, 3] else sum(PART_BUDGETS[p] for p in selected)
+
+
+def part_choices(parts):
+    return [{"value": ",".join(map(str, selection)), "label": label,
+             "selected": selection == parts, "seconds": simulation_duration(selection)}
+            for selection, label in PART_SELECTIONS]
 
 
 def session_key(user_id, test_id, mode, parts, full_id=None):
@@ -15,9 +36,9 @@ def session_key(user_id, test_id, mode, parts, full_id=None):
     return f"ielts-speaking-v2:{user_id}:{test_id}:{mode}:{selected}:{full_id or 'solo'}"
 
 
-def practice_duration(request, mode):
+def practice_duration(request, mode, parts=None):
     if mode == "simulation":
-        return 780
+        return simulation_duration(parts)
     raw = request.POST.get("time_limit_seconds") if request.method == "POST" else request.GET.get("time_limit_seconds")
     try:
         value = int(raw or 0)
@@ -97,7 +118,7 @@ def clean_submission(request, test, mode, parts, full=None):
         answers["_session"] = {
             "id": sid, "scope": f"{base}:{sid}", "version": 2,
             "parts": parts, "full_id": full.pk if full else None,
-            "duration_limit": practice_duration(request, mode),
+            "duration_limit": practice_duration(request, mode, parts),
             "recordings": list(clips.values()),
             "notes": str(request.POST.get("preparation_notes", ""))[:6000],
         }
