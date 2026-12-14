@@ -34,10 +34,21 @@
 .tip-table-preview[hidden]{display:none}
 .tip-table-preview table{min-width:350px;table-layout:auto;width:100%}
 .tip-table-preview th,.tip-table-preview td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.tip-rich-reading{min-width:0;max-width:100%;line-height:1.7}
+.tip-rich-reading h3{font-size:1.1rem;margin:20px 0 9px}
+.tip-rich-reading ol,.tip-rich-reading ul{padding-left:1.45rem}
+.tip-rich-table{width:100%;max-width:100%;overflow-x:auto;margin:16px 0;-webkit-overflow-scrolling:touch}
+.tip-rich-table table{width:100%;min-width:590px;table-layout:fixed;border-collapse:collapse;font-size:.92rem}
+.tip-rich-table th,.tip-rich-table td{white-space:normal;overflow-wrap:break-word;vertical-align:top;padding:10px 12px;border:1px solid var(--border)}
+.tip-rich-table th:first-child{width:23%}
+.tip-rich-table th:nth-child(2){width:30%}
+.tip-rich-figure{max-width:100%;margin:16px 0}
+.tip-rich-figure img{display:block;max-width:100%;height:auto;margin:auto}
+.tip-rich-figure figcaption{font-size:.85rem;color:var(--muted)}
 </style>
 <section class="tip-reader" aria-labelledby="tips-heading">
   <h1 id="tips-heading">Tips &amp; Tricks</h1>
-  <p class="tip-intro">IELTS Online Tests · Source articles. Open the original for complete text, tables and illustrations.</p>
+  <p class="tip-intro">IELTS Online Tests · Source readings. Supplied readings appear in full; other entries include a source preview and a link to the original.</p>
   <form class="tip-filters" method="get" action="{% url 'training_tips' %}">
     <label for="tip-skill">Category
       <select name="skill" id="tip-skill">
@@ -57,16 +68,20 @@
   <section class="tip-category" aria-labelledby="category-{{ group.skill|lower }}">
     <h2 id="category-{{ group.skill|lower }}">{{ group.skill }}</h2>
     {% for article in group.articles %}
-    <details class="tip-article" name="tip-article" id="{{ article.id }}">
+    <details class="tip-article" name="tip-article" id="{{ article.id }}"{% if article.supplied %} data-loaded="true"{% endif %}>
       <summary>{{ article.title }}</summary>
       <div class="tip-body">
+        {% if article.supplied %}
+        {% include "writing/reading_blocks.html" with reading=article.supplied only %}
+        <p class="tip-source">Passage and table supplied by you.</p>
+        {% else %}
         <p class="tip-excerpt" data-source-excerpt aria-live="polite" hidden></p>
         <p class="tip-excerpt-label" data-source-status role="status"></p>
         <div class="table-wrap tip-table-preview" data-source-table hidden role="region" aria-label="Short source table preview" tabindex="0"></div>
         <p class="tip-excerpt-label" data-source-structure hidden></p>
         <button type="button" class="button button-small button-ghost" data-source-retry hidden>Retry preview</button>
-        <a class="button button-small" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Open complete article ↗</a>
-        {% if article.url == "https://ieltsonlinetests.com/speaking-tips/memories-and-experiences-vocabulary" %}<p><a href="{% url 'training' %}?module=v-people#supplied-reading">Read the complete eight-row table you supplied</a></p>{% endif %}
+        {% endif %}
+        <a class="tip-original-link" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Original article ↗</a>
       </div>
     </details>
     {% endfor %}
@@ -120,7 +135,8 @@
       }).finally(function(){article.dataset.loading="false";});
   }
   articles.forEach(function(article){
-    article.querySelector("[data-source-retry]").addEventListener("click",function(){load(article);});
+    var retry=article.querySelector("[data-source-retry]");
+    if(retry)retry.addEventListener("click",function(){load(article);});
     article.addEventListener("toggle",function(){
       if(article.open){
         articles.forEach(function(other){if(other!==article&&other.open)other.open=false;});
