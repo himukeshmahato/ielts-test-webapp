@@ -59,29 +59,48 @@
     return {threshold: threshold, baseline: baseline, noise: noise, speech: speech,
       passed: background.length >= 3 && voiced >= 3 && spread >= 0.006};
   }
+  function activityState(previous, now) {
+    return Object.assign({lastSample: now, lastVoice: now, run: 0, voiced: 0,
+      hasSpeech: false, voiceEnvelope: 0, speechEndedAt: null}, previous || {});
+  }
+  function speechSignal(previous, kind, now) {
+    var activity = activityState(previous, now);
+    if (kind === 'end') {
+      if (activity.hasSpeech) {
+        activity.speechEndedAt = now;
+        activity.lastVoice = now;
+        activity.run = 0;
+      }
+    } else if (kind === 'start' || kind === 'words' || (kind === 'final' && !activity.hasSpeech)) {
+      // Fresh recognition evidence can confirm a quiet voice. A delayed final
+      // transcript must not prolong an already finished answer.
+      activity.hasSpeech = true;
+      activity.lastVoice = now;
+      activity.speechEndedAt = null;
+    }
+    return activity;
+  }
   function voiceActivity(previous, level, now, threshold, silenceSeconds) {
-    var activity = Object.assign({lastSample: now, lastVoice: now, run: 0, voiced: 0, hasSpeech: false, onset: 0}, previous || {});
+    var activity = activityState(previous, now);
     var delta = Math.max(0, Math.min(180, now - activity.lastSample));
     activity.lastSample = now;
     var valid = Number.isFinite(level) && level >= 0;
     var baseGate = Math.max(0.004, Number(threshold) || 0.012);
-    // Allow a modest increase in the gate after real speech. This helps
-    // distinguish the drop back to steady fan/room noise from continued
-    // speech without requiring soft syllables to match a loud peak.
-    var previousEnvelope = Number(activity.voiceEnvelope) || 0;
-    if (valid && level >= baseGate && activity.run >= 160) {
-      activity.voiceEnvelope = Math.max(level, previousEnvelope * Math.exp(-delta / 11000));
-    } else activity.voiceEnvelope = previousEnvelope;
-    var gate = activity.hasSpeech ? Math.max(baseGate, Math.min(baseGate * 2.5, activity.voiceEnvelope * 0.15)) : baseGate;
-    // A small hysteresis lets quieter syllables through after a voice onset.
-    // Require sustained activity before updating the silence clock; a click
-    // or brief background sound must not reset the countdown.
-    var above = valid && level >= (activity.run >= 160 ? gate * 0.78 : gate);
+    var envelope = Number(activity.voiceEnvelope) || 0;
+    // After a browser speech-end signal, low continuous room noise must
+    // not reset the countdown. A fresh, sustained louder onset may cancel
+    // it even when the recognizer misses that onset.
+    var ended = activity.speechEndedAt !== null;
+    var gate = activity.hasSpeech ? Math.max(baseGate, Math.min(baseGate * 2.5, envelope * 0.15)) : baseGate;
+    if (ended) gate = Math.max(gate, Math.min(baseGate * 4, envelope * 0.30), baseGate * 1.5);
+    var above = valid && level >= (activity.run >= 160 && !ended ? gate * 0.9 : gate);
     if (above) {
       activity.run += delta;
       if (activity.run >= 160) {
         activity.lastVoice = now;
         activity.voiced += delta;
+        activity.voiceEnvelope = Math.max(level, envelope * Math.exp(-delta / 11000));
+        activity.speechEndedAt = null;
         if (activity.voiced >= 240) activity.hasSpeech = true;
       }
     } else {
@@ -161,6 +180,6 @@
     return lines.join('\n');
   }
   return {VERSION: VERSION, PART_BUDGETS: PART_BUDGETS, parts: parts, questions: questions,
-    formatTime: formatTime, responseSeconds: responseSeconds, calibrateLevels: calibrateLevels, voiceActivity: voiceActivity, create: create, restore: restore,
+    formatTime: formatTime, responseSeconds: responseSeconds, calibrateLevels: calibrateLevels, voiceActivity: voiceActivity, speechSignal: speechSignal, create: create, restore: restore,
     answerArrays: answerArrays, exportText: exportText};
 });
