@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
-from . import skill_views, soc_dashboard, views, book_views
+from . import skill_views, soc_dashboard, views, book_views, training
 
 urlpatterns = [
     # Public pages
@@ -21,6 +21,8 @@ urlpatterns = [
 
     # The app itself (all login-required, enforced in the views)
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("training/", training.training, name="training"),
+    path("tips/", training.tips, name="training_tips"),
     path("mocks/", views.mock_list, name="mock_list"),
     path("mock/<int:mock_id>/", views.exam_mock, name="exam_mock"),
     path("practice/", views.practice_list, name="practice_list"),
