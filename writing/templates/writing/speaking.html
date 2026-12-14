@@ -15,12 +15,19 @@
       <span class="speaking-round-icon" aria-hidden="true">◎</span><h2 id="setup-heading">Get comfortable. Then begin.</h2>
       <p>Check your sound and microphone. The examiner asks one question at a time, and your preparation and response timers guide you through the sitting.</p>
       {% if not full %}
-      <form class="speaking-part-select" method="get" action="{% url 'speaking_test' test.id %}" aria-label="Choose speaking parts">
-        <label for="speaking-part-choice"><strong>Which parts would you like to take?</strong></label>
-        <select id="speaking-part-choice" name="parts">{% for choice in part_choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
+      <form class="speaking-part-select" id="speaking-selection-form" method="get" action="{% url 'speaking_test' test.id %}" aria-label="Choose speaking parts">
+        <input type="hidden" name="select_parts" value="1">
+        {% if mode == 'practice' %}<input type="hidden" name="time_limit_seconds" value="{{ duration_seconds }}">{% endif %}
+        <fieldset class="speaking-part-checkboxes">
+          <legend><strong>Choose speaking parts</strong></legend>
+          {% for choice in part_choices %}
+          <label class="speaking-part-check" for="speaking-part-{{ choice.value }}"><input type="checkbox" name="parts" id="speaking-part-{{ choice.value }}" value="{{ choice.value }}"{% if choice.selected %} checked{% endif %}><span>{{ choice.label }}</span></label>
+          {% endfor %}
+        </fieldset>
+        <p class="speaking-small" id="speaking-selection-status" role="status" hidden></p>
         <label for="speaking-mode-choice">Mode</label>
         <select id="speaking-mode-choice" name="mode"><option value="practice"{% if mode == 'practice' %} selected{% endif %}>Practice — at your pace</option><option value="simulation"{% if mode == 'simulation' %} selected{% endif %}>Timed speaking test</option></select>
-        <button type="submit" class="button button-ghost">Apply selection</button>
+        <button type="submit" class="button button-ghost" id="speaking-apply-selection">Apply selection</button>
         <p class="speaking-small">Each selection has its own saved sitting. Changing parts does not replace another selection's saved draft.</p>
       </form>
       {% endif %}
