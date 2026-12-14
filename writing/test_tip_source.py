@@ -62,6 +62,25 @@ class SourceParsingTests(SimpleTestCase):
         result = source.parse_article(html, source.ORIGIN + "/reading-tips/a", "Reading tips - example")
         self.assertEqual(result["excerpt"], "This is a verified plain text article body.")
 
+    def test_source_table_and_image_structure(self):
+        html = """<article class="tip-article-detail"><h3>Vocabulary example</h3>
+        <div class="ta-content"><p>Source introduction is not copied alongside the table.</p>
+        <table><tr><th>Word</th><th>Meaning</th></tr><tr><td>Rapid</td><td>Fast</td></tr>
+        <tr><td>Slow</td><td>Not fast</td></tr></table>
+        <img src="/sample.png" alt="Example"></div></article>"""
+        result = source.parse_article(html, source.ORIGIN + "/ielts-vocabulary/example", "Vocabulary example")
+        self.assertEqual(result["table_preview"], [["Word", "Meaning"], ["Rapid", "Fast"], ["Slow", "Not fast"]])
+        self.assertEqual(result["excerpt"], "")
+        self.assertEqual(result["structure"]["tables"], 1)
+        self.assertEqual(result["structure"]["images"], 1)
+        self.assertLessEqual(sum(len(cell.split()) for row in result["table_preview"] for cell in row) + 2, 25)
+
+    def test_dedicated_vocabulary_catalog(self):
+        entries = source.parse_listing('<h3><a href="/ielts-vocabulary/research">Research</a></h3>',
+                                       source.ORIGIN + "/ielts-vocabulary")
+        self.assertEqual(entries[0]["tags"], ["Vocabulary"])
+        self.assertEqual(source.CATEGORY_PATHS["Vocabulary"], "/ielts-vocabulary")
+
     def test_unrelated_global_body_is_not_article(self):
         with self.assertRaises(source.SourceUnavailable):
             source.parse_article('<h3>Expected title</h3><div class="field--name-body"><p>Unrelated website footer content should not appear.</p></div>',
