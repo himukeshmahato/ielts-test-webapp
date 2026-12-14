@@ -1,0 +1,66 @@
+{% extends "writing/base.html" %}
+{% load static %}
+{% block title %}{% if skill %}{{ skill.title }}{% else %}Reading skills workshop{% endif %} - IELTS{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'writing/writing-workshop.css' %}">
+<link rel="stylesheet" href="{% static 'writing/reading-workshop.css' %}">
+<div id="reading-workshop" class="ww rw">
+<header class="ww-header">
+  <div><div class="ww-breadcrumb"><a href="{% url 'training' %}">Skills training</a> / <a href="{% url 'reading_workshop' %}">Reading</a>{% if skill %} / <a href="{% url 'reading_workshop' %}?skill={{ skill.key }}">{{ skill.title }}</a>{% endif %}</div>
+  <h1>{% if skill %}{{ skill.title }}{% else %}Reading skills workshop{% endif %}</h1>
+  <p class="muted">{% if item %}Exercise {{ position }} of {{ listing|length }} · {{ item.source }}{% elif skill %}{{ skill.detail }}{% else %}Learn a technique, practise one question, find its evidence and review your reasoning.{% endif %}</p></div>
+  <a class="button button-ghost" href="{% url 'library' %}?skill=reading">Full Reading tests</a>
+</header>
+{% if not skill %}
+<section class="card ww-resume"><div><p class="ww-kicker">Your learning path</p><h2 id="rw-resume-title">Start with reading foundations</h2><p id="rw-resume-note" class="muted">Build skimming, scanning and paraphrase skills before practising specific question types.</p></div><a class="button" id="rw-resume" href="{% url 'reading_workshop' %}?skill=skim">Start practising →</a></section>
+<nav class="ww-tabs" aria-label="Reading learning paths">{% for group in groups %}<a href="#rw-group-{{ forloop.counter }}">{{ group.name }}</a>{% endfor %}</nav>
+{% for group in groups %}
+<section class="rw-group" id="rw-group-{{ forloop.counter }}"><div class="ww-section-head"><h2>{{ group.name }}</h2><span class="muted">{{ group.cards|length }} skills</span></div>
+<div class="ww-card-grid">{% for card in group.cards %}
+<article class="card ww-skill-card" data-rw-skill="{{ card.key }}"><div class="ww-card-top"><span class="ww-index">{{ forloop.counter|stringformat:"02d" }}</span><span class="ww-muted-pill">{{ card.count }} exercises</span></div><h3>{{ card.title }}</h3><p>{{ card.detail }}</p><div class="ww-progress-line"><progress max="{{ card.count }}" value="0" aria-label="Correct exercises"></progress><span data-rw-progress>0 / {{ card.count }}</span></div><div class="ww-card-bottom"><span class="muted">Evidence-based practice</span><a class="button button-ghost" href="{{ card.url }}">Practise →</a></div></article>
+{% endfor %}</div></section>
+{% endfor %}
+<p class="ww-footnote muted">{{ total }} skill-specific exercise combinations. Some passages and questions are reused across skills. All passages are independently authored fictional practice cases, not official past papers. Progress is saved in this browser.</p>
+<p><a href="{% url 'training' %}?skill=Reading&amp;view=lessons">Previous Reading lessons and question drills →</a></p>
+{% elif not item %}
+<section class="card ww-learn"><p class="ww-kicker">Learn the technique</p><h2>{{ skill.title }}</h2><p>{{ skill.detail }}</p><ol class="ww-steps">{% for step in skill.steps %}<li>{{ step }}</li>{% endfor %}</ol><div class="ww-worked"><strong>Example:</strong> {{ skill.example }}</div></section>
+<div class="ww-section-head"><div><h2>Practice exercises</h2><p class="muted" id="rw-list-count">{{ listing|length }} exercises</p></div><a class="button" id="rw-continue" href="{{ listing.0.url }}">Start practice →</a></div>
+<div class="card rw-filter"><label>Search<input type="search" id="rw-search" placeholder="Topic or practice book"></label><label>Passage<select id="rw-part"><option value="">All passages</option><option value="short">Short passages</option>{% for n in "123" %}<option value="{{ n }}">Passage {{ n }}</option>{% endfor %}</select></label><label>Status<select id="rw-status-filter"><option value="all">All exercises</option><option value="new">Not started</option><option value="started">In progress</option><option value="wrong">Needs retry</option><option value="done">Correct</option></select></label></div>
+<section class="card ww-exercise-list" aria-label="Exercise list">{% for x in listing %}
+<a class="ww-exercise-row" data-rw-exercise="{{ x.id }}" data-part="{{ x.part|default:'short' }}" data-search="{{ x.title }} {{ x.source }}" href="{{ x.url }}"><span class="ww-exercise-number">{{ x.number|stringformat:"02d" }}</span><span class="ww-exercise-name"><strong>{{ x.title }}</strong><small>{{ x.source }}</small></span><span class="ww-state" data-rw-state>Not started</span><span class="ww-chevron" aria-hidden="true">→</span></a>
+{% endfor %}<p id="rw-empty" class="muted" hidden>No exercises match these filters.</p></section>
+<div class="rw-pagination"><button type="button" class="button button-ghost" id="rw-page-prev">← Previous page</button><span class="muted" id="rw-page-label"></span><button type="button" class="button button-ghost" id="rw-page-next">Next page →</button></div>
+{% else %}
+<nav class="ww-task-nav"><a class="button button-ghost" href="{% url 'reading_workshop' %}?skill={{ skill.key }}">← All {{ listing|length }} exercises</a><div>{% if previous %}<a class="button button-ghost" href="{{ previous.url }}">← Previous</a>{% endif %}{% if following %}<a class="button button-ghost" href="{{ following.url }}">Next →</a>{% endif %}</div></nav>
+<div class="rw-workspace">
+<section class="card ww-question rw-reading"><div class="ww-section-head"><div><p class="ww-kicker">01 · Read &amp; locate</p><h2>{{ item.title }}</h2></div><span class="ww-muted-pill">{{ paragraphs|length }} paragraph{{ paragraphs|length|pluralize }}</span></div>
+<details class="ww-teach" {% if position == 1 %}open{% endif %}><summary>How to practise this skill</summary><ol class="ww-steps">{% for step in skill.steps %}<li>{{ step }}</li>{% endfor %}</ol><p><strong>Example:</strong> {{ skill.example }}</p></details>
+<div class="rw-passage-tools"><label>Find a word in the text<input id="rw-find" type="search" maxlength="60" placeholder="e.g. participants"></label><span class="ww-small muted" id="rw-find-count" role="status"></span><label class="rw-font-label">Text size<select id="rw-font"><option value="normal">Normal</option><option value="large">Large</option></select></label></div>
+<p class="ww-small muted">Read the complete text. Optionally mark the paragraph(s) that support your answer. You can search for words, but the answer evidence stays hidden until you check.</p>
+<div class="rw-passage" id="rw-passage">{% for p in paragraphs %}
+<article class="rw-paragraph" id="rw-paragraph-{{ p.index }}" data-paragraph="{{ p.index }}"><div class="rw-paragraph-head"><strong>Paragraph {{ p.letter }}</strong><button class="button button-small button-ghost rw-mark" type="button" data-mark="{{ p.index }}" aria-pressed="false">Mark evidence</button></div><p class="rw-text">{{ p.text }}</p><span class="rw-evidence-label" hidden>Answer evidence</span></article>
+{% endfor %}</div>
+</section>
+<section class="card ww-editor rw-answer-panel"><div class="ww-section-head"><div><p class="ww-kicker">02 · Answer</p><h2>Your response</h2></div><div class="ww-timer"><strong id="rw-clock">--:--</strong><button type="button" class="button button-small button-ghost" id="rw-timer">Start timer</button></div></div>
+<p class="ww-small muted">Optional practice timer. You can continue after time expires.</p>
+<p class="ww-instruction" id="rw-question">{{ item.question|linebreaksbr }}</p>
+{% if item.table %}<div class="table-wrap rw-table" role="region" aria-label="Completion table" tabindex="0"><table class="table"><thead><tr>{% for h in item.table.headers %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for row in item.table.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if item.flow %}<ol class="rw-flow" aria-label="Process flow chart">{% for step in item.flow %}<li>{{ step }}</li>{% endfor %}</ol>{% endif %}
+{% if item.diagram %}<div class="diagram ww-diagram">{{ item.diagram.svg|safe }}</div><div class="rw-diagram-legend">{% for label in item.diagram.labels %}<span><strong>{{ label.number }}.</strong> {{ label.label }}</span>{% endfor %}</div>{% endif %}
+<form id="rw-answer-form">{% csrf_token %}
+{% if item.mode == "choice" or item.mode == "multi" %}
+<fieldset class="rw-choices"><legend class="muted ww-small">{% if item.mode == "multi" %}Select exactly two answers{% else %}Choose one answer{% endif %}</legend>{% for option in item.options %}<label class="rw-choice"><input type="{% if item.mode == 'multi' %}checkbox{% else %}radio{% endif %}" name="answer" value="{{ option.value }}"><span>{% if item.mode == "multi" %}<strong>{{ option.value }}.</strong> {% endif %}{{ option.label }}</span></label>{% endfor %}</fieldset>
+{% else %}<label for="rw-answer" class="ww-small">Enter your answer{% if item.limit %} · Maximum {{ item.limit }} word{{ item.limit|pluralize }}{% endif %}</label><input id="rw-answer" name="answer" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Your answer">
+{% endif %}
+<p id="rw-mark-summary" class="ww-small muted">No evidence marked (optional).</p>
+<div class="rw-actions"><button class="button" type="submit" id="rw-check">Check answer</button><button class="button button-ghost" type="button" id="rw-retry" hidden>Try again</button></div>
+</form>
+<p class="ww-status-text" id="rw-save-status" role="status"></p><p class="ww-status-text" id="rw-check-status" role="status"></p>
+<section class="ww-review" id="rw-result" hidden aria-label="Answer review"><p class="ww-kicker">03 · Understand &amp; review</p><h3 id="rw-result-title"></h3><p id="rw-result-answer"></p><p id="rw-explanation"></p><p id="rw-evidence-summary" class="rw-evidence-note"></p><div id="rw-evidence-links" class="rw-actions"></div><p id="rw-evidence-feedback" class="ww-small muted"></p><p class="ww-small muted">Correct answers are highlighted in the passage, where the question has explicit evidence. For Not Given, review the full passage rather than treating absence as a contradiction.</p></section>
+</section>
+</div><footer class="ww-task-nav"><a href="{% url 'reading_workshop' %}?skill={{ skill.key }}">Return to exercises</a>{% if following %}<a class="button" href="{{ following.url }}">Next exercise →</a>{% else %}<a class="button" href="{% url 'reading_workshop' %}">Choose another skill →</a>{% endif %}</footer>
+{% endif %}
+</div>
+{{ data|json_script:"rw-data" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'writing/reading-workshop.js' %}" defer></script>{% endblock %}
