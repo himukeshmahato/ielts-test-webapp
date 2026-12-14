@@ -23,6 +23,8 @@
 .sp-jump button[aria-current=true]{outline:2px solid var(--accent)}
 .sp-jump button[data-done=true]{background:#d1fae5;color:#14532d;border-color:#16a34a}
 .sp-recording{color:#be123c;font-weight:700}
+.sp-room.sp-review{grid-template-columns:minmax(0,1fr)}
+.sp-review #prep-timer,.sp-review #prep-count{display:none}
 .sp-review .sp-step{margin:12px 0;padding:12px 0;border-bottom:1px solid #a6a6a6}
 .sp-counts{font-size:.9em;opacity:.8}
 @media(max-width:700px){.sp-room{grid-template-columns:1fr}.sp-examiner{padding:12px}.sp-avatar{width:62px;height:62px;font-size:22px}}
@@ -156,8 +158,8 @@
     $("sp-next").disabled=locked||reviewing;
     $("sp-next").textContent=index===steps.length-1?"Finish interview":"Next question";
     $("sp-review").disabled=locked||reviewing;
-    $("sp-replay").disabled=locked||!!active||phase==="prep"||reviewing||(simulation&&phase==="answer");
-    $("prep-timer").disabled=locked||!!active||phase==="prep"||(simulation&&prepared);
+    $("sp-replay").disabled=locked||!!active||phase==="prep"||reviewing||simulation;
+    $("prep-timer").disabled=locked||!!active||phase==="prep"||phase==="prompt"||reviewing||(simulation&&prepared);
     Array.from($("sp-jump").children).forEach(b=>b.disabled=locked||simulation||reviewing);
     steps.forEach(s=>{const b=s.querySelector(".record-btn");b.disabled=!supported||locked||reviewing&&simulation||!!active&&active.step!==s||(!reviewing&&s!==step())||(!reviewing&&phase==="prep")||(!reviewing&&phase==="prompt");});
   }
@@ -320,10 +322,10 @@
   });
   $("mic-test").addEventListener("click",async()=>{
     if(!supported){$("mic-status").textContent="Audio recording is unavailable in this browser. Typed transcripts still work.";return;}
-    $("mic-test").disabled=true;
+    $("mic-test").disabled=true;$("sp-start").disabled=true;
     try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stopStream(stream);$("mic-status").textContent="Microphone access is ready.";}
     catch(e){$("mic-status").textContent="Microphone access was denied or no device was found.";}
-    finally{$("mic-test").disabled=false;}
+    finally{$("mic-test").disabled=false;$("sp-start").disabled=false;}
   });
   if(!supported){$("sp-auto-record").disabled=true;$("mic-status").textContent="Audio recording is not supported; use typed transcripts.";}
   if(!Recognition)$("sp-recognize").disabled=true;
@@ -336,7 +338,7 @@
   $("sp-review").addEventListener("click",openReview);
   $("sp-back").addEventListener("click",async()=>{if(pending||navigating)return;await stopRecording();steps.forEach(s=>{const h=s.querySelector(".sp-review-label");if(h)h.hidden=true;});finishedAt=0;show(index,false);});
   $("sp-font").addEventListener("change",e=>root.style.setProperty("--sp-font",e.target.value+"px"));
-  $("sp-fullscreen").addEventListener("click",async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(root.requestFullscreen)await root.requestFullscreen();else state("Display","Full screen is not supported in this browser.");}catch(e){state("Display","Full screen is unavailable.");}});
+  $("sp-fullscreen").addEventListener("click",async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else state("Display","Full screen is not supported in this browser.");}catch(e){state("Display","Full screen is unavailable.");}});
   document.addEventListener("fullscreenchange",()=>{$("sp-fullscreen").textContent=document.fullscreenElement?"Exit full screen":"Full screen";});
   setInterval(()=>{
     if(!started||reviewing)return;
