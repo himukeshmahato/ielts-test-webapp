@@ -1,204 +1,365 @@
 {% extends "writing/base.html" %}
 {% block title %}Speaking {{ test.title }} - IELTS{% endblock %}
-
 {% block content %}
-<div class="test-chrome" style="--skill: {{ meta.color }}">
-  <span class="test-chrome-title">Speaking · {{ test.title }}</span>
-  <span class="test-timer" id="timer">0:00</span>
-</div>
-
-<section class="card">
-  <h2>Before you start</h2>
-  <p>Find a quiet place. Press <strong>Record</strong> for each answer and
-  speak naturally, like the real test (11-14 minutes). Your browser may
-  transcribe your speech automatically; you can also type or fix the
-  text. The AI examiner evaluates the transcript, so pronunciation is
-  not assessed. Fluency feedback is limited to the transcript.</p>
-  <p id="mic-status" class="muted">Microphone not tested yet.</p>
-  <button type="button" class="button button-ghost" id="mic-test">Test microphone</button>
-</section>
-
-<form method="post" id="speaking-form">
-  <input type="hidden" name="mode" value="{{ mode }}">
-  {% csrf_token %}
-  {% if full %}<input type="hidden" name="full" value="{{ full.pk }}">{% endif %}
-  <input type="hidden" name="time_used_seconds" id="time-used" value="0">
-
-  <section class="card">
-    <h2 style="color: {{ meta.color }}">Part 1 - Introduction and interview</h2>
-    <p class="subtitle">{{ test.part1_topic }}</p>
-    {% for question in test.part1 %}
-    <div class="speaking-q">
-      <p><strong>{{ forloop.counter }}.</strong> {{ question }}</p>
-      <div class="record-row">
-        <button type="button" class="button button-small record-btn"
-                style="background: {{ meta.color }}">&#9679; Record</button>
-        <audio controls hidden></audio>
-      </div>
-      <textarea name="part1_answer" rows="3" class="transcript"
-                placeholder="Your answer transcript appears here (or type it)"></textarea>
+<style>
+#speaking-studio {max-width:1000px;margin:auto;--accent:#b91c51}
+#speaking-studio [hidden]{display:none!important}
+.sp-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.sp-tools,.sp-actions,.sp-record{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sp-tools label{display:flex;align-items:center;gap:6px}
+.sp-progress{width:100%;height:8px;accent-color:var(--accent)}
+.sp-room{display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2.3fr);gap:18px;margin-top:16px}
+.sp-examiner{text-align:center;align-self:start}
+.sp-avatar{display:grid;place-items:center;border-radius:50%;width:104px;height:104px;background:#fce7f3;color:#9d174d;margin:12px auto;font-size:38px;font-weight:700}
+.sp-badge{display:inline-block;padding:5px 12px;border:1px solid currentColor;border-radius:100px;font-size:13px}
+.sp-status{min-height:48px}
+.sp-question{font-size:1.16em;font-weight:600;line-height:1.55}
+.sp-clock{font-variant-numeric:tabular-nums;font-size:1.35em;font-weight:700}
+.sp-step{font-size:var(--sp-font,16px)}
+.sp-step textarea,#prep-notes{width:100%;box-sizing:border-box}
+.sp-step audio{max-width:100%;height:38px}
+.sp-jump{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.sp-jump button{min-width:36px;padding:7px 10px;border:1px solid #a6a6a6;border-radius:7px;background:transparent;color:inherit;cursor:pointer}
+.sp-jump button[aria-current=true]{outline:2px solid var(--accent)}
+.sp-jump button[data-done=true]{background:#d1fae5;color:#14532d;border-color:#16a34a}
+.sp-recording{color:#be123c;font-weight:700}
+.sp-review .sp-step{margin:12px 0;padding:12px 0;border-bottom:1px solid #a6a6a6}
+.sp-counts{font-size:.9em;opacity:.8}
+@media(max-width:700px){.sp-room{grid-template-columns:1fr}.sp-examiner{padding:12px}.sp-avatar{width:62px;height:62px;font-size:22px}}
+</style>
+<div id="speaking-studio" data-mode="{{ mode }}">
+  <div class="card sp-head">
+    <div><p class="muted">IELTS SPEAKING ROOM · {{ mode|title }}</p><h1>Speaking · {{ test.title }}</h1></div>
+    <div><div class="muted" id="clock-label">Elapsed time</div><div id="timer" class="sp-clock" aria-label="Test time">0:00</div></div>
+    <div class="sp-tools">
+      <button type="button" class="button button-ghost" id="sp-fullscreen">Full screen</button>
+      <label>Text size <select id="sp-font"><option value="16">Normal</option><option value="19">Large</option><option value="22">Extra large</option></select></label>
+      <label>Examiner volume <input id="sp-volume" type="range" min="0" max="1" step="0.1" value="1"></label>
     </div>
-    {% endfor %}
-  </section>
-
-  <section class="card">
-    <h2 style="color: {{ meta.color }}">Part 2 - Long turn</h2>
-    <div class="cue-card">
-      <p><strong>{{ test.part2.topic }}</strong></p>
-      <p>You should say:</p>
-      <ul>
-        {% for bullet in test.part2.bullets %}<li>{{ bullet }}</li>{% endfor %}
-      </ul>
-      <p>{{ test.part2.closing }}</p>
-    </div>
-    <p>You have <strong>1 minute</strong> to prepare and make notes,
-    then speak for <strong>1-2 minutes</strong>.</p>
-    <div class="record-row">
-      <button type="button" class="button button-ghost" id="prep-timer">
-        Start 1-minute preparation</button>
-      <span id="prep-count" class="test-timer"></span>
-    </div>
-    <div class="speaking-q">
-      <div class="record-row">
-        <button type="button" class="button button-small record-btn"
-                style="background: {{ meta.color }}">&#9679; Record</button>
-        <audio controls hidden></audio>
-      </div>
-      <textarea name="part2_answer" rows="6" class="transcript"
-                placeholder="Your long-turn transcript appears here (or type it)"></textarea>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2 style="color: {{ meta.color }}">Part 3 - Discussion</h2>
-    <p class="subtitle">{{ test.part3_topic }}</p>
-    {% for question in test.part3 %}
-    <div class="speaking-q">
-      <p><strong>{{ forloop.counter }}.</strong> {{ question }}</p>
-      <div class="record-row">
-        <button type="button" class="button button-small record-btn"
-                style="background: {{ meta.color }}">&#9679; Record</button>
-        <audio controls hidden></audio>
-      </div>
-      <textarea name="part3_answer" rows="4" class="transcript"
-                placeholder="Your answer transcript appears here (or type it)"></textarea>
-    </div>
-    {% endfor %}
-  </section>
-
-  <div class="test-submit">
-    <button type="submit" class="button button-large"
-            style="background: {{ meta.color }}">Finish and get AI evaluation</button>
+    <progress class="sp-progress" id="sp-progress" value="0" max="1" aria-label="Questions answered"></progress>
+    <div id="sp-counts" class="sp-counts">Ready to begin</div>
   </div>
-</form>
+
+  <section class="card" id="sp-setup">
+    <h2>Get ready for your interview</h2>
+    <p>A virtual examiner will guide you through the introduction, individual long turn and discussion. Use a quiet room and a headset if possible. A timed simulation has a 14-minute limit; practice mode lets you review and repeat questions.</p>
+    <div class="sp-tools">
+      <button type="button" class="button button-ghost" id="mic-test">Test microphone</button>
+      <label>Examiner voice <select id="sp-voice"><option value="">Default English voice</option></select></label>
+      <button type="button" class="button button-ghost" id="sp-preview">Preview voice</button>
+    </div>
+    <p id="mic-status" class="muted" role="status">Microphone not tested yet.</p>
+    <p><label><input type="checkbox" id="sp-recognize"> Use browser speech recognition to fill transcripts automatically (your browser may send speech to its recognition provider).</label></p>
+    <p><label><input type="checkbox" id="sp-auto-record"> Automatically start microphone recording after each examiner question.</label></p>
+    <p class="muted">Recordings are available for playback during this session, but are not uploaded or saved in your history. Only submitted text is evaluated by your configured AI provider. Pronunciation cannot be scored from a transcript. If speech recognition is unavailable, type or correct the transcript.</p>
+    <button type="button" class="button button-large" id="sp-start">Start interview</button>
+  </section>
+
+  <form method="post" id="speaking-form" hidden>
+    {% csrf_token %}
+    <input type="hidden" name="mode" value="{{ mode }}">
+    {% if full %}<input type="hidden" name="full" value="{{ full.pk }}">{% endif %}
+    <input type="hidden" name="time_used_seconds" id="time-used" value="0">
+
+    <div class="sp-room" id="sp-room">
+      <aside class="card sp-examiner" id="sp-examiner">
+        <div class="sp-avatar" aria-hidden="true">EX</div>
+        <h2>Virtual examiner</h2>
+        <p><span id="sp-phase" class="sp-badge">Ready</span></p>
+        <p id="sp-status" class="sp-status" role="status" aria-live="polite"></p>
+        <div id="sp-answer-clock" class="sp-clock" aria-label="Answer or preparation time">0:00</div>
+        <p class="muted" id="sp-clock-caption">Answer time</p>
+        <button type="button" class="button button-ghost" id="sp-replay">Hear question</button>
+        <button type="button" class="button button-ghost" id="sp-mute">Mute examiner</button>
+      </aside>
+      <section class="card" id="sp-question-panel">
+        <div class="sp-head"><h2 id="sp-part-title">Part 1 — Introduction</h2><span id="sp-position" class="muted"></span></div>
+        {% for question in test.part1 %}
+        <div class="sp-step speaking-q" data-part="1" hidden>
+          <p class="sp-question">{{ question }}</p>
+          <div class="sp-record"><button type="button" class="button record-btn">Record answer</button><audio controls hidden></audio></div>
+          <label>Answer transcript<textarea name="part1_answer" rows="4" class="transcript" placeholder="Speak with transcription enabled, or type your answer."></textarea></label>
+        </div>
+        {% endfor %}
+        <div class="sp-step speaking-q" data-part="2" hidden>
+          <div class="cue-card">
+            <p class="sp-question">{{ test.part2.topic }}</p>
+            <p>You should say:</p>
+            <ul>{% for bullet in test.part2.bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>
+            <p>{{ test.part2.closing }}</p>
+          </div>
+          <p>You have one minute to prepare, then up to two minutes to speak.</p>
+          <label>Preparation notes (not submitted)<textarea id="prep-notes" rows="3" placeholder="Write keywords here..."></textarea></label>
+          <button type="button" class="button button-ghost" id="prep-timer">Start 1-minute preparation</button>
+          <span id="prep-count" class="muted"></span>
+          <div class="sp-record"><button type="button" class="button record-btn">Record answer</button><audio controls hidden></audio></div>
+          <label>Long-turn transcript<textarea name="part2_answer" rows="6" class="transcript" placeholder="Speak for 1–2 minutes, or type your answer."></textarea></label>
+        </div>
+        {% for question in test.part3 %}
+        <div class="sp-step speaking-q" data-part="3" hidden>
+          <p class="sp-question">{{ question }}</p>
+          <div class="sp-record"><button type="button" class="button record-btn">Record answer</button><audio controls hidden></audio></div>
+          <label>Answer transcript<textarea name="part3_answer" rows="4" class="transcript" placeholder="Develop your answer with reasons and examples."></textarea></label>
+        </div>
+        {% endfor %}
+        <div class="sp-actions" id="sp-navigation">
+          <button type="button" class="button button-ghost" id="sp-prev">Previous</button>
+          <button type="button" class="button" id="sp-next">Next question</button>
+          <button type="button" class="button button-ghost" id="sp-review">Review &amp; finish</button>
+        </div>
+        <div id="sp-jump" class="sp-jump" aria-label="Question navigator"></div>
+        <div id="sp-review-actions" hidden>
+          <p id="sp-review-summary" role="status"></p>
+          <button type="button" class="button button-ghost" id="sp-back">Back to interview</button>
+          <button type="submit" class="button button-large">Finish and get AI evaluation</button>
+        </div>
+      </section>
+    </div>
+  </form>
+  <noscript><p>This guided interview requires JavaScript. Enable it to take the test.</p></noscript>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 (function () {
-  var started = Date.now();
-  var timerEl = document.getElementById("timer");
-  var timeUsed = document.getElementById("time-used");
-  setInterval(function () {
-    var elapsed = Math.floor((Date.now() - started) / 1000);
-    timeUsed.value = elapsed;
-    var m = Math.floor(elapsed / 60), s = elapsed % 60;
-    timerEl.textContent = m + ":" + (s < 10 ? "0" : "") + s;
-  }, 1000);
-
-  // Microphone test: ask permission once, report the result.
-  var micStatus = document.getElementById("mic-status");
-  document.getElementById("mic-test").addEventListener("click", function () {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      micStatus.textContent = "This browser cannot record audio. " +
-        "You can still type your answers.";
-      return;
-    }
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-      stream.getTracks().forEach(function (track) { track.stop(); });
-      micStatus.textContent = "Microphone works. You are ready.";
-    }).catch(function () {
-      micStatus.textContent = "Microphone blocked. Allow microphone " +
-        "access in the browser, or type your answers instead.";
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const root = $("speaking-studio"), form = $("speaking-form");
+  const steps = Array.from(form.querySelectorAll(".sp-step"));
+  if (!steps.length) return;
+  const simulation = root.dataset.mode === "simulation";
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const speech = window.speechSynthesis;
+  const supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const titles = {"1":"Part 1 — Introduction and interview","2":"Part 2 — Individual long turn","3":"Part 3 — Discussion"};
+  let index = 0, started = 0, finishedAt = 0, deadline = 0, phase = "idle";
+  let prepUntil = 0, answerUntil = 0, active = null, pending = false, navigating = false;
+  let promptVersion = 0, promptTimeout = 0, reviewing = false, expired = false, muted = false;
+  let lastPart = "", prepared = false;
+  const recordings = new Map();
+  const fmt = n => Math.floor(Math.max(0,n)/60)+":"+String(Math.max(0,n)%60).padStart(2,"0");
+  const step = () => steps[index];
+  const part = () => step().dataset.part;
+  const textBox = s => s.querySelector(".transcript");
+  const state = (label, message) => {$("sp-phase").textContent=label; $("sp-status").textContent=message;};
+  function sync(){
+    const answered=steps.filter(s=>textBox(s).value.trim()).length;
+    $("sp-progress").max=steps.length; $("sp-progress").value=answered;
+    $("sp-counts").textContent=answered+" of "+steps.length+" transcripts completed · "+recordings.size+" audio recordings in this session";
+    Array.from($("sp-jump").children).forEach((b,i)=>{b.dataset.done=String(!!textBox(steps[i]).value.trim());b.setAttribute("aria-current",String(i===index&&!reviewing));});
+    if(reviewing) $("sp-review-summary").textContent=answered+" of "+steps.length+" answers ready. "+(answered<steps.length?"Blank answers will reduce the usefulness of the feedback.":"Review your transcripts before submitting.");
+  }
+  function controls(){
+    const locked=navigating||pending||phase==="stopping";
+    $("sp-prev").disabled=locked||simulation||index===0;
+    $("sp-next").disabled=locked||reviewing;
+    $("sp-next").textContent=index===steps.length-1?"Finish interview":"Next question";
+    $("sp-review").disabled=locked||reviewing;
+    $("sp-replay").disabled=locked||!!active||phase==="prep"||reviewing||(simulation&&phase==="answer");
+    $("prep-timer").disabled=locked||!!active||phase==="prep"||(simulation&&prepared);
+    Array.from($("sp-jump").children).forEach(b=>b.disabled=locked||simulation||reviewing);
+    steps.forEach(s=>{const b=s.querySelector(".record-btn");b.disabled=!supported||locked||reviewing&&simulation||!!active&&active.step!==s||(!reviewing&&s!==step())||(!reviewing&&phase==="prep")||(!reviewing&&phase==="prompt");});
+  }
+  function refreshVoices(){
+    if(!speech)return;
+    const select=$("sp-voice"), selected=select.value;
+    const voices=speech.getVoices().filter(v=>/^en(?:-|$)/i.test(v.lang));
+    select.replaceChildren(new Option("Default English voice",""));
+    voices.sort((a,b)=>Number(b.lang==="en-GB")-Number(a.lang==="en-GB")).forEach(v=>select.add(new Option(v.name+" ("+v.lang+")",v.voiceURI)));
+    if(voices.some(v=>v.voiceURI===selected))select.value=selected;
+  }
+  refreshVoices();
+  if(speech) speech.addEventListener("voiceschanged",refreshVoices);
+  function cancelPrompt(){promptVersion++;clearTimeout(promptTimeout);if(speech)speech.cancel();}
+  function say(text, done){
+    cancelPrompt();
+    const version=promptVersion;
+    let ended=false;
+    function finish(){if(ended||version!==promptVersion)return;ended=true;clearTimeout(promptTimeout);done();}
+    if(!speech||muted||!window.SpeechSynthesisUtterance){finish();return;}
+    const u=new SpeechSynthesisUtterance(text);u.lang="en-GB";u.rate=0.94;u.volume=Number($("sp-volume").value);
+    const voice=speech.getVoices().find(v=>v.voiceURI===$("sp-voice").value);
+    if(voice){u.voice=voice;u.lang=voice.lang;}
+    u.onend=finish;u.onerror=finish;
+    promptTimeout=setTimeout(()=>{if(version===promptVersion){speech.cancel();finish();}},Math.max(12000,text.length*120));
+    try{speech.speak(u);}catch(e){finish();}
+  }
+  function promptText(){
+    const s=step(), p=part();
+    let question=s.querySelector(".sp-question").textContent.trim();
+    if(p==="2") question=s.querySelector(".cue-card").innerText.trim()+". You have one minute to prepare, followed by up to two minutes to speak.";
+    const intro=p!==lastPart?({"1":"Hello. Let's start with some questions about you. ","2":"Now I'd like you to talk about a topic. ","3":"Let's discuss some related ideas in more detail. "}[p]):"";
+    lastPart=p;return intro+question;
+  }
+  function answerTime(){return part()==="2"?120:part()==="1"?30:55;}
+  function beginAnswer(auto){
+    if(reviewing||expired)return;
+    phase="answer";prepUntil=0;answerUntil=simulation||part()==="2"?Date.now()+answerTime()*1000:0;
+    $("sp-clock-caption").textContent="Answer time";
+    state("Your turn","Record your answer or type the transcript. Move on when finished.");
+    controls();
+    if(auto&&$("sp-auto-record").checked&&supported) startRecording(step());
+  }
+  function beginPrep(){
+    if(reviewing||active||pending||phase==="prep"||expired)return;
+    cancelPrompt();prepared=true;phase="prep";prepUntil=Date.now()+60000;answerUntil=0;
+    $("sp-clock-caption").textContent="Preparation remaining";$("prep-count").textContent="Preparation in progress";
+    state("Preparation","Use this minute to make short notes. Speaking time begins automatically.");controls();
+  }
+  function ask(){
+    if(reviewing||expired)return;
+    phase="prompt";prepUntil=answerUntil=0;
+    state("Examiner speaking","Listen to the question, then respond.");
+    controls();
+    say(promptText(),()=>{
+      if(reviewing||expired)return;
+      if(part()==="2"&&!prepared){beginPrep();}else{beginAnswer(true);}
     });
-  });
-
-  // Part 2 preparation countdown.
-  var prepButton = document.getElementById("prep-timer");
-  var prepCount = document.getElementById("prep-count");
-  prepButton.addEventListener("click", function () {
-    var left = 60;
-    prepButton.disabled = true;
-    prepCount.textContent = "1:00";
-    var clock = setInterval(function () {
-      left--;
-      prepCount.textContent = "0:" + (left < 10 ? "0" : "") + left;
-      if (left <= 0) {
-        clearInterval(clock);
-        prepCount.textContent = "Time to speak!";
-        prepButton.disabled = false;
-      }
-    }, 1000);
-  });
-
-  // Recording + transcription per question.
-  // MediaRecorder keeps the audio for playback; the browser's speech
-  // recognition (Chrome) fills the transcript box while you speak.
-  var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  document.querySelectorAll(".speaking-q").forEach(function (box) {
-    var button = box.querySelector(".record-btn");
-    var audio = box.querySelector("audio");
-    var transcript = box.querySelector(".transcript");
-    var recorder = null, chunks = [], recognition = null, recording = false;
-
-    button.addEventListener("click", function () {
-      if (recording) {
-        if (recorder) recorder.stop();
-        if (recognition) recognition.stop();
-        return;
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        transcript.focus();
-        return;
-      }
-      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-        chunks = [];
-        recorder = new MediaRecorder(stream);
-        recorder.ondataavailable = function (event) { chunks.push(event.data); };
-        recorder.onstop = function () {
-          stream.getTracks().forEach(function (track) { track.stop(); });
-          audio.src = URL.createObjectURL(
-            new Blob(chunks, { type: recorder.mimeType }));
-          audio.hidden = false;
-          recording = false;
-          button.innerHTML = "&#9679; Record again";
-        };
-        recorder.start();
-        recording = true;
-        button.textContent = "■ Stop";
-
-        if (Recognition) {
-          recognition = new Recognition();
-          recognition.lang = "en-GB";
-          recognition.continuous = true;
-          recognition.interimResults = false;
-          recognition.onresult = function (event) {
-            for (var i = event.resultIndex; i < event.results.length; i++) {
-              if (event.results[i].isFinal) {
-                transcript.value = (transcript.value + " " +
-                  event.results[i][0].transcript).trim();
-              }
-            }
-          };
-          recognition.onerror = function () { /* typing still works */ };
-          try { recognition.start(); } catch (e) { /* already running */ }
+  }
+  function show(i, speak=true){
+    index=i;reviewing=false;prepared=false;prepUntil=answerUntil=0;
+    $("prep-count").textContent="";
+    $("sp-room").classList.remove("sp-review");
+    $("sp-examiner").hidden=false;
+    $("sp-review-actions").hidden=true;$("sp-navigation").hidden=false;$("sp-jump").hidden=false;
+    steps.forEach((s,n)=>s.hidden=n!==index);
+    $("sp-part-title").textContent=titles[part()];
+    const group=steps.filter(s=>s.dataset.part===part());
+    $("sp-position").textContent="Question "+(group.indexOf(step())+1)+" of "+group.length+" · "+(index+1)+"/"+steps.length;
+    phase="answer";state("Your turn","Ready when you are.");sync();controls();
+    if(speak)ask();
+  }
+  function stopStream(stream){if(stream)stream.getTracks().forEach(t=>t.stop());}
+  function stopRecording(){
+    const a=active;if(!a)return Promise.resolve();
+    if(a.stopPromise)return a.stopPromise;
+    phase="stopping";controls();
+    a.stopPromise=new Promise(resolve=>{
+      let mediaDone=false,recognitionDone=!a.recognition,settled=false;
+      let timeout;
+      function complete(){
+        if(settled||!mediaDone||!recognitionDone)return;
+        settled=true;clearTimeout(timeout);stopStream(a.stream);
+        if(active===a)active=null;
+        if(a.chunks.length){
+          if(recordings.has(a.step))URL.revokeObjectURL(recordings.get(a.step));
+          const url=URL.createObjectURL(new Blob(a.chunks,{type:a.recorder.mimeType||"audio/webm"}));
+          recordings.set(a.step,url);
+          const audio=a.step.querySelector("audio");audio.src=url;audio.hidden=false;
         }
-      }).catch(function () {
-        micStatus.textContent = "Microphone blocked. Type your answer instead.";
-        transcript.focus();
-      });
+        a.step.querySelector(".record-btn").textContent="Record again";
+        a.step.querySelector(".record-btn").classList.remove("sp-recording");
+        phase=reviewing?"review":"answer";state(reviewing?"Review":"Your turn","Recording stopped. Review or continue.");sync();controls();resolve();
+      }
+      a.recorder.onstop=()=>{mediaDone=true;complete();};
+      if(a.recognition){a.recognition.onend=()=>{recognitionDone=true;complete();};try{a.recognition.stop();}catch(e){recognitionDone=true;}}
+      timeout=setTimeout(()=>{mediaDone=recognitionDone=true;try{if(a.recognition)a.recognition.abort();}catch(e){}complete();},2500);
+      try{if(a.recorder.state!=="inactive")a.recorder.stop();else mediaDone=true;}catch(e){mediaDone=true;}
+      complete();
     });
+    return a.stopPromise;
+  }
+  async function startRecording(s){
+    if(!supported||pending||active||navigating||phase==="prompt"||phase==="prep"||expired&&simulation)return;
+    pending=true;controls();state("Microphone","Requesting microphone access…");
+    let stream;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(navigating||expired||(!reviewing&&step()!==s)){stopStream(stream);return;}
+      cancelPrompt();
+      const a={step:s,stream,recorder:new MediaRecorder(stream),chunks:[],recognition:null,stopPromise:null};
+      a.recorder.ondataavailable=e=>{if(e.data.size)a.chunks.push(e.data);};
+      a.recorder.onerror=()=>stopRecording();
+      a.recorder.start();active=a;
+      if(Recognition&&$("sp-recognize").checked){
+        const rec=new Recognition();a.recognition=rec;rec.lang="en-GB";rec.continuous=true;rec.interimResults=false;
+        let fresh="";
+        rec.onresult=e=>{for(let j=e.resultIndex;j<e.results.length;j++){if(e.results[j].isFinal)fresh+=(fresh?" ":"")+e.results[j][0].transcript;}if(fresh){textBox(s).value=fresh.trim();sync();}};
+        rec.onerror=()=>{state("Recording","Audio is recording, but transcription is unavailable. Edit the transcript manually.");};
+        rec.onend=()=>{if(a.recognition===rec&&!a.stopPromise)a.recognition=null;};
+        try{rec.start();}catch(e){a.recognition=null;}
+      }
+      phase="recording";s.querySelector(".record-btn").textContent="Stop recording";s.querySelector(".record-btn").classList.add("sp-recording");
+      if(!reviewing&&part()==="2"&&!answerUntil)answerUntil=Date.now()+120000;
+      state("Recording","Speak naturally. Stop recording or choose the next question when ready.");
+    }catch(e){stopStream(stream);state("Microphone unavailable","Allow microphone access or type your answer.");}
+    finally{pending=false;controls();}
+  }
+  async function move(target){
+    if(navigating||pending||reviewing)return;
+    navigating=true;cancelPrompt();prepUntil=answerUntil=0;controls();
+    await stopRecording();navigating=false;
+    if(target>=steps.length){openReview();return;}
+    if(expired){openReview();return;}
+    show(Math.max(0,target));
+  }
+  async function openReview(){
+    if(reviewing||navigating||pending)return;
+    navigating=true;cancelPrompt();prepUntil=answerUntil=0;controls();await stopRecording();navigating=false;
+    reviewing=true;phase="review";finishedAt=Date.now();
+    $("sp-room").classList.add("sp-review");$("sp-examiner").hidden=true;
+    $("sp-navigation").hidden=true;$("sp-jump").hidden=true;
+    $("sp-part-title").textContent="Review your interview";
+    $("sp-position").textContent="Listen back and check your transcripts";
+    steps.forEach((s,i)=>{s.hidden=false;if(!s.querySelector(".sp-review-label")){const h=document.createElement("h3");h.className="sp-review-label";h.textContent=titles[s.dataset.part]+" · Question "+(i+1);s.prepend(h);}s.querySelector(".sp-review-label").hidden=false;});
+    $("sp-review-actions").hidden=false;$("sp-back").hidden=simulation;
+    $("time-used").value=Math.floor((finishedAt-started)/1000);sync();controls();
+    $("sp-part-title").scrollIntoView({block:"start"});
+  }
+  steps.forEach((s,i)=>{
+    const b=document.createElement("button");b.type="button";b.textContent=String(i+1);b.title=titles[s.dataset.part];b.addEventListener("click",()=>move(i));$("sp-jump").append(b);
+    textBox(s).addEventListener("input",sync);
+    s.querySelector(".record-btn").addEventListener("click",()=>active&&active.step===s?stopRecording():startRecording(s));
+    s.querySelector("audio").addEventListener("play",()=>{steps.forEach(other=>{if(other!==s)other.querySelector("audio").pause();});});
   });
+  $("sp-start").addEventListener("click",()=>{
+    if(started)return;started=Date.now();deadline=started+840000;
+    $("clock-label").textContent=simulation?"Time remaining":"Elapsed time";
+    $("sp-setup").hidden=true;form.hidden=false;show(0);
+  });
+  $("mic-test").addEventListener("click",async()=>{
+    if(!supported){$("mic-status").textContent="Audio recording is unavailable in this browser. Typed transcripts still work.";return;}
+    $("mic-test").disabled=true;
+    try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stopStream(stream);$("mic-status").textContent="Microphone access is ready.";}
+    catch(e){$("mic-status").textContent="Microphone access was denied or no device was found.";}
+    finally{$("mic-test").disabled=false;}
+  });
+  if(!supported){$("sp-auto-record").disabled=true;$("mic-status").textContent="Audio recording is not supported; use typed transcripts.";}
+  if(!Recognition)$("sp-recognize").disabled=true;
+  $("sp-preview").addEventListener("click",()=>say("Hello. I will be your virtual speaking examiner today.",()=>{}));
+  $("sp-replay").addEventListener("click",()=>{if(!active&&!reviewing&&phase!=="prep")ask();});
+  $("sp-mute").addEventListener("click",()=>{muted=!muted;$("sp-mute").textContent=muted?"Unmute examiner":"Mute examiner";if(muted&&phase==="prompt"){cancelPrompt();if(part()==="2"&&!prepared)beginPrep();else beginAnswer(true);}});
+  $("prep-timer").addEventListener("click",beginPrep);
+  $("sp-prev").addEventListener("click",()=>move(index-1));
+  $("sp-next").addEventListener("click",()=>move(index+1));
+  $("sp-review").addEventListener("click",openReview);
+  $("sp-back").addEventListener("click",async()=>{if(pending||navigating)return;await stopRecording();steps.forEach(s=>{const h=s.querySelector(".sp-review-label");if(h)h.hidden=true;});finishedAt=0;show(index,false);});
+  $("sp-font").addEventListener("change",e=>root.style.setProperty("--sp-font",e.target.value+"px"));
+  $("sp-fullscreen").addEventListener("click",async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(root.requestFullscreen)await root.requestFullscreen();else state("Display","Full screen is not supported in this browser.");}catch(e){state("Display","Full screen is unavailable.");}});
+  document.addEventListener("fullscreenchange",()=>{$("sp-fullscreen").textContent=document.fullscreenElement?"Exit full screen":"Full screen";});
+  setInterval(()=>{
+    if(!started||reviewing)return;
+    const now=Date.now(), elapsed=Math.floor((now-started)/1000);
+    $("time-used").value=elapsed;$("timer").textContent=fmt(simulation?Math.ceil((deadline-now)/1000):elapsed);
+    if(simulation&&now>=deadline){expired=true;cancelPrompt();if(!pending&&!navigating)openReview();return;}
+    if(prepUntil){const left=Math.ceil((prepUntil-now)/1000);$("sp-answer-clock").textContent=fmt(left);if(left<=0){$("prep-count").textContent="Time to speak";beginAnswer(true);}return;}
+    if(answerUntil){const left=Math.ceil((answerUntil-now)/1000);$("sp-answer-clock").textContent=fmt(left);if(left<=0&&!pending&&!navigating){answerUntil=0;if(simulation)move(index+1);else{stopRecording();state("Time complete","Your two-minute speaking time has ended. Continue when ready.");}}}
+    else $("sp-answer-clock").textContent="—";
+  },250);
+  let submitting=false;
+  form.addEventListener("submit",async e=>{
+    if(submitting)return;
+    e.preventDefault();
+    if(pending||navigating)return;
+    if(!reviewing){openReview();return;}
+    if(!steps.some(s=>textBox(s).value.trim())){ $("sp-review-summary").textContent="Enter at least one transcript before requesting feedback.";return; }
+    if(active)await stopRecording();
+    submitting=true;cancelPrompt();$("time-used").value=Math.floor(((finishedAt||Date.now())-started)/1000);
+    form.submit();
+  });
+  window.addEventListener("pagehide",()=>{cancelPrompt();if(active){try{if(active.recognition)active.recognition.abort();}catch(e){}stopStream(active.stream);}recordings.forEach(url=>URL.revokeObjectURL(url));});
+  sync();controls();
 })();
 </script>
 {% endblock %}
