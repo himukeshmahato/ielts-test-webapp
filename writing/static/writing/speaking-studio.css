@@ -175,3 +175,9 @@
   .speaking-review-audio audio,.speaking-check audio{width:100%;max-width:100%}
   .speaking-review-header,.speaking-submit-card{align-items:stretch;flex-direction:column}
 }
+.speaking-part-select{display:grid;gap:9px;margin:18px 0;padding:14px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);min-width:0}
+.speaking-part-select label{margin:0}
+.speaking-part-select select{width:100%;max-width:100%;margin:0}
+.speaking-part-select .button{justify-self:start}
+.speaking-selected-parts{margin:12px 0 8px}
+@media(max-width:780px){.speaking-part-select .button{width:100%;min-height:44px}.speaking-part-select select{font-size:16px}}
