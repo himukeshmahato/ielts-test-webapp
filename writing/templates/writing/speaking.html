@@ -14,8 +14,19 @@
     <div class="speaking-setup-intro">
       <span class="speaking-round-icon" aria-hidden="true">◎</span><h2 id="setup-heading">Get comfortable. Then begin.</h2>
       <p>Check your sound and microphone. The examiner asks one question at a time, and your preparation and response timers guide you through the sitting.</p>
-      <ol class="speaking-part-guide"><li><span>01</span><div><strong>Introduction and interview</strong><small>Everyday topics · about 4–5 minutes</small></div></li><li><span>02</span><div><strong>Your long turn</strong><small>1 minute to prepare · up to 2 minutes to speak</small></div></li><li><span>03</span><div><strong>A wider discussion</strong><small>Ideas and opinions · about 4–5 minutes</small></div></li></ol>
-      <p class="speaking-small">{% if mode == 'simulation' %}The rehearsal has a 13-minute overall limit. With hands-free enabled, Parts 1 and 3 advance when you finish speaking, not when an individual question timer expires. Part 2 still allows one minute to prepare and up to two minutes to speak.{% else %}Work at your own pace, repeat a question or re-record an answer. You can also choose a time limit for this sitting.{% endif %}</p>
+      {% if not full %}
+      <form class="speaking-part-select" method="get" action="{% url 'speaking_test' test.id %}" aria-label="Choose speaking parts">
+        <label for="speaking-part-choice"><strong>Which parts would you like to take?</strong></label>
+        <select id="speaking-part-choice" name="parts">{% for choice in part_choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
+        <label for="speaking-mode-choice">Mode</label>
+        <select id="speaking-mode-choice" name="mode"><option value="practice"{% if mode == 'practice' %} selected{% endif %}>Practice — at your pace</option><option value="simulation"{% if mode == 'simulation' %} selected{% endif %}>Timed speaking test</option></select>
+        <button type="submit" class="button button-ghost">Apply selection</button>
+        <p class="speaking-small">Each selection has its own saved sitting. Changing parts does not replace another selection's saved draft.</p>
+      </form>
+      {% endif %}
+      <p class="speaking-selected-parts"><strong>{% if parts|length == 3 %}Full speaking interview{% else %}Selected: Part{{ parts|pluralize }} {{ parts|join:" + " }}{% endif %}</strong></p>
+      <ol class="speaking-part-guide">{% if 1 in parts %}<li><span>01</span><div><strong>Introduction and interview</strong><small>Everyday topics · about 4–5 minutes</small></div></li>{% endif %}{% if 2 in parts %}<li><span>02</span><div><strong>Your long turn</strong><small>1 minute to prepare · up to 2 minutes to speak</small></div></li>{% endif %}{% if 3 in parts %}<li><span>03</span><div><strong>A wider discussion</strong><small>Ideas and opinions · about 4–5 minutes</small></div></li>{% endif %}</ol>
+      <p class="speaking-small">{% if mode == 'simulation' %}This selection has an overall time limit of {{ duration_label }}. With hands-free enabled, Parts 1 and 3 advance when you finish speaking, not when an individual question timer expires. Part 2 still allows one minute to prepare and up to two minutes to speak.{% else %}Work at your own pace, repeat a question or re-record an answer. You can also choose a time limit for this sitting.{% endif %}</p>
       <div class="speaking-resume" id="speaking-resume" hidden><strong>A saved sitting is available</strong><p id="speaking-resume-detail"></p><div class="speaking-actions"><button type="button" class="button" id="speaking-resume-button">Resume sitting</button><button type="button" class="button button-ghost" id="speaking-review-saved">Review saved answers</button></div></div>
     </div>
     <div class="speaking-setup-controls">
@@ -50,7 +61,7 @@
     <div id="speaking-review-list" class="exam-readable"></div>
     <form method="post" id="speaking-form" class="speaking-submit-card">
       {% csrf_token %}<input type="hidden" name="mode" value="{{ mode }}">{% if full %}<input type="hidden" name="full" value="{{ full.pk }}">{% endif %}
-      <input type="hidden" name="parts" id="speaking-parts-field" value="1,2,3"><input type="hidden" name="time_used_seconds" id="time-used" value="0"><input type="hidden" name="time_limit_seconds" id="speaking-limit-field" value="0"><input type="hidden" name="session_id" id="speaking-session-id" value=""><input type="hidden" name="recording_manifest" id="speaking-recording-manifest" value="[]"><input type="hidden" name="preparation_notes" id="speaking-notes-field" value=""><div id="speaking-answer-fields"></div>
+      <input type="hidden" name="parts" id="speaking-parts-field" value="{{ parts|join:',' }}"><input type="hidden" name="time_used_seconds" id="time-used" value="0"><input type="hidden" name="time_limit_seconds" id="speaking-limit-field" value="0"><input type="hidden" name="session_id" id="speaking-session-id" value=""><input type="hidden" name="recording_manifest" id="speaking-recording-manifest" value="[]"><input type="hidden" name="preparation_notes" id="speaking-notes-field" value=""><div id="speaking-answer-fields"></div>
       <div><h3>Save your sitting and get feedback</h3><p class="speaking-small">Your configured AI provider can coach the transcript’s organisation, vocabulary and grammar. Pronunciation and a valid overall Speaking band require audio assessment.</p><p class="speaking-small" id="speaking-submit-note"></p></div><button type="submit" class="button speaking-submit" id="speaking-submit">Save and get feedback →</button>
     </form>
   </section>
