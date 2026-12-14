@@ -249,6 +249,7 @@ def _call_gemini(prompt):
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
+            "User-Agent": "IELTS-Writing-Practice/1.0",
             # Key goes in a header, not the URL, so it stays out of logs.
             "x-goog-api-key": settings.GEMINI_API_KEY,
         },
@@ -283,6 +284,7 @@ def _call_groq(prompt):
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
+            "User-Agent": "IELTS-Writing-Practice/1.0",
             "Authorization": f"Bearer {settings.GROQ_API_KEY}",
         },
         method="POST",
@@ -314,6 +316,7 @@ def _call_openrouter(prompt):
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
+            "User-Agent": "IELTS-Writing-Practice/1.0",
             "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
             "X-Title": "IELTS Writing Practice",
         },
@@ -354,6 +357,7 @@ def _call_custom(prompt, name, base_url, api_key, model):
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
+            "User-Agent": "IELTS-Writing-Practice/1.0",
             "Authorization": f"Bearer {api_key}",
         },
         method="POST",

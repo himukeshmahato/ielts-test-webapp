@@ -141,10 +141,14 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 GEMINI_API_KEY = env("GEMINI_API_KEY")
 GEMINI_MODEL = env("GEMINI_MODEL", "gemini-2.5-flash")
 GROQ_API_KEY = env("GROQ_API_KEY")
-GROQ_MODEL = env("GROQ_MODEL", "llama-3.3-70b-versatile")
+# llama-3.3-70b-versatile was shut down on Groq free/developer
+# tiers in Aug 2026; gpt-oss-120b is Groq's named replacement.
+GROQ_MODEL = env("GROQ_MODEL", "openai/gpt-oss-120b")
 OPENROUTER_API_KEY = env("OPENROUTER_API_KEY")
 OPENROUTER_MODEL = env(
-    "OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"
+    # The old llama-3.3 :free slug is no longer free; openrouter/free
+    # always routes to a currently-available free model.
+    "OPENROUTER_MODEL", "openrouter/free"
 )
 AI_PROVIDER = env("AI_PROVIDER", "auto")
 
@@ -159,7 +163,9 @@ SOC_INGEST_URL = env("SOC_INGEST_URL")
 SOC_TOKEN = env("SOC_TOKEN")
 # Extra usernames/emails allowed to open the /soc/ dashboard, comma
 # separated. Staff and the first registered account always can.
-SOC_DASHBOARD_USERS = env("SOC_DASHBOARD_USERS")
+# Default to my own account: the first registered account was a test
+# account, so without this my real login gets a 403 on /soc/.
+SOC_DASHBOARD_USERS = env("SOC_DASHBOARD_USERS") or "mukeshmahato"
 
 
 # Login: landing page is public, everything else needs an account.
