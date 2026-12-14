@@ -268,12 +268,14 @@
     <section class="th-overview-section"><div class="th-quiz-head"><h2>Choose your skill</h2><span class="muted th-small">{{ total }} lessons · {{ workout_total }} writing and speaking exercises</span></div>
     <div class="th-skill-grid">{% for item in skill_cards %}
       <a class="th-skill-card card" href="{% url 'training' %}?skill={{ item.name }}" data-skill-card="{{ item.name }}"><span class="th-skill-icon" data-skill="{{ item.name }}">{{ item.icon }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p><div class="th-skill-bottom"><progress max="{{ item.count }}" value="0" aria-label="{{ item.name }} completed lessons"></progress><span data-skill-count>{{ item.count }} lessons</span><span aria-hidden="true">→</span></div></a>
-    {% endfor %}</div></section>
+    {% endfor %}
+      <a class="th-skill-card card" href="{% url 'dictation_workshop' %}" data-skill-card="Dictation"><span class="th-skill-icon" data-skill="Listening">DI</span><h3>Dictation &amp; Shadowing</h3><p>Train exact listening, fill gaps, select words and shadow sentences using original Listening audio scripts.</p><div class="th-skill-bottom"><span>4 practice modes · 80 test sources</span><span aria-hidden="true">→</span></div></a>
+    </div></section>
     <section class="card th-history" id="th-history"><div class="th-quiz-head"><h2>Recent practice</h2><span class="muted th-small">This browser</span></div><div id="th-recent"><p class="muted">Your recent lessons will appear here.</p></div></section>
   {% endif %}
   {% if skill != "All" %}
     <section class="th-path-intro"><div><p class="th-kicker">{{ skill }} learning path</p><h2>Build your skills in order</h2><p class="muted">Follow the lessons or jump directly to a technique you need.</p></div>
-    {% if skill == "Writing" %}<a class="button" href="{% url 'writing_workshop' %}">Open Writing workshop →</a>{% elif skill == "Speaking" %}<a class="button" href="{% url 'speaking_workshop' %}">Open Speaking workshop →</a>{% elif skill == "Listening" %}<a class="button" href="{% url 'listening_workshop' %}">Open Listening workshop →</a>{% elif skill == "Reading" %}<a class="button" href="{% url 'reading_workshop' %}">Open Reading workshop →</a>{% endif %}</section>
+    {% if skill == "Writing" %}<a class="button" href="{% url 'writing_workshop' %}">Open Writing workshop →</a>{% elif skill == "Speaking" %}<a class="button" href="{% url 'speaking_workshop' %}">Open Speaking workshop →</a>{% elif skill == "Listening" %}<div class="th-actions"><a class="button" href="{% url 'listening_workshop' %}">Open Listening workshop →</a><a class="button button-secondary" href="{% url 'dictation_workshop' %}">Dictation &amp; Shadowing →</a></div>{% elif skill == "Reading" %}<a class="button" href="{% url 'reading_workshop' %}">Open Reading workshop →</a>{% endif %}</section>
   {% endif %}
   <div class="card th-toolbar">
     <label for="th-search">Find a lesson</label>
