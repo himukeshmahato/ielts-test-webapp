@@ -33,7 +33,7 @@
 </style>
 <section class="tip-reader" aria-labelledby="tips-heading">
   <h1 id="tips-heading">Tips &amp; Tricks</h1>
-  <p class="tip-intro">IELTS Online Tests · Live source index and cached original excerpts.</p>
+  <p class="tip-intro">IELTS Online Tests · Source articles. Open the original for complete text, tables and illustrations.</p>
   <form class="tip-filters" method="get" action="{% url 'training_tips' %}">
     <label for="tip-skill">Category
       <select name="skill" id="tip-skill">
@@ -58,8 +58,10 @@
       <div class="tip-body">
         <p class="tip-excerpt" data-source-excerpt aria-live="polite" hidden></p>
         <p class="tip-excerpt-label" data-source-status role="status"></p>
+        <p class="tip-excerpt-label" data-source-structure hidden></p>
         <button type="button" class="button button-small button-ghost" data-source-retry hidden>Retry preview</button>
-        <a class="tip-original-link" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Read full original article ↗</a>
+        <a class="button button-small" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Open complete article ↗</a>
+        {% if article.url == "https://ieltsonlinetests.com/speaking-tips/memories-and-experiences-vocabulary" %}<p><a href="{% url 'training' %}?module=v-people#supplied-reading">Read the complete eight-row table you supplied</a></p>{% endif %}
       </div>
     </details>
     {% endfor %}
@@ -93,7 +95,13 @@
         excerpt.textContent=data.excerpt||"";
         if(data.excerpt_truncated&&data.excerpt)excerpt.textContent+="…";
         excerpt.hidden=!data.excerpt;
-        status.textContent=data.excerpt?"Original excerpt":"Read the full original article below.";
+        status.textContent=data.excerpt?"Short source preview — the complete article is linked below.":"Read the full original article below.";
+        var meta=article.querySelector("[data-source-structure]"), s=data.structure||{}, parts=[];
+        if(Number.isInteger(s.tables)&&s.tables>0)parts.push(s.tables+" table"+(s.tables===1?"":"s"));
+        if(Number.isInteger(s.images)&&s.images>0)parts.push(s.images+" illustration"+(s.images===1?"":"s"));
+        if(Number.isInteger(s.headings)&&s.headings>0)parts.push(s.headings+" section"+(s.headings===1?"":"s"));
+        meta.textContent=parts.length?"Original page includes "+parts.join(", ")+". Open it to view them in full.":"";
+        meta.hidden=!parts.length;
         article.dataset.loaded="true";
       }).catch(function(){
         status.textContent="The publisher preview could not be loaded. Retry or open the source article.";
