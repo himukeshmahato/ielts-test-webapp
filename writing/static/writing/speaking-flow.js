@@ -64,7 +64,15 @@
     var delta = Math.max(0, Math.min(180, now - activity.lastSample));
     activity.lastSample = now;
     var valid = Number.isFinite(level) && level >= 0;
-    var gate = Math.max(0.004, Number(threshold) || 0.012);
+    var baseGate = Math.max(0.004, Number(threshold) || 0.012);
+    // Allow a modest increase in the gate after real speech. This helps
+    // distinguish the drop back to steady fan/room noise from continued
+    // speech without requiring soft syllables to match a loud peak.
+    var previousEnvelope = Number(activity.voiceEnvelope) || 0;
+    if (valid && level >= baseGate && activity.run >= 160) {
+      activity.voiceEnvelope = Math.max(level, previousEnvelope * Math.exp(-delta / 11000));
+    } else activity.voiceEnvelope = previousEnvelope;
+    var gate = activity.hasSpeech ? Math.max(baseGate, Math.min(baseGate * 2.5, activity.voiceEnvelope * 0.15)) : baseGate;
     // A small hysteresis lets quieter syllables through after a voice onset.
     // Require sustained activity before updating the silence clock; a click
     // or brief background sound must not reset the countdown.
