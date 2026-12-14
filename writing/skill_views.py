@@ -57,7 +57,10 @@ def _test_band(user, skill, test_id):
 def _parse_parts(request, skill):
     """Selected part numbers from ?parts=1,3 (default: all parts)."""
     total = 3 if skill in ("reading", "speaking") else 4
-    raw = request.GET.get("parts") or request.POST.get("parts") or ""
+    if skill == "speaking":
+        raw = ",".join(request.GET.getlist("parts") or request.POST.getlist("parts"))
+    else:
+        raw = request.GET.get("parts") or request.POST.get("parts") or ""
     parts = []
     for piece in raw.split(","):
         piece = piece.strip()
@@ -328,6 +331,9 @@ def speaking_test(request, test_id):
     if full is not None and full.test_id != test_id:
         raise Http404("This speaking test does not belong to the full test")
     mode = "simulation" if full else _parse_mode(request)
+    if (not full and request.GET.get("select_parts") == "1"
+            and not any(part in ("1", "2", "3") for part in request.GET.getlist("parts"))):
+        return HttpResponseBadRequest("Select at least one speaking part. Return to the selection and check a part.")
     parts = [1, 2, 3] if full else _parse_parts(request, "speaking")
 
     if request.method == "POST":
