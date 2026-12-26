@@ -96,7 +96,7 @@ def send_otp(request):
     email = _data(request).get("email", "").strip().lower()
     if "@" not in email or len(email) > 254:
         return JsonResponse({"ok": False, "error": "Enter a correct email."}, status=400)
-    if not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD:
+    if not getattr(settings, "SUPABASE_URL", "") or not getattr(settings, "SUPABASE_ANON_KEY", ""):
         return JsonResponse({"ok": False, "error": "Email code is not ready yet."}, status=503)
     try:
         response = requests.post(
