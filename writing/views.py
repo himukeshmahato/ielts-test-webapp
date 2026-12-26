@@ -80,7 +80,7 @@ def register(request):
             return redirect("dashboard")
     else:
         form = RegisterForm()
-    return render(request, "writing/register.html", {"form": form})
+    return render(request, "writing/register.html", {"form": form, "google_client_id": getattr(settings, "GOOGLE_CLIENT_ID", "")})
 
 
 # ---------------------------------------------------------------- dashboard
