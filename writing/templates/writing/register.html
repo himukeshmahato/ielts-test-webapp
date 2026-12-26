@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Create account - IELTS Writing</title>
-<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/main/Logo.png">
+<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/main/Logo.png?v=2">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(135deg,#eef6ff,#f6f8fb);color:#111827;min-height:100vh;display:grid;place-items:center;padding:24px 16px}
 .card{background:#fff;width:min(460px,100%);border:1px solid #e5e7eb;border-radius:24px;padding:34px 30px;box-shadow:0 20px 50px rgba(15,23,42,.10)}
@@ -37,7 +37,7 @@ label{display:block;font-size:14px;font-weight:650;margin:14px 0 6px}input{width
 <div class="row"><button class="link" id="backBtn" type="button">Use a different email</button><button class="link" id="resendBtn" type="button">Resend code</button></div>
 </form>
 <div id="msg" class="msg" role="status" aria-live="polite"></div>
-<p class="foot">Already have an account? <a href="../login/">Log in</a></p>
+<div id="googleBtn" style="display:flex;justify-content:center;margin-top:18px"></div><p class="foot">Already have an account? <a href="../login/">Log in</a></p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -72,5 +72,5 @@ try{const d=await postJson('../login/otp/verify/',{email:$('email').value.trim()
 show('Welcome aboard! Your account is ready.',true);location.href=d.redirect||'/';}
 catch(err){show(err.message);$('verifyBtn').disabled=false;}});
 </script>
-</body>
+<script src="https://accounts.google.com/gsi/client" async defer onload="initGoogle()"></script><script>function csrfToken(){const m=document.cookie.match(/csrftoken=([^;]+)/);return m?m[1]:''}async function onGoogle(resp){const res=await fetch('/login/google/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken()},body:JSON.stringify({credential:resp.credential})});const d=await res.json().catch(()=>({}));if(res.ok&&d.ok){location.href=d.redirect||'/';}else{alert(d.error||'Google sign-in failed. Please try again.');}}function initGoogle(){if(!window.google||!google.accounts||!google.accounts.id)return;google.accounts.id.initialize({client_id:'{{ google_client_id }}',callback:onGoogle});google.accounts.id.renderButton(document.getElementById('googleBtn'),{theme:'outline',size:'large',width:320,text:'signup_with'});}window.addEventListener('load',()=>setTimeout(initGoogle,300));</script></body>
 </html>
