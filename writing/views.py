@@ -13,12 +13,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import marking, questions, skills, original_bank
+from . import marking, questions, skills
 from .diagrams import render_diagram
-from .progress import dashboard_progress
 from .forms import AIProviderForm, ProfileForm, RegisterForm
 from .middleware import pin_matches
-from .models import AIProvider, Attempt, FullTest, UserSettings
+from .models import AIProvider, Attempt, UserSettings
 
 User = get_user_model()
 
@@ -31,8 +30,18 @@ def count_words(text):
 
 def healthz(request):
     """Tiny public health check. The keep-alive ping hits this
-    every 10 minutes so the free Render service does not sleep,
-    and uptime checks can tell the site is really up."""
+    every few minutes so the free Render service does not sleep.
+    It also runs one tiny database query, because the free
+    Supabase project pauses after about a week with no database
+    activity -- this ping keeps both services alive."""
+    from django.db import connection
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except Exception:
+        return HttpResponse("db down", content_type="text/plain", status=503)
     return HttpResponse("ok", content_type="text/plain")
 
 
@@ -40,7 +49,10 @@ def landing(request):
     """Front page for visitors. Logged-in users go straight to work."""
     if request.user.is_authenticated:
         return redirect("dashboard")
-    return render(request, "writing/landing.html")
+    return render(request, "writing/landing.html", {
+        "mock_count": len(questions.MOCKS),
+        "practice_count": len(questions.practice_questions()),
+    })
 
 
 def register(request):
@@ -139,17 +151,11 @@ def _achievements(attempts, marked, streak, total_words):
     bands = [a.overall_band for a in marked if a.overall_band is not None]
     # Distinct mock tests attempted, from titles like "Mock Test 7 ...".
     mock_numbers = set()
-    original_numbers = set()
     for attempt in attempts:
         if attempt.mode == Attempt.MOCK:
             match = re.match(r"Mock Test (\d+)", attempt.prompt_title or "")
             if match:
                 mock_numbers.add(int(match.group(1)))
-            original = re.match(r"Practice Book (\d{2}) · Test ([1-4]):", attempt.prompt_title or "")
-            if original:
-                test_id = 1000 + int(original.group(1)) * 10 + int(original.group(2))
-                if test_id in original_bank.TEST_IDS:
-                    original_numbers.add(test_id)
     total_mocks = len(questions.MOCKS)
 
     def badge(name, description, earned, progress=""):
@@ -166,8 +172,6 @@ def _achievements(attempts, marked, streak, total_words):
         badge("Mock marathon", f"Attempt all {total_mocks} mock tests",
               len(mock_numbers) >= total_mocks,
               f"{len(mock_numbers)}/{total_mocks}"),
-        badge("Practice book explorer", "Complete Writing in all 80 original tests",
-              len(original_numbers) == 80, f"{len(original_numbers)}/80"),
         badge("Band 6.5+", "Score band 6.5 or higher",
               bool(bands) and max(bands) >= 6.5),
         badge("Band 7.0+", "Score band 7.0 or higher",
@@ -225,8 +229,7 @@ def dashboard(request):
         "exam_date": user_settings.exam_date,
         "exam_days_left": exam_days_left,
         "recent": submitted[:5],
-        "progress": dashboard_progress(request.user, user_settings.target_band,
-                                       request.GET.get("progress_skill", "writing")),
+        "chart_svg": _progress_chart(list(reversed(bands[:12])), user_settings.target_band),
         "ai_ready": _ai_ready(request.user),
         "streak": streak,
         "this_week": this_week,
@@ -258,6 +261,39 @@ def _skill_overview(user):
     return {"rows": rows, "overall": overall}
 
 
+def _progress_chart(bands, target_band):
+    """Tiny inline SVG line chart of recent bands, oldest to newest."""
+    if len(bands) < 2:
+        return ""
+    width, height, pad = 560, 180, 28
+    low, high = 4.0, 9.0  # fixed scale so progress is honest
+
+    def x(i):
+        return pad + (width - 2 * pad) * i / (len(bands) - 1)
+
+    def y(band):
+        return height - pad - (height - 2 * pad) * (band - low) / (high - low)
+
+    points = " ".join(f"{x(i):.0f},{y(b):.0f}" for i, b in enumerate(bands))
+    dots = "".join(
+        f'<circle cx="{x(i):.0f}" cy="{y(b):.0f}" r="4" fill="#2563eb"/>'
+        f'<text x="{x(i):.0f}" y="{y(b) - 10:.0f}" text-anchor="middle" '
+        f'font-size="11" fill="currentColor">{b:g}</text>'
+        for i, b in enumerate(bands)
+    )
+    target_y = y(target_band)
+    return (
+        f'<svg viewBox="0 0 {width} {height}" style="max-width:100%;height:auto" '
+        f'role="img" aria-label="Band score progress">'
+        f'<line x1="{pad}" y1="{target_y:.0f}" x2="{width - pad}" y2="{target_y:.0f}" '
+        f'stroke="#e07a2f" stroke-dasharray="5 4"/>'
+        f'<text x="{width - pad}" y="{target_y - 6:.0f}" text-anchor="end" '
+        f'font-size="11" fill="#e07a2f">Target {target_band:g}</text>'
+        f'<polyline points="{points}" fill="none" stroke="#2563eb" stroke-width="2.5"/>'
+        f"{dots}</svg>"
+    )
+
+
 # ---------------------------------------------------------------- exam pages
 
 @login_required
@@ -268,9 +304,6 @@ def mock_list(request):
 @login_required
 def practice_list(request):
     all_questions = questions.practice_questions()
-    selected_book = request.GET.get("book", "")
-    if selected_book.isdigit():
-        all_questions = [q for q in all_questions if q.get("book") == int(selected_book)]
     groups = [
         ("Academic Task 1 (diagrams)",
          [q for q in all_questions if q["task_number"] == 1 and q["test_type"] == "academic"]),
@@ -298,12 +331,6 @@ def exam_mock(request, mock_id):
     mock = questions.get_mock(mock_id)
     if mock is None:
         raise Http404("Mock test not found")
-    full = None
-    full_id = request.POST.get("full") or request.GET.get("full")
-    if full_id and str(full_id).isdigit():
-        full = FullTest.objects.filter(pk=full_id, user=request.user).first()
-        if full is not None and full.test_id != mock_id:
-            raise Http404("This writing test does not belong to the full test")
     if request.method == "POST":
         return _handle_submit(
             request,
@@ -313,22 +340,20 @@ def exam_mock(request, mock_id):
             prompt_title=f"{mock['title']}: {mock['task1']['title']} / {mock['task2']['title']}",
             prompts={1: questions.prompt_for_ai(mock["task1"]),
                      2: questions.prompt_for_ai(mock["task2"])},
-            full=full,
         )
     return render(request, "writing/exam.html", {
         "heading": mock["title"],
         "test_type_label": "Academic" if mock["test_type"] == "academic" else "General Training",
         "tasks": [_task_context(1, mock["task1"]), _task_context(2, mock["task2"])],
         "duration_minutes": 60,
-        "full": full,
-        "draft_key": f"mock-{mock['id']}" + (f"-full-{full.pk}" if full else ""),
+        "draft_key": f"mock-{mock['id']}",
         "draft_meta": {
             "mode": Attempt.MOCK,
             "test_type": mock["test_type"],
             "task_number": "both",
             "prompt_title": f"{mock['title']}: {mock['task1']['title']} / {mock['task2']['title']}",
             "prompt_text": (
-                f"TASK 1\n{questions.prompt_for_ai(mock['task1'])}\n\nTASK 2\n{questions.prompt_for_ai(mock['task2'])}"
+                f"TASK 1\n{mock['task1']['prompt']}\n\nTASK 2\n{mock['task2']['prompt']}"
             ),
         },
     })
@@ -360,7 +385,7 @@ def exam_practice(request, question_id):
             "test_type": question["test_type"],
             "task_number": str(number),
             "prompt_title": question["title"],
-            "prompt_text": questions.prompt_for_ai(question),
+            "prompt_text": question["prompt"],
         },
     })
 
@@ -449,7 +474,7 @@ def _run_marking(request, attempt, prompts):
     return True
 
 
-def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts, full=None):
+def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts):
     essay1 = request.POST.get("essay_task1", "").strip()
     essay2 = request.POST.get("essay_task2", "").strip()
     try:
@@ -485,12 +510,6 @@ def _handle_submit(request, test_type, mode, task_number, prompt_title, prompts,
     # AI marking. If anything goes wrong the attempt is already saved,
     # so the student never loses their writing.
     _run_marking(request, attempt, prompts)
-    if full is not None:
-        full.writing = attempt
-        full.refresh_overall()
-        full.save()
-        from .skill_views import _next_full_step
-        return _next_full_step(full)
     return redirect("result", pk=attempt.pk)
 
 
@@ -684,8 +703,28 @@ def band9(request, pk, task_number):
 
 @login_required
 def history(request):
-    from .practice_history import history as all_skill_history
-    return all_skill_history(request)
+    attempts = Attempt.objects.filter(user=request.user).exclude(
+        status=Attempt.DRAFT)
+
+    # Filters come from the form at the top of the history page.
+    mode = request.GET.get("mode", "")
+    task = request.GET.get("task", "")
+    status = request.GET.get("status", "")
+    search = request.GET.get("q", "").strip()
+    if mode in (Attempt.MOCK, Attempt.PRACTICE):
+        attempts = attempts.filter(mode=mode)
+    if task in ("1", "2", "both"):
+        attempts = attempts.filter(task_number=task)
+    if status in (Attempt.SUBMITTED, Attempt.MARKED):
+        attempts = attempts.filter(status=status)
+    if search:
+        attempts = attempts.filter(
+            Q(prompt_title__icontains=search) | Q(prompt_text__icontains=search))
+
+    return render(request, "writing/history.html", {
+        "attempts": attempts,
+        "filters": {"mode": mode, "task": task, "status": status, "q": search},
+    })
 
 
 @login_required
