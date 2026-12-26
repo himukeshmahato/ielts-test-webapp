@@ -25,7 +25,12 @@ SECRET_KEY = env("SECRET_KEY", "dev-only-key-change-me-on-render")
 
 DEBUG = env("DEBUG", "True").lower() in ("1", "true", "yes")
 
-ALLOWED_HOSTS = [".onrender.com", "localhost", "127.0.0.1"]
+ALLOWED_HOSTS = [
+    ".onrender.com",
+    "ielts.mukeshmahato369.com.np",
+    "localhost",
+    "127.0.0.1",
+]
 # Extra hosts can be added as a comma-separated env var if needed.
 extra_hosts = env("ALLOWED_HOSTS")
 if extra_hosts:
@@ -33,7 +38,10 @@ if extra_hosts:
 
 # Render terminates HTTPS at its proxy, so trust the forwarded header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-CSRF_TRUSTED_ORIGINS = ["https://*.onrender.com"]
+CSRF_TRUSTED_ORIGINS = [
+    "https://*.onrender.com",
+    "https://ielts.mukeshmahato369.com.np",
+]
 
 
 INSTALLED_APPS = [
