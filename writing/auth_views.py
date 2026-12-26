@@ -98,21 +98,18 @@ def send_otp(request):
         return JsonResponse({"ok": False, "error": "Enter a correct email."}, status=400)
     if not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD:
         return JsonResponse({"ok": False, "error": "Email code is not ready yet."}, status=503)
-    code = f"{secrets.randbelow(1000000):06d}"
-    request.session["otp_email"] = email
-    request.session["otp_hash"] = hashlib.sha256(f"{email}:{code}".encode()).hexdigest()
-    request.session["otp_expires"] = int(time.time()) + 600
-    request.session["otp_attempts"] = 0
     try:
-        send_mail(
-            "Your IELTS login code",
-            f"Your IELTS login code is {code}. It works for 10 minutes.",
-            settings.DEFAULT_FROM_EMAIL,
-            [email],
-            fail_silently=False,
+        response = requests.post(
+            f"{settings.SUPABASE_URL}/auth/v1/otp",
+            headers={"apikey": settings.SUPABASE_ANON_KEY, "Content-Type": "application/json"},
+            json={"email": email, "create_user": True},
+            timeout=20,
         )
-    except Exception:
+    except requests.RequestException:
         return JsonResponse({"ok": False, "error": "Code email could not send. Try again."}, status=502)
+    if response.status_code not in (200, 204):
+        return JsonResponse({"ok": False, "error": "Code email could not send. Try again."}, status=502)
+    request.session["otp_email"] = email
     return JsonResponse({"ok": True})
 
 
@@ -122,20 +119,20 @@ def verify_otp(request):
     email = request.POST.get("email", "").strip().lower()
     code = request.POST.get("code", "").strip()
     password = request.POST.get("password", "")
-    if request.session.get("otp_email") != email:
-        return JsonResponse({"ok": False, "error": "Send a code first."}, status=400)
-    if int(request.session.get("otp_expires", 0)) < int(time.time()):
-        return JsonResponse({"ok": False, "error": "Code expired. Send a new code."}, status=400)
-    attempts = int(request.session.get("otp_attempts", 0)) + 1
-    request.session["otp_attempts"] = attempts
-    if attempts > 5:
-        return JsonResponse({"ok": False, "error": "Too many tries. Send a new code."}, status=429)
-    expected = request.session.get("otp_hash", "")
-    actual = hashlib.sha256(f"{email}:{code}".encode()).hexdigest()
-    if not secrets.compare_digest(expected, actual):
-        return JsonResponse({"ok": False, "error": "Code is wrong."}, status=400)
     if password and len(password) < 8:
         return JsonResponse({"ok": False, "error": "Password must be at least 8 characters."}, status=400)
+    try:
+        response = requests.post(
+            f"{settings.SUPABASE_URL}/auth/v1/verify",
+            headers={"apikey": settings.SUPABASE_ANON_KEY, "Content-Type": "application/json"},
+            json={"email": email, "token": code, "type": "email"},
+            timeout=20,
+        )
+        data = response.json() if response.content else {}
+    except requests.RequestException:
+        return JsonResponse({"ok": False, "error": "Code check failed. Try again."}, status=502)
+    if response.status_code != 200 or not data.get("access_token"):
+        return JsonResponse({"ok": False, "error": "Code is wrong or expired."}, status=400)
     user = _user_for_email(email)
     if password:
         user.set_password(password)
