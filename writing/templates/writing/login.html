@@ -1,73 +1,78 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Login</title><link rel="icon" type="image/png" href="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/refs/heads/main/Logo.png">
-<script src="https://accounts.google.com/gsi/client"></script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Login - IELTS Writing</title>
+<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/main/Logo.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(135deg,#dcf2b8,#fdf3bd);min-height:100vh;display:grid;place-items:center;padding:20px;color:#17351f}
-.card{background:#fff;width:min(420px,100%);border-radius:20px;padding:32px 28px;box-shadow:0 20px 50px rgba(23,53,31,.18);text-align:center}
-.logo{width:72px;height:72px;border-radius:50%;object-fit:cover}h1{margin:14px 0 6px;font-size:26px}.sub{color:#5b6b5f;margin:0 0 22px}
-#googleBtn{display:flex;justify-content:center;min-height:44px}.divider{display:flex;align-items:center;gap:12px;color:#8a968c;margin:20px 0}.divider:before,.divider:after{content:"";height:1px;background:#e3e8e0;flex:1}
-.tabs{display:flex;background:#eef4e6;border-radius:12px;padding:4px;margin-bottom:18px}.tabs button{flex:1;border:0;background:transparent;padding:11px;border-radius:9px;font-weight:600;cursor:pointer;color:#46604c}.tabs button.active{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);color:#17351f}
-label{display:block;text-align:left;font-size:14px;font-weight:600;margin:14px 0 6px}input{width:100%;padding:13px 14px;border:1px solid #cfd8cc;border-radius:12px;font-size:16px}input:focus{outline:2px solid #9ccc65;border-color:transparent}
-.btn{width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:#2e7d32;color:#fff;font-size:16px;font-weight:700;cursor:pointer;min-height:50px}.btn:disabled{opacity:.6}
-.otp{display:flex;gap:8px;justify-content:center;margin:8px 0}.otp input{width:46px;height:54px;text-align:center;font-size:22px;font-weight:700;padding:0}
-.msg{display:none;margin-top:16px;padding:12px;border-radius:10px;font-size:14px}.msg.err{display:block;background:#fdecea;color:#8b1e1e}.msg.ok{display:block;background:#e8f5e9;color:#1b5e20}
-.link{background:none;border:0;color:#2e7d32;font-weight:600;cursor:pointer;margin-top:14px}.link:disabled{color:#9aa79c}
-</style></head><body>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(135deg,#eef6ff,#f6f8fb);color:#111827;min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+.card{background:#fff;width:min(440px,100%);border:1px solid #e5e7eb;border-radius:24px;padding:34px 30px;box-shadow:0 20px 50px rgba(15,23,42,.10);text-align:center}
+.logo{width:78px;height:78px;border-radius:20px;object-fit:contain}h1{margin:16px 0 6px;font-size:28px}.sub{color:#64748b;margin:0 0 22px}
+.google-btn{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #dbe3ef;background:#fff;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;color:#111827}.google-btn:hover{background:#f8fafc}.g{font-weight:900;color:#2563eb;font-size:20px}
+#googleBtn{display:flex;justify-content:center;min-height:0;margin-top:10px}.divider{display:flex;align-items:center;gap:12px;color:#94a3b8;margin:20px 0;font-size:13px}.divider:before,.divider:after{content:"";flex:1;height:1px;background:#e5e7eb}
+.tabs{display:flex;background:#eef2ff;border-radius:12px;padding:4px;margin-bottom:18px}.tabs button{flex:1;border:0;background:transparent;padding:11px;border-radius:9px;font-weight:700;cursor:pointer;color:#475569}.tabs button.active{background:#fff;color:#1d4ed8;box-shadow:0 2px 8px rgba(15,23,42,.08)}
+label{display:block;text-align:left;font-size:14px;font-weight:650;margin:14px 0 6px}input{width:100%;padding:13px 14px;border:1px solid #dbe3ef;border-radius:12px;font-size:16px;background:#fff;color:#111827}input:focus{outline:2px solid #bfdbfe;border-color:#2563eb}
+.btn{width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:800;cursor:pointer}.btn:disabled{opacity:.6;cursor:wait}
+.links{display:flex;justify-content:space-between;gap:12px;margin-top:16px;flex-wrap:wrap}.link{background:none;border:0;color:#1d4ed8;font-weight:750;cursor:pointer;text-decoration:none;font-size:15px;padding:0}.link:hover{text-decoration:underline}
+.create{display:block;margin-top:20px;padding:13px;border:1px solid #bfdbfe;border-radius:12px;color:#1d4ed8;font-weight:800;text-decoration:none;background:#eff6ff}
+.otp{display:flex;gap:8px;justify-content:center;margin:8px 0}.otp input{width:46px;height:54px;text-align:center;font-size:22px;font-weight:800;padding:0}
+.msg{display:none;margin-top:16px;padding:12px;border-radius:10px;font-size:14px;text-align:left}.msg.err{display:block;background:#fef2f2;color:#b91c1c}.msg.ok{display:block;background:#ecfdf5;color:#047857}
+</style>
+</head>
+<body>
 <main class="card">
-<img class="logo" src="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/refs/heads/main/Logo.png" alt="MKM Industry logo">
-<h1>Welcome back</h1><p class="sub">Login to continue</p>
-<div id="googleBtn"></div>
+<img class="logo" src="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/main/Logo.png" alt="MKM Industry logo">
+<h1>Welcome back</h1>
+<p class="sub">Log in to continue your IELTS practice</p>
+<button class="google-btn" id="googleFallback" type="button"><span class="g">G</span> Continue with Google</button>
+<div id="googleBtn" aria-label="Google sign in"></div>
 <div class="divider">or with email</div>
 <div class="tabs"><button id="tabPass" class="active" type="button">Password</button><button id="tabOtp" type="button">OTP code</button></div>
-{% if error %}<div class="msg err" style="display:block">{{ error }}</div>{% endif %}
-<form id="passForm" method="post" action="password/">{% csrf_token %}
-<label>Email or username</label><input name="username" autocomplete="username" required>
-<label>Password</label><input name="password" type="password" autocomplete="current-password" required>
-<button class="btn" type="submit">Login</button>
-<div style="display:flex;justify-content:space-between;margin-top:6px">
-<button class="link" type="button" id="forgotLink">Forgot password?</button>
-<a class="link" href="../register/" style="text-decoration:none">Create account</a></div></form>
+{% if error %}<div class="msg err">{{ error }}</div>{% endif %}
+<form id="passForm" method="post" action="password/">
+{% csrf_token %}
+<label for="username">Email or username</label><input id="username" name="username" autocomplete="username" required>
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+<button class="btn" type="submit">Log in</button>
+<div class="links"><button class="link" type="button" id="forgotLink">Forgot password?</button><a class="link" href="../register/">Create account</a></div>
+</form>
 <form id="otpForm" style="display:none">
-<label>Email</label><input id="otpEmail" type="email" autocomplete="email" required>
+<label for="otpEmail">Email</label><input id="otpEmail" type="email" autocomplete="email" required>
 <button class="btn" id="sendBtn" type="button">Send OTP code</button>
 <div id="codeArea" style="display:none">
-<label>Enter 6-digit code</label>
-<div class="otp" id="otpBoxes"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"></div>
-<label>Create password (optional)</label><input id="otpPass" type="password" minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters">
-<button class="btn" id="verifyBtn" type="button">Verify and login</button>
-<button class="link" id="resendBtn" type="button" disabled>Resend code</button>
-</div></form>
-<div class="msg" id="msg"></div>
+<label>Enter the 6-digit code</label>
+<div class="otp" id="otpBoxes"><input inputmode="numeric" maxlength="1" aria-label="Digit 1"><input inputmode="numeric" maxlength="1" aria-label="Digit 2"><input inputmode="numeric" maxlength="1" aria-label="Digit 3"><input inputmode="numeric" maxlength="1" aria-label="Digit 4"><input inputmode="numeric" maxlength="1" aria-label="Digit 5"><input inputmode="numeric" maxlength="1" aria-label="Digit 6"></div>
+<label for="otpPass">Create password (optional)</label><input id="otpPass" type="password" minlength="8" autocomplete="new-password" placeholder="Only for new accounts">
+<button class="btn" id="verifyBtn" type="button">Verify and log in</button>
+<button class="link" id="resendBtn" type="button" style="margin-top:14px">Resend code</button>
+</div>
+</form>
+<a class="create" href="../register/">New here? Create account</a>
+<div id="msg" class="msg" role="status"></div>
 </main>
 <script>
-const csrf=document.querySelector('[name=csrfmiddlewaretoken]')?.value||'';
-const msg=document.getElementById('msg');
-function show(t,ok){msg.textContent=t;msg.className='msg '+(ok?'ok':'err')}
-async function post(path,data){const r=await fetch(path,{method:'POST',headers:{'X-CSRFToken':csrf,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data)});return[r,await r.json().catch(()=>({}))]}
-const tabPass=document.getElementById('tabPass'),tabOtp=document.getElementById('tabOtp');
-tabPass.onclick=()=>{tabPass.classList.add('active');tabOtp.classList.remove('active');passForm.style.display='block';otpForm.style.display='none'};
-tabOtp.onclick=()=>{tabOtp.classList.add('active');tabPass.classList.remove('active');otpForm.style.display='block';passForm.style.display='none'};
+const $=id=>document.getElementById(id);
+function show(text,ok){const m=$('msg');m.textContent=text;m.className='msg '+(ok?'ok':'err');}
+function csrf(){const m=document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);return m?decodeURIComponent(m[1]):'';}
+function setTab(otp){$('passForm').style.display=otp?'none':'block';$('otpForm').style.display=otp?'block':'none';$('tabPass').classList.toggle('active',!otp);$('tabOtp').classList.toggle('active',otp);}
+$('tabPass').onclick=()=>setTab(false);
+$('tabOtp').onclick=()=>setTab(true);
+$('forgotLink').onclick=()=>{setTab(true);show('No worries - enter your email and we will send a one-time code to log in.',true);$('otpEmail').focus();};
+async function postJson(url,data){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(data)});let d={};try{d=await r.json();}catch(e){}if(!r.ok||d.ok===false)throw new Error(d.error||d.message||'Something went wrong. Please try again.');return d;}
+let timer=null;
+function cooldown(){let s=30;const b=$('resendBtn');b.disabled=true;clearInterval(timer);timer=setInterval(()=>{b.textContent='Resend code in '+s+'s';if(--s<0){clearInterval(timer);b.disabled=false;b.textContent='Resend code';}},1000);}
+async function sendOtp(){const email=$('otpEmail').value.trim();if(!email){show('Please enter your email first.');return;}$('sendBtn').disabled=true;try{await postJson('otp/send/',{email});$('codeArea').style.display='block';show('We sent a 6-digit code to '+email+'. Please check your inbox.',true);cooldown();document.querySelector('#otpBoxes input').focus();}catch(e){show(e.message);}finally{$('sendBtn').disabled=false;}}
+$('sendBtn').onclick=sendOtp;
+$('resendBtn').onclick=sendOtp;
 const boxes=[...document.querySelectorAll('#otpBoxes input')];
-boxes.forEach((b,i)=>{b.addEventListener('input',()=>{b.value=b.value.replace(/\D/g,'');if(b.value&&i<5)boxes[i+1].focus()});
-b.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!b.value&&i>0)boxes[i-1].focus()});
-b.addEventListener('paste',e=>{e.preventDefault();const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);t.split('').forEach((c,j)=>boxes[j].value=c);boxes[Math.min(t.length,5)].focus()})});
-let timer;
-async function sendCode(){const email=otpEmail.value.trim();if(!email)return show('Enter your email first.');
-sendBtn.disabled=true;sendBtn.textContent='Sending...';
-try{const[r,d]=await post('otp/send/',{email});if(!r.ok)throw new Error(d.error||'Could not send code.');
-codeArea.style.display='block';boxes[0].focus();show('Code sent. Check inbox and spam.',true);
-let s=30;resendBtn.disabled=true;clearInterval(timer);
-timer=setInterval(()=>{resendBtn.textContent='Resend code in '+s+'s';if(--s<0){clearInterval(timer);resendBtn.disabled=false;resendBtn.textContent='Resend code'}},1000);
-}catch(e){show(e.message)}sendBtn.disabled=false;sendBtn.textContent='Send OTP code'}
-forgotLink.onclick=()=>{tabOtp.click();show('Enter email, send code, then set new password.',true);otpEmail.focus()};
-resendBtn.onclick=sendCode;//forgotLink.onclick=()=>{tabOtp.click();show('Enter email, send code, then set new password.',true);otpEmail.focus()};
-sendBtn.onclick=sendCode;
-verifyBtn.onclick=async()=>{const code=boxes.map(b=>b.value).join('');if(code.length<6)return show('Enter full 6-digit code.');
-verifyBtn.disabled=true;verifyBtn.textContent='Checking...';
-try{const[r,d]=await post('otp/verify/',{email:otpEmail.value.trim(),code,password:otpPass.value});
-if(!r.ok)throw new Error(d.error||'Code is wrong.');show('Login done. Opening...',true);location.href=d.next||'/';
-}catch(e){show(e.message);verifyBtn.disabled=false;verifyBtn.textContent='Verify and login'}};
-window.onload=()=>{if(window.google&&('{{ google_client_id }}'||'44250842869-1l25nm752b4u762pefdmk8a5fu64a0nl.apps.googleusercontent.com')){google.accounts.id.initialize({client_id:('{{ google_client_id }}'||'44250842869-1l25nm752b4u762pefdmk8a5fu64a0nl.apps.googleusercontent.com'),callback:async res=>{
-try{const[r,d]=await post('google/',{credential:res.credential});if(!r.ok)throw new Error(d.error||'Google login failed.');location.href=d.next||'/'}catch(e){show(e.message)}}});
-google.accounts.id.renderButton(document.getElementById('googleBtn'),{theme:'outline',size:'large',text:'continue_with',width:320})}};
-</script></body></html>
+boxes.forEach((box,i)=>{box.addEventListener('input',()=>{box.value=box.value.replace(/\D/g,'').slice(-1);if(box.value&&i<5)boxes[i+1].focus();});box.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!box.value&&i>0)boxes[i-1].focus();});box.addEventListener('paste',e=>{e.preventDefault();const text=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);text.split('').forEach((c,j)=>{if(boxes[j])boxes[j].value=c;});if(text.length)boxes[Math.min(text.length,5)].focus();});});
+$('verifyBtn').onclick=async()=>{const code=boxes.map(b=>b.value).join('');if(code.length!==6){show('Please enter the full 6-digit code.');return;}$('verifyBtn').disabled=true;try{const d=await postJson('otp/verify/',{email:$('otpEmail').value.trim(),code,password:$('otpPass').value});location.href=d.redirect||'/';}catch(e){show(e.message);$('verifyBtn').disabled=false;}};
+async function googleDone(response){try{const d=await postJson('google/',{credential:response.credential});location.href=d.redirect||'/';}catch(e){show(e.message);}}
+function initGoogle(){if(!window.google||!google.accounts||!google.accounts.id)return false;google.accounts.id.initialize({client_id:'{{ GOOGLE_CLIENT_ID }}',callback:googleDone});google.accounts.id.renderButton($('googleBtn'),{theme:'outline',size:'large',width:320,text:'continue_with'});return true;}
+$('googleFallback').onclick=()=>{if(initGoogle()){google.accounts.id.prompt();}else{show('Google sign-in is still loading. Please wait a moment, or log in with email below.');}};
+window.addEventListener('load',()=>{let tries=0;const iv=setInterval(()=>{if(initGoogle()||++tries>20)clearInterval(iv);},300);});
+</script>
+</body>
+</html>
