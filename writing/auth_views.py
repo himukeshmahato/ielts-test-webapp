@@ -141,3 +141,6 @@ def verify_otp(request):
         request.session.pop(key, None)
     login(request, user)
     return JsonResponse({"ok": True, "next": "/dashboard/"})
+# Names used by writing.urlsotp_send = send_otpotp_verify = verify_otp
+otp_send = send_otp
+otp_verify = verify_otp
