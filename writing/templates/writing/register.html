@@ -1,1 +1,76 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create account</title><link rel="icon" type="image/png" href="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/refs/heads/main/Logo.png"><style>body{margin:0;font-family:system-ui,Arial,sans-serif;background:linear-gradient(135deg,#dcf2b8,#fdf3bd);display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;color:#1f2a1a}.card{background:#fffdf4;border:1px solid #d8e6b0;border-radius:20px;padding:32px 28px;max-width:420px;width:100%;box-shadow:0 12px 32px rgba(60,80,30,.15);text-align:center}img{width:76px;height:76px;border-radius:50%;object-fit:cover}h1{margin:12px 0 4px}p{color:#4b5a43}input{width:100%;padding:13px;margin:7px 0;border:1px solid #cbd9a8;border-radius:12px;box-sizing:border-box;font-size:16px}button{width:100%;padding:13px;border:0;border-radius:12px;background:#4c7a34;color:#fff;font-weight:700;font-size:16px;margin-top:10px;cursor:pointer}button:disabled{opacity:.6}.code{display:flex;gap:7px;justify-content:center}.code input{width:44px;height:52px;text-align:center;font-size:22px;padding:0}#msg{min-height:22px;color:#4c7a34}a{color:#4c7a34;font-weight:600}</style></head><body><main class="card"><img src="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/refs/heads/main/Logo.png" alt="MKM Industry logo"><h1>Create account</h1><p>Verify your email to get started.</p><input id="name" placeholder="Your name" autocomplete="name"><input id="email" type="email" placeholder="Email address" autocomplete="email"><button id="send" type="button">Send code</button><div class="code" style="margin-top:14px"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"></div><input id="pass" type="password" placeholder="Create password (6+ characters)" autocomplete="new-password"><p id="msg"></p><button id="verify" type="button">Verify and create account</button><p>Already have an account? <a href="../login/">Login</a></p></main><script>const $=id=>document.getElementById(id),boxes=[...document.querySelectorAll('.code input')];boxes.forEach((b,i)=>{b.oninput=()=>{b.value=b.value.replace(/\D/g,'');if(b.value&&i<5)boxes[i+1].focus()};b.onkeydown=e=>{if(e.key=='Backspace'&&!b.value&&i>0)boxes[i-1].focus()};b.onpaste=e=>{e.preventDefault();(e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6)).split('').forEach((c,j)=>boxes[j].value=c)}});function csrf(){return(document.cookie.match(/csrftoken=([^;]+)/)||[])[1]||''}async function post(url,data){let r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(data)});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw Error(d.error||'Something went wrong. Try again.');return d}let t;$('send').onclick=async()=>{let b=$('send');b.disabled=true;b.textContent='Sending...';try{await post('../login/otp/send/',{email:$('email').value.trim()});$('msg').textContent='Code sent. Check inbox and spam.';let s=30;b.textContent='Resend in 30s';t=setInterval(()=>{s--;b.textContent='Resend in '+s+'s';if(s<=0){clearInterval(t);b.disabled=false;b.textContent='Resend code'}},1000);boxes[0].focus()}catch(e){$('msg').textContent=e.message;b.disabled=false;b.textContent='Send code'}};$('verify').onclick=async()=>{let b=$('verify');b.disabled=true;b.textContent='Creating account...';try{let d=await post('../login/otp/verify/',{email:$('email').value.trim(),code:boxes.map(x=>x.value).join(''),password:$('pass').value,name:$('name').value.trim()});location.href=d.redirect||'/'}catch(e){$('msg').textContent=e.message;b.disabled=false;b.textContent='Verify and create account'}};</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create account - IELTS Writing</title>
+<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/main/Logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(135deg,#eef6ff,#f6f8fb);color:#111827;min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+.card{background:#fff;width:min(460px,100%);border:1px solid #e5e7eb;border-radius:24px;padding:34px 30px;box-shadow:0 20px 50px rgba(15,23,42,.10)}
+.head{text-align:center}.logo{width:78px;height:78px;border-radius:20px;object-fit:contain}h1{margin:16px 0 6px;font-size:28px}.sub{color:#64748b;margin:0 0 20px;line-height:1.55}
+.steps{display:flex;gap:8px;margin:0 0 22px}.step{flex:1;text-align:center;font-size:13px;font-weight:750;color:#94a3b8;padding-top:10px;border-top:4px solid #e5e7eb}.step.active{color:#1d4ed8;border-color:#2563eb}
+label{display:block;font-size:14px;font-weight:650;margin:14px 0 6px}input{width:100%;padding:13px 14px;border:1px solid #dbe3ef;border-radius:12px;font-size:16px;background:#fff;color:#111827}input:focus{outline:2px solid #bfdbfe;border-color:#2563eb}.hint{font-size:13px;color:#94a3b8;margin-top:6px}
+.btn{width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:800;cursor:pointer}.btn:disabled{opacity:.6;cursor:wait}.btn.secondary{background:#fff;color:#1d4ed8;border:1px solid #bfdbfe}
+.otp{display:flex;gap:8px;justify-content:center;margin:10px 0}.otp input{width:48px;height:56px;text-align:center;font-size:23px;font-weight:850;padding:0}
+.msg{display:none;margin-top:16px;padding:12px;border-radius:10px;font-size:14px;line-height:1.5}.msg.err{display:block;background:#fef2f2;color:#b91c1c}.msg.ok{display:block;background:#ecfdf5;color:#047857}
+.foot{text-align:center;margin-top:20px;color:#64748b}.foot a{color:#1d4ed8;font-weight:800;text-decoration:none}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}.link{background:none;border:0;color:#1d4ed8;font-weight:750;cursor:pointer;font-size:15px;padding:0}.link:disabled{color:#94a3b8;cursor:wait}
+</style>
+</head>
+<body>
+<main class="card">
+<div class="head"><img class="logo" src="https://raw.githubusercontent.com/himukeshmahato/himukeshmahato.github.io/main/Logo.png" alt="MKM Industry logo"><h1>Create your account</h1><p class="sub">Start practicing IELTS Writing with instant feedback. We will verify your email with a one-time code.</p></div>
+<div class="steps" aria-label="Registration progress"><div class="step active" id="step1">1. Your details</div><div class="step" id="step2">2. Verify email</div></div>
+<form id="detailsForm" novalidate>
+<label for="name">Full name</label><input id="name" autocomplete="name" required placeholder="Your name">
+<label for="email">Email address</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
+<label for="password">Password</label><input id="password" type="password" autocomplete="new-password" minlength="8" required><div class="hint">Use at least 8 characters.</div>
+<label for="confirm">Confirm password</label><input id="confirm" type="password" autocomplete="new-password" minlength="8" required>
+<button class="btn" id="sendBtn" type="submit">Send verification code</button>
+</form>
+<form id="otpForm" style="display:none" novalidate>
+<p class="sub" id="sentTo" style="text-align:center"></p>
+<label style="text-align:center">Enter the 6-digit code</label>
+<div class="otp" id="otpBoxes"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Digit 1"><input inputmode="numeric" maxlength="1" aria-label="Digit 2"><input inputmode="numeric" maxlength="1" aria-label="Digit 3"><input inputmode="numeric" maxlength="1" aria-label="Digit 4"><input inputmode="numeric" maxlength="1" aria-label="Digit 5"><input inputmode="numeric" maxlength="1" aria-label="Digit 6"></div>
+<div class="hint" style="text-align:center">Tip: you can paste the whole code. Check spam or promotions if it does not arrive.</div>
+<button class="btn" id="verifyBtn" type="submit">Verify and create account</button>
+<div class="row"><button class="link" id="backBtn" type="button">Use a different email</button><button class="link" id="resendBtn" type="button">Resend code</button></div>
+</form>
+<div id="msg" class="msg" role="status" aria-live="polite"></div>
+<p class="foot">Already have an account? <a href="../login/">Log in</a></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function show(text,ok){const m=$('msg');m.textContent=text;m.className='msg '+(ok?'ok':'err');}
+function csrf(){const m=document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);return m?decodeURIComponent(m[1]):'';}
+async function postJson(url,data){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(data)});let d={};try{d=await r.json();}catch(e){}if(!r.ok||d.ok===false)throw new Error(d.error||d.message||'Something went wrong. Please try again.');return d;}
+let timer=null;
+function cooldown(){let s=30;const b=$('resendBtn');b.disabled=true;clearInterval(timer);timer=setInterval(()=>{b.textContent='Resend code in '+s+'s';if(--s<0){clearInterval(timer);b.disabled=false;b.textContent='Resend code';}},1000);}
+function validate(){const name=$('name').value.trim(),email=$('email').value.trim(),pw=$('password').value;
+if(!name)return 'Please enter your name.';
+if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return 'Please enter a valid email address.';
+if(pw.length<8)return 'Your password needs at least 8 characters.';
+if(pw!==$('confirm').value)return 'The two passwords do not match.';
+return '';}
+async function sendCode(){const err=validate();if(err){show(err);return false;}
+$('sendBtn').disabled=true;$('resendBtn').disabled=true;
+try{await postJson('../login/otp/send/',{email:$('email').value.trim()});
+$('detailsForm').style.display='none';$('otpForm').style.display='block';$('step1').classList.remove('active');$('step2').classList.add('active');
+$('sentTo').textContent='We sent a 6-digit verification code to '+$('email').value.trim()+'.';
+show('Code sent. It may take a minute to arrive.',true);cooldown();document.querySelector('#otpBoxes input').focus();return true;}
+catch(e){show(e.message);return false;}
+finally{$('sendBtn').disabled=false;if($('otpForm').style.display==='none')$('resendBtn').disabled=false;}}
+$('detailsForm').addEventListener('submit',e=>{e.preventDefault();sendCode();});
+$('resendBtn').onclick=sendCode;
+$('backBtn').onclick=()=>{$('otpForm').style.display='none';$('detailsForm').style.display='block';$('step2').classList.remove('active');$('step1').classList.add('active');show('You can update your details and send a new code.',true);};
+const boxes=[...document.querySelectorAll('#otpBoxes input')];
+boxes.forEach((box,i)=>{box.addEventListener('input',()=>{box.value=box.value.replace(/\D/g,'').slice(-1);if(box.value&&i<5)boxes[i+1].focus();});box.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!box.value&&i>0)boxes[i-1].focus();});box.addEventListener('paste',e=>{e.preventDefault();const text=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);text.split('').forEach((c,j)=>{if(boxes[j])boxes[j].value=c;});if(text.length)boxes[Math.min(text.length,5)].focus();});});
+$('otpForm').addEventListener('submit',async e=>{e.preventDefault();const code=boxes.map(b=>b.value).join('');
+if(code.length!==6){show('Please enter the full 6-digit code.');return;}
+$('verifyBtn').disabled=true;
+try{const d=await postJson('../login/otp/verify/',{email:$('email').value.trim(),code,password:$('password').value,name:$('name').value.trim()});
+show('Welcome aboard! Your account is ready.',true);location.href=d.redirect||'/';}
+catch(err){show(err.message);$('verifyBtn').disabled=false;}});
+</script>
+</body>
+</html>
