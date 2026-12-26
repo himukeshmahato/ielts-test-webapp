@@ -45,8 +45,8 @@ def login_page(request):
 @require_POST
 @csrf_protect
 def password_login(request):
-    identifier = request.POST.get("username", "").strip()
-    password = request.POST.get("password", "")
+    identifier = _data(request).get("username", "").strip()
+    password = _data(request).get("password", "")
     user = User.objects.filter(email__iexact=identifier).first() or User.objects.filter(username=identifier).first()
     if user and user.check_password(password) and user.is_active:
         login(request, user)
@@ -66,7 +66,7 @@ def password_login(request):
 @require_POST
 @csrf_protect
 def google_login(request):
-    credential = request.POST.get("credential", "")
+    credential = _data(request).get("credential", "")
     if not settings.GOOGLE_CLIENT_ID or not credential:
         return JsonResponse({"ok": False, "error": "Google login is not ready."}, status=400)
     try:
@@ -93,7 +93,7 @@ def google_login(request):
 @require_POST
 @csrf_protect
 def send_otp(request):
-    email = request.POST.get("email", "").strip().lower()
+    email = _data(request).get("email", "").strip().lower()
     if "@" not in email or len(email) > 254:
         return JsonResponse({"ok": False, "error": "Enter a correct email."}, status=400)
     if not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD:
@@ -116,9 +116,9 @@ def send_otp(request):
 @require_POST
 @csrf_protect
 def verify_otp(request):
-    email = request.POST.get("email", "").strip().lower()
-    code = request.POST.get("code", "").strip()
-    password = request.POST.get("password", "")
+    email = _data(request).get("email", "").strip().lower()
+    code = _data(request).get("code", "").strip()
+    password = _data(request).get("password", "")
     if password and len(password) < 8:
         return JsonResponse({"ok": False, "error": "Password must be at least 8 characters."}, status=400)
     try:
@@ -144,3 +144,6 @@ def verify_otp(request):
 # Names used by writing.urlsotp_send = send_otpotp_verify = verify_otp
 otp_send = send_otp
 otp_verify = verify_otp
+
+import json
+_data = lambda request: request.POST or (json.loads(request.body or b"{}") if request.body else {})
