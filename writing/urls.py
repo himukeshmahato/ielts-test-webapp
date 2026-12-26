@@ -1,21 +1,20 @@
-from django.contrib.auth import views as auth_views
+from django.contrib.auth import views as django_auth_views
 from django.urls import path, reverse_lazy
 
-from . import skill_views, soc_dashboard, views, book_views, training, writing_workshop, listening_workshop, reading_workshop, speaking_workshop, dictation, retest
+from . import auth_views, skill_views, soc_dashboard, views, book_views, training, writing_workshop, listening_workshop, reading_workshop, speaking_workshop, dictation, retest
 
 urlpatterns = [
     # Public pages
     path("", views.landing, name="landing"),
     path("healthz", views.healthz, name="healthz"),
     path("register/", views.register, name="register"),
-    path("login/", auth_views.LoginView.as_view(
-        template_name="writing/login.html"), name="login"),
-    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
-    path("password/change/", auth_views.PasswordChangeView.as_view(
+    path("login/", auth_views.login_page, name="login"), path("login/password/", auth_views.password_login, name="login_password"), path("login/google/", auth_views.google_login, name="login_google"), path("login/otp/send/", auth_views.otp_send, name="login_otp_send"), path("login/otp/verify/", auth_views.otp_verify, name="login_otp_verify"),
+    path("logout/", django_auth_views.LogoutView.as_view(), name="logout"),
+    path("password/change/", django_auth_views.PasswordChangeView.as_view(
         template_name="writing/password_change.html",
         success_url=reverse_lazy("password_change_done"),
     ), name="password_change"),
-    path("password/change/done/", auth_views.PasswordChangeDoneView.as_view(
+    path("password/change/done/", django_auth_views.PasswordChangeDoneView.as_view(
         template_name="writing/password_change_done.html",
     ), name="password_change_done"),
 
