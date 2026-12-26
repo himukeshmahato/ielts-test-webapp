@@ -1270,3 +1270,16 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{min-width:0;max-wid
   .skill-overview-card{padding:.65rem}
   .filter-form label{flex-basis:100%}
 }
+
+/* Shared MKM light palette, matching QuizFall: cream, soft green and warm yellow. */
+html:not([data-theme="dark"]){--blue:#2e7d46;--blue-dark:#256a3a;--orange:#b7791f;--ink:#1c2b21;--muted:#52665a;--border:#d7dfc8;--bg:#f4f6e9;--card:#fffdf4;--header:#fffdf4;--green:#2e7d46;color-scheme:light}
+html:not([data-theme="dark"]) body{background:#f4f6e9;color:#1c2b21}
+html:not([data-theme="dark"]) .topbar{background:#fffdf4;border-bottom:1px solid #d7dfc8}
+html:not([data-theme="dark"]) .brand,html:not([data-theme="dark"]) .brand span{color:#173d27}
+html:not([data-theme="dark"]) .brand img{width:auto;height:46px;max-width:120px;object-fit:contain;background:transparent;border:0;border-radius:0;padding:0}
+html:not([data-theme="dark"]) .topbar .button,html:not([data-theme="dark"]) .button{background:#2e7d46;color:#fff;border:1px solid #2e7d46}
+html:not([data-theme="dark"]) .topbar .button:hover,html:not([data-theme="dark"]) .button:hover{background:#256a3a;color:#fff}
+html:not([data-theme="dark"]) .button.secondary,html:not([data-theme="dark"]) .button.ghost{background:#fffdf4;color:#24402f;border:1px solid #c9d6b8}
+html:not([data-theme="dark"]) .card{background:#fffdf4;border:1px solid #d7dfc8;color:#1c2b21}
+html:not([data-theme="dark"]) input,html:not([data-theme="dark"]) select,html:not([data-theme="dark"]) textarea{background:#fff;color:#1c2b21;border:1px solid #c9d6b8;color-scheme:light}
+html:not([data-theme="dark"]) input::placeholder,html:not([data-theme="dark"]) textarea::placeholder{color:#7a8a7e}
