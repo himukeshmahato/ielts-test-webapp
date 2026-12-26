@@ -180,3 +180,4 @@ SOC_DASHBOARD_USERS = env("SOC_DASHBOARD_USERS") or "mukeshmahato"
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/dashboard/"
 LOGOUT_REDIRECT_URL = "/"
+from .settings_append import *
