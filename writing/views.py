@@ -31,8 +31,18 @@ def count_words(text):
 
 def healthz(request):
     """Tiny public health check. The keep-alive ping hits this
-    every 10 minutes so the free Render service does not sleep,
-    and uptime checks can tell the site is really up."""
+    every few minutes so the free Render service does not sleep.
+    It also runs one tiny database query, because the free
+    Supabase project pauses after about a week with no database
+    activity -- this ping keeps both services alive."""
+    from django.db import connection
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except Exception:
+        return HttpResponse("db down", content_type="text/plain", status=503)
     return HttpResponse("ok", content_type="text/plain")
 
 
